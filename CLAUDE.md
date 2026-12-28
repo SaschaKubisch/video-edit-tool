@@ -57,3 +57,14 @@ Rules for shorts:
 - Titles and subtitles of the film come along when they fall in a kept stretch; a subtitle that is cut stays only if most of it stays. The text is laid out again for the narrow frame and stays out of the bottom 35 percent, where the platforms show their buttons. Say which subtitles were dropped.
 - To render a short with its subtitles in a translated language: `python main.py short --file PLAN --lang ja --work DIR` (after `subtitles translate` made the translations; the plan stays English; the file is `short-60.ja.mp4`; Japanese, Chinese and Thai need `VET_NOTO_FONT_DIR`). Say that the owner has not read the translations.
 - If a render fails, say so with the message of the tool. Do not start a second render while one runs. A film that is longer than 2 minutes is rendered in chunks: after a stop, run the same command again and it goes on with the finished chunks.
+
+## Tickets
+
+Planned work is in `items/system/tickets/`, one folder per ticket, in the columns `backlog`, `in-progress` and `done`. A ticket starts when every ticket under its "Blocked by" is in `done`. `context/video-editor.md` holds what the owner asked for and the open decisions; ask the owner about an open decision, do not assume an answer.
+
+## Conventions
+
+- base branch: main
+- checks (cheapest first): .venv/bin/python -m unittest discover -s tests
+- end to end: none
+- github project: none
