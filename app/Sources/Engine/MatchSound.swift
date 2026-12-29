@@ -7,10 +7,22 @@ func monoSound(of url: URL, from start: Double = 0, seconds: Double = 60) async 
     guard let track = try await asset.loadTracks(withMediaType: .audio).first else {
         throw Failure("\(url.lastPathComponent) has no sound.")
     }
-    let range = try await track.load(.timeRange)
+    let whole = try await track.load(.timeRange)
+    let range = CMTimeRange(start: whole.start + CMTime(seconds: start, preferredTimescale: 96000),
+                            duration: CMTime(seconds: seconds, preferredTimescale: 96000))
+    // Reading blocks its thread. On the threads of Swift's tasks that can stop every task,
+    // as an export once did (Export.swift), so it has a thread of its own.
+    nonisolated(unsafe) let sound = track  // only read, and only on the queue
+    return try await withCheckedThrowingContinuation { done in
+        readingQueue.async { done.resume(with: Result { try mono(of: asset, sound, range) }) }
+    }
+}
+
+private let readingQueue = DispatchQueue(label: "sound matching", qos: .userInitiated)
+
+private func mono(of asset: AVAsset, _ track: AVAssetTrack, _ range: CMTimeRange) throws -> [Float] {
     let reader = try AVAssetReader(asset: asset)
-    reader.timeRange = CMTimeRange(start: range.start + CMTime(seconds: start, preferredTimescale: 96000),
-                                   duration: CMTime(seconds: seconds, preferredTimescale: 96000))
+    reader.timeRange = range
     let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
         AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: Int(matchRate),
         AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true,
