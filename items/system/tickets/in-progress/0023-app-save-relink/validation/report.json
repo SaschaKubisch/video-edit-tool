@@ -1,0 +1,760 @@
+{
+ "ticket": "0023-app-save-relink",
+ "title": "Save the film and find moved clips",
+ "spec": "context/swift-app.md",
+ "branch": "feat/0023-app-save-relink",
+ "started": "2026-12-29T19:41:00Z",
+ "ended": "2026-12-29T23:47:34Z",
+ "ended_by": "completion conditions passed",
+ "verdict": {
+  "builder": "ready_with_notes",
+  "reasons": [
+   "Use by mouse and keyboard not checked",
+   "Playback tests of ticket 0020 are sensitive to machine load",
+   "The sheet Delete button was not pressed"
+  ],
+  "judge": null
+ },
+ "summary": "A film is now a Mac document with save, autosave and versions, never written beside originals. Moved clips are listed and found by name, length and size. A killed app brings the unsaved film back.",
+ "steps": [
+  {
+   "n": 1,
+   "summary": "Baseline: build passed, 42 tests passed on the second run"
+  },
+  {
+   "n": 2,
+   "summary": "One film file, versioned, saved and opened unchanged"
+  },
+  {
+   "n": 3,
+   "summary": "Missing clips listed, found by folder, wrong files refused"
+  },
+  {
+   "n": 4,
+   "summary": "No save, autosave or move beside originals"
+  },
+  {
+   "n": 5,
+   "summary": "File menu, missing-clips list, smoke.sh relink"
+  },
+  {
+   "n": 6,
+   "summary": "Conditions run; app README written"
+  }
+ ],
+ "tests": [
+  {
+   "kind": "unit",
+   "name": "aFilmWithEveryFieldIsSavedAndOpenedAgainUnchanged",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "theFileHoldsChoicesAndAFormatVersionAndNothingComputed",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "everyStoredPropertyOfAFilmIsOneTheFileKnows",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "aFilmWithoutClipsIsSavedAndOpened",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "aDuplicateIsANewUnsavedDocumentWithTheSameFilm",
+   "proves": "step 5",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "aFileOfANewerVersionIsRefusedAndLeftAsItIs",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": true
+  },
+  {
+   "kind": "unit",
+   "name": "aFileWithAnUnknownFieldIsRefusedAndLeftAsItIs",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": true
+  },
+  {
+   "kind": "unit",
+   "name": "aFileThatIsNoFilmIsRefused",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "clipsThatAreGoneAreListed",
+   "proves": "step 3",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "movedClipsAreFoundInTheChosenFolderAndTheFilmUsesThem",
+   "proves": "step 3",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "aFileWithTheRightNameAndAnotherLengthIsRefused",
+   "proves": "step 3",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": true
+  },
+  {
+   "kind": "unit",
+   "name": "anotherFileAtTheRecordedPlaceCountsAsMissing",
+   "proves": "step 3",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": true
+  },
+  {
+   "kind": "unit",
+   "name": "aFileOfAnotherSizeIsRefused",
+   "proves": "step 3",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "aFileThatDoesNotOpenIsRefused",
+   "proves": "step 3",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "namesAreComparedTheWayMacOSDoesAndTheFolderMayBeALink",
+   "proves": "step 3",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "theRelinkEditRefusesAFileThatDoesNotFit",
+   "proves": "step 3",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "aFilmWithMissingClipsCanStillBeChangedAndSaved",
+   "proves": "step 3",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "theFilmIsNotSavedNextToOriginals",
+   "proves": "invariant I1",
+   "result": "pass",
+   "evidence": "invariant-I1-save-refused-1280x800.png",
+   "proved_failing": true
+  },
+  {
+   "kind": "unit",
+   "name": "aLinkThatLeadsIntoTheOriginalsIsRefused",
+   "proves": "invariant I1",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": true
+  },
+  {
+   "kind": "unit",
+   "name": "aFolderWithASoundRecordingOrTheOpenFolderIsRefused",
+   "proves": "invariant I1",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": true
+  },
+  {
+   "kind": "unit",
+   "name": "noWayOfSavingWritesNextToOriginals",
+   "proves": "invariant I1",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": true
+  },
+  {
+   "kind": "unit",
+   "name": "theWriteItselfRefuses",
+   "proves": "invariant I1",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": true
+  },
+  {
+   "kind": "unit",
+   "name": "aFolderThatLaterReceivesOriginalsIsNotAutosavedInto",
+   "proves": "invariant I1",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": true
+  },
+  {
+   "kind": "unit",
+   "name": "theFilmIsNotMovedOrLockedNextToOriginals",
+   "proves": "invariant I1",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": true
+  },
+  {
+   "kind": "end to end",
+   "name": "smoke.sh relink: save, move, reopen, find",
+   "proves": "step 5",
+   "result": "pass",
+   "evidence": "walkthrough-32-found-1280x800.png"
+  },
+  {
+   "kind": "end to end",
+   "name": "smoke.sh relink: killed app brings the unsaved film back",
+   "proves": "step 5",
+   "result": "pass",
+   "evidence": "walkthrough-36-restored-1280x800.png",
+   "proved_failing": true,
+   "bug_fix": true
+  },
+  {
+   "kind": "end to end",
+   "name": "smoke.sh: all earlier window states",
+   "proves": "nothing else broke",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "end to end",
+   "name": "check-real.sh open, Recordings_261219",
+   "proves": "real clips still open",
+   "result": "pass",
+   "evidence": null
+  }
+ ],
+ "not_tested": [
+  {
+   "what": "Save and open panels, Choose Folder, shortcuts, opening from Finder",
+   "reason": "the smoke run drives the app, not the hand"
+  },
+  {
+   "what": "Delete in the keep-this-document sheet",
+   "reason": "drawn by another process; the run cannot press it"
+  },
+  {
+   "what": "Browsing versions and the Revert, Rename, Move To menu items",
+   "reason": "menu items exist; their windows were not driven"
+  },
+  {
+   "what": "Where versions of films on external drives go",
+   "reason": "macOS manages them; not looked at"
+  },
+  {
+   "what": "Clips that vanish while the film is open",
+   "reason": "not detected until the film is opened again"
+  },
+  {
+   "what": "Kill with unsaved changes to a saved film",
+   "reason": "only a never-saved film was tried"
+  },
+  {
+   "what": "Camera drive for saving and refusal",
+   "reason": "read-only for this work; generated folders used"
+  },
+  {
+   "what": "Real clips beyond opening and playing",
+   "reason": "ticket asks generated clips; check-real open run once"
+  }
+ ],
+ "commands": [
+  {
+   "command": "swift build --package-path app",
+   "exit_code": 0,
+   "commit": "595cf37",
+   "whole_suite": false
+  },
+  {
+   "command": "swift test --package-path app --filter DocumentTests",
+   "exit_code": 0,
+   "commit": "595cf37",
+   "whole_suite": false
+  },
+  {
+   "command": "swift test --package-path app --filter RelinkTests",
+   "exit_code": 0,
+   "commit": "595cf37",
+   "whole_suite": false
+  },
+  {
+   "command": "swift test --package-path app --filter OriginalsTests",
+   "exit_code": 0,
+   "commit": "595cf37",
+   "whole_suite": false
+  },
+  {
+   "command": "swift test --package-path app",
+   "exit_code": 0,
+   "commit": "595cf37",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/smoke.sh",
+   "exit_code": 0,
+   "commit": "595cf37",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/smoke.sh relink",
+   "exit_code": 0,
+   "commit": "595cf37",
+   "whole_suite": false
+  },
+  {
+   "command": "BRAW_CLIPS=/Volumes/Untitled/Recordings_261219 app/scripts/check-real.sh open",
+   "exit_code": 0,
+   "commit": "595cf37",
+   "whole_suite": false
+  },
+  {
+   "command": ".venv/bin/python -m unittest discover -s tests",
+   "exit_code": 0,
+   "commit": "595cf37",
+   "whole_suite": false
+  }
+ ],
+ "screenshots": [
+  {
+   "file": "walkthrough-26-unsaved",
+   "claim": "A new film with two clips, marked unsaved",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-27-close-asks",
+   "claim": "Closing the unsaved film asks to keep it",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-28-saved",
+   "claim": "Saved under a name, shown in the title",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-29-save-refused",
+   "claim": "Saving beside a recording is refused",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-30-missing",
+   "claim": "Both clips listed as missing above the timeline",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-31-wrong-file",
+   "claim": "a.mov of another length refused with the reason",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-32-found",
+   "claim": "Both clips found, film marked edited",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-33-film-again",
+   "claim": "Found clips: the film plays from the new folder",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-34-newer-version",
+   "claim": "A file of a newer version is refused",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-35-leaving-unsaved",
+   "claim": "Leaving a film that cannot be saved is stopped",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-36-restored",
+   "claim": "After a kill: the unsaved film is back",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "invariant-I1-save-refused",
+   "claim": "Refusal at the moment I1 is observed",
+   "sizes": [
+    "1280x800"
+   ]
+  }
+ ],
+ "journeys": [
+  {
+   "role": "owner",
+   "steps": [
+    {
+     "n": 1,
+     "caption": "A new film is Untitled and marked unsaved",
+     "screenshot": "walkthrough-26-unsaved",
+     "before": null
+    },
+    {
+     "n": 2,
+     "caption": "Closing an unsaved film asks, as Macs do",
+     "screenshot": "walkthrough-27-close-asks",
+     "before": null
+    },
+    {
+     "n": 3,
+     "caption": "Saved as farm day",
+     "screenshot": "walkthrough-28-saved",
+     "before": null
+    },
+    {
+     "n": 4,
+     "caption": "Save beside a new recording is refused",
+     "screenshot": "walkthrough-29-save-refused",
+     "before": null
+    },
+    {
+     "n": 5,
+     "caption": "Reopened after the move: missing clips are listed",
+     "screenshot": "walkthrough-30-missing",
+     "before": null
+    },
+    {
+     "n": 6,
+     "caption": "A wrong file with the right name is refused",
+     "screenshot": "walkthrough-31-wrong-file",
+     "before": null
+    },
+    {
+     "n": 7,
+     "caption": "The right folder is chosen: both found",
+     "screenshot": "walkthrough-32-found",
+     "before": null
+    },
+    {
+     "n": 8,
+     "caption": "The film plays from the new folder",
+     "screenshot": "walkthrough-33-film-again",
+     "before": null
+    },
+    {
+     "n": 9,
+     "caption": "A newer file is refused and left alone",
+     "screenshot": "walkthrough-34-newer-version",
+     "before": null
+    },
+    {
+     "n": 10,
+     "caption": "Leaving an unsaveable film says why",
+     "screenshot": "walkthrough-35-leaving-unsaved",
+     "before": null
+    },
+    {
+     "n": 11,
+     "caption": "After the app is killed the film is back",
+     "screenshot": "walkthrough-36-restored",
+     "before": null
+    }
+   ]
+  }
+ ],
+ "changes": [
+  {
+   "file": "app/Package.swift",
+   "module": "app",
+   "added": 4,
+   "removed": 2,
+   "risk": "medium",
+   "risk_reason": "window shared with ticket 0022"
+  },
+  {
+   "file": "app/README.md",
+   "module": "docs",
+   "added": 26,
+   "removed": 2,
+   "risk": "low",
+   "risk_reason": "text"
+  },
+  {
+   "file": "app/Sources/EditorApp/App.swift",
+   "module": "app",
+   "added": 16,
+   "removed": 3,
+   "risk": "medium",
+   "risk_reason": "window shared with ticket 0022"
+  },
+  {
+   "file": "app/Sources/EditorApp/AppDocument.swift",
+   "module": "app",
+   "added": 170,
+   "removed": 0,
+   "risk": "medium",
+   "risk_reason": "window shared with ticket 0022"
+  },
+  {
+   "file": "app/Sources/EditorApp/AppModel.swift",
+   "module": "app",
+   "added": 35,
+   "removed": 1,
+   "risk": "medium",
+   "risk_reason": "window shared with ticket 0022"
+  },
+  {
+   "file": "app/Sources/EditorApp/DocumentViews.swift",
+   "module": "app",
+   "added": 82,
+   "removed": 0,
+   "risk": "medium",
+   "risk_reason": "window shared with ticket 0022"
+  },
+  {
+   "file": "app/Sources/EditorApp/ExportModel.swift",
+   "module": "app",
+   "added": 1,
+   "removed": 0,
+   "risk": "medium",
+   "risk_reason": "window shared with ticket 0022"
+  },
+  {
+   "file": "app/Sources/EditorApp/FilmCommands.swift",
+   "module": "app",
+   "added": 39,
+   "removed": 0,
+   "risk": "medium",
+   "risk_reason": "window shared with ticket 0022"
+  },
+  {
+   "file": "app/Sources/EditorApp/MainView.swift",
+   "module": "app",
+   "added": 5,
+   "removed": 3,
+   "risk": "medium",
+   "risk_reason": "window shared with ticket 0022"
+  },
+  {
+   "file": "app/Sources/EditorApp/Smoke.swift",
+   "module": "app",
+   "added": 13,
+   "removed": 0,
+   "risk": "medium",
+   "risk_reason": "window shared with ticket 0022"
+  },
+  {
+   "file": "app/Sources/EditorApp/SmokeRelink.swift",
+   "module": "app",
+   "added": 286,
+   "removed": 0,
+   "risk": "medium",
+   "risk_reason": "window shared with ticket 0022"
+  },
+  {
+   "file": "app/Sources/EditorApp/TimelinePane.swift",
+   "module": "app",
+   "added": 3,
+   "removed": 1,
+   "risk": "medium",
+   "risk_reason": "window shared with ticket 0022"
+  },
+  {
+   "file": "app/Sources/Engine/Clip.swift",
+   "module": "engine",
+   "added": 8,
+   "removed": 2,
+   "risk": "medium",
+   "risk_reason": "shared with ticket 0022"
+  },
+  {
+   "file": "app/Sources/Engine/Film.swift",
+   "module": "engine",
+   "added": 6,
+   "removed": 0,
+   "risk": "medium",
+   "risk_reason": "shared with ticket 0022"
+  },
+  {
+   "file": "app/Sources/Engine/FilmFile.swift",
+   "module": "document",
+   "added": 134,
+   "removed": 0,
+   "risk": "high",
+   "risk_reason": "writes files; guards invariant I1"
+  },
+  {
+   "file": "app/Sources/Engine/Relink.swift",
+   "module": "engine",
+   "added": 98,
+   "removed": 0,
+   "risk": "medium",
+   "risk_reason": "shared with ticket 0022"
+  },
+  {
+   "file": "app/Sources/Engine/Target.swift",
+   "module": "document",
+   "added": 10,
+   "removed": 2,
+   "risk": "high",
+   "risk_reason": "writes files; guards invariant I1"
+  },
+  {
+   "file": "app/Sources/FilmDocuments/FilmDocument.swift",
+   "module": "document",
+   "added": 187,
+   "removed": 0,
+   "risk": "high",
+   "risk_reason": "writes files; guards invariant I1"
+  },
+  {
+   "file": "app/Tests/EngineTests/DocumentOriginalsTests.swift",
+   "module": "tests",
+   "added": 162,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "tests only"
+  },
+  {
+   "file": "app/Tests/EngineTests/DocumentSupport.swift",
+   "module": "tests",
+   "added": 31,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "tests only"
+  },
+  {
+   "file": "app/Tests/EngineTests/DocumentTests.swift",
+   "module": "tests",
+   "added": 147,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "tests only"
+  },
+  {
+   "file": "app/Tests/EngineTests/RelinkTests.swift",
+   "module": "tests",
+   "added": 153,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "tests only"
+  },
+  {
+   "file": "app/scripts/build-app.sh",
+   "module": "scripts",
+   "added": 22,
+   "removed": 1,
+   "risk": "medium",
+   "risk_reason": "shared with ticket 0022"
+  },
+  {
+   "file": "app/scripts/check-real.sh",
+   "module": "scripts",
+   "added": 2,
+   "removed": 1,
+   "risk": "medium",
+   "risk_reason": "shared with ticket 0022"
+  },
+  {
+   "file": "app/scripts/smoke.sh",
+   "module": "scripts",
+   "added": 39,
+   "removed": 1,
+   "risk": "medium",
+   "risk_reason": "shared with ticket 0022"
+  }
+ ],
+ "problems": [
+  {
+   "problem": "Duplicate then leaving the copy froze the app",
+   "cause": "AppKit's steps around Duplicate keep the copy busy",
+   "fix": "The document makes the copy itself",
+   "commit": "0afd34e"
+  },
+  {
+   "problem": "After a kill the app started without a window",
+   "cause": "AppKit restored the film and SwiftUI opened none",
+   "fix": "The app asks for the window",
+   "commit": "0afd34e"
+  },
+  {
+   "problem": "After a kill the window could show an empty film",
+   "cause": "macOS also restored a stale empty document",
+   "fix": "The film with content gets the window",
+   "commit": "0b3eff5"
+  },
+  {
+   "problem": "Full test run failed playback tests of ticket 0020",
+   "cause": "Many new tests at once starved them",
+   "fix": "New tests run one at a time",
+   "commit": "595cf37"
+  },
+  {
+   "problem": "Refused newer file showed a generic sentence",
+   "cause": "AppKit words its own alert",
+   "fix": "The reason is passed as the failure reason",
+   "commit": "0afd34e"
+  },
+  {
+   "problem": "First baseline test run hung",
+   "cause": "Existing tests block all task threads under load",
+   "fix": "Rerun passed; not changed",
+   "commit": "8aaf7ae"
+  }
+ ],
+ "videos": [],
+ "traces": [],
+ "coverage": null,
+ "pdf": null,
+ "rounds": [],
+ "diagrams": [
+  {
+   "title": "Modules and dependencies",
+   "text": "flowchart LR\n  App[EditorApp: window, File menu] --> Doc[FilmDocuments: FilmDocument]\n  App --> Relink[Engine: missing and found clips]\n  Doc --> File[Engine: film file]\n  Doc --> Target[Engine: originals rule]\n  Export[Engine: export] --> Target\n  File --> Film[Engine: film edits]\n  Relink --> Film\n  classDef changed fill:#fff3bf,stroke:#b38600\n  class App,Doc,Relink,File,Target,Film changed\n  subgraph Legend\n    L[changed]:::changed\n  end"
+  },
+  {
+   "title": "Opening a film whose clips moved",
+   "text": "sequenceDiagram\n  participant U as User\n  participant A as App\n  participant E as Engine\n  U->>A: open film\n  A->>E: read file, build film\n  A->>E: which clips are missing\n  U->>A: choose folder\n  A->>E: find by name, check length and size\n  A->>E: relink edit\n  A->>A: film marked edited, autosaved"
+  }
+ ]
+}
