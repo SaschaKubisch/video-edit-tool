@@ -30,13 +30,30 @@ struct ViewerPane: View {
 
     @ViewBuilder private var picture: some View {
         if let reason = model.selected?.reason {
-            Empty(text: reason, colour: Theme.error)
+            Unreadable(reason: reason, detail: model.selected?.detail)
         } else {
             switch viewer.state {
             case .empty: Empty(text: "No clip chosen")
             case .opening: ProgressView("Opening the clip").controlSize(.small)
             case .ready: PlayerView(player: viewer.player).padding(Theme.padding)
-            case .failed(let reason): Empty(text: reason, colour: Theme.error)
+            case .failed(let reason): Unreadable(reason: reason, detail: viewer.failureDetail)
+            }
+        }
+    }
+}
+
+/// The plain sentence, and under it the system's message with its codes.
+struct Unreadable: View {
+    let reason: String
+    let detail: String?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Empty(text: reason, colour: Theme.error)
+            if let detail {
+                Text(detail).font(.system(size: 11)).foregroundStyle(Theme.secondary)
+                    .multilineTextAlignment(.center).textSelection(.enabled)
+                    .padding(.horizontal, Theme.padding * 2)
             }
         }
     }

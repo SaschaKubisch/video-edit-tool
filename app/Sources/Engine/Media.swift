@@ -29,3 +29,10 @@ public func describe(_ error: Error) -> String {
     if let under = e.userInfo[NSUnderlyingErrorKey] as? NSError { codes += ", \(under.domain) \(under.code)" }
     return "\(text) (\(codes))"
 }
+
+/// What to say about a clip that does not open or play. A reason the app knows is shown as
+/// it is. An error from the system names no cause a person can use, so it becomes the detail.
+public func clipProblem(_ error: Error) -> (reason: String, detail: String?) {
+    if let failure = error as? Failure { return (failure.description, nil) }
+    return ("The file cannot be read and may be damaged or incomplete.", describe(error))
+}

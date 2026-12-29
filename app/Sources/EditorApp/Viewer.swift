@@ -19,6 +19,8 @@ final class Viewer {
     private(set) var playing = false
     /// The film in the viewer, nil when the viewer shows a single clip or nothing.
     private(set) var film: Film?
+    /// The system's message and codes behind a failed state.
+    private(set) var failureDetail: String?
     @ObservationIgnored let player = AVPlayer()
     @ObservationIgnored private var opening: Task<Void, Never>?
     /// The frame the scrub bar asks for while the player is still seeking to an earlier one.
@@ -57,6 +59,7 @@ final class Viewer {
         player.pause()
         player.replaceCurrentItem(with: nil)
         film = nil
+        failureDetail = nil
         frame = 0
         frameCount = 0
         playing = false
@@ -84,7 +87,10 @@ final class Viewer {
                 state = .ready
                 if asked > 0 { seek(toFrame: asked) }
             } catch {
-                if !Task.isCancelled { state = .failed(describe(error)) }
+                if Task.isCancelled { return }
+                let problem = clipProblem(error)
+                failureDetail = problem.detail
+                state = .failed(problem.reason)
             }
         }
     }
