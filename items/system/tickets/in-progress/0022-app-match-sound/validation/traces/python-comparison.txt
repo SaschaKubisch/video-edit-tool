@@ -1,0 +1,32 @@
+Offsets in seconds, audio time minus video time. Folders under /Volumes/Untitled, read only.
+Clips are named by the camera's clip number. Difference in frames of the clip.
+
+Recordings_261003, 29.97 fps
+clip   Swift     Python    difference (frames)
+C002   +0.2762   +0.2762    0.00
+C022   +0.2432   +0.2432    0.00
+C030   +0.1974   +0.1974    0.00
+C038   +0.2161   +0.2161    0.00
+C046   +0.2280   +0.2280    0.00
+C047   -5.0271   -5.0271    0.00
+C054   +0.1885   +0.1885    0.00
+C063   +0.2385   +0.2385    0.00
+C073   +0.6316   +0.6316    0.00
+C082   -1.6972   -1.6965   -0.02
+C084   +8.7618   +0.3078   +253.37
+Pairing of all 63 pairs: the same in both.
+
+Recordings_261207, 25 fps
+clip   Swift      Python     difference (frames)
+C001   +0.2709    +0.2709    0.00
+C003   +0.2143    +0.2143    0.00
+C011   +0.2906    +0.2906    0.00
+C012   +0.2043    +0.2043    0.00
+C026   -4.9903    -4.9903    0.00
+C027  +15.6702   +15.6703    0.00
+C029   -0.8008    -0.8008    0.00
+one mov file  +11.8982  +11.8982  0.00
+
+C084: the two strongest peaks of the onset correlation (lag in seconds, value)
+Swift:  8.88 (0.1792), 0.32 (0.1767)
+Python: 0.32 (0.1699), 8.88 (0.1679)
