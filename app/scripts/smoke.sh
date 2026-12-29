@@ -14,8 +14,9 @@ mkdir -p "$shots"
 rm -f "$shots"/walkthrough-*.png
 mkdir "$work/out"
 status=0
+# macOS may offer to reopen windows after a stopped run, and the app then waits for an answer.
 VE_SMOKE=states VE_OUT="$work/out" VE_FOLDER="$work/clips" VE_EMPTY="$work/empty" VE_SHOTS="$shots" \
-    .build/VideoEdit.app/Contents/MacOS/VideoEdit || status=$?
+    .build/VideoEdit.app/Contents/MacOS/VideoEdit -ApplePersistenceIgnoreState YES || status=$?
 [ "$status" -eq 0 ] || { echo "smoke: FAILED (exit $status)"; exit 1; }
 # One screenshot of each state of the design brief.
 for name in 01-start 02-folder-error 03-empty-folder 04-reading 05-clips 06-opening 07-playing \
