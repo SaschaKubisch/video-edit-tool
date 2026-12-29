@@ -57,7 +57,8 @@ wide. It opens from the Export button, which is in the toolbar only when the fil
 | Clip list heading | "Matching sound 3 of 12" while matching runs |
 | Under the viewer, with a clip chosen | the same words, with the reason of a failure; the Recording menu (the folder's recordings, Other File); the offset field and Set Offset; Use the Match once something was set by hand |
 
-A typed offset is marked "typed", a recording picked by hand "chosen by hand".
+The certainty is that of the choice of the recording, not of the offset. A typed offset is
+marked "typed", a recording picked by hand "chosen by hand".
 
 ## Colours, type, spacing
 

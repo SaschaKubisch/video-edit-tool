@@ -36,6 +36,8 @@ name itself gives no preference. The offset is audio time minus video time.
 - Under each clip of the list: the recording, the offset and the certainty, or "No recording".
   An offset that cannot be measured is shown as failed. Such a clip, and a clip without a
   recording, keeps its camera sound.
+- The certainty is how clear the choice of the recording was. It says nothing about the offset:
+  a wrong offset can show 100%. Listen, and type the offset where it is off.
 - The viewer and the export play the recording in place of the camera sound. Where the
   recording starts later or ends earlier than the clip there is silence.
 - Under the viewer: choose another recording, or type an offset (-30 to 30 seconds). Both
