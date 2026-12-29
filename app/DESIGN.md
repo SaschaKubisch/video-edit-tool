@@ -26,6 +26,29 @@ Wireframe option A, screens S1 and S3.
 
 A control appears only when it does something. The play button and scrub bar appear with a clip.
 
+## Export sheet
+
+Wireframe option A, screen S12, as far as the app can do it: a sheet over the window, 520
+wide. It opens from the Export button, which is in the toolbar only when the film has clips.
+
+| Row | Holds |
+|---|---|
+| Summary | the film's length and rate, the format, about how large the file gets |
+| Size | 3840 x 2160 or 4096 x 2160; it is a property of the film |
+| File name | a field; `.mp4` is added |
+| Folder | the path and Choose Folder; `~/Movies` at first |
+| Status | progress bar and percent, the result, or why Export is not possible |
+| Buttons | Close and Export; Replace when the file exists; Cancel Export while running |
+
+| State | Status | Buttons |
+|---|---|---|
+| Ready | empty, or that the file exists | Close, Export or Replace |
+| Refused | the reason in the error colour | Export is off |
+| Exporting | progress; the fields are off and the sheet cannot be closed | Cancel Export |
+| Cancelled | no film was written | Close, Export |
+| Done | name, size of the file, time taken | Close, Replace |
+| Failed | the reason | Close, Export |
+
 ## Colours, type, spacing
 
 - Window `#1C1C1E`, panels `#232326`, viewer background `#141416`, lines `#3A3A3E`.

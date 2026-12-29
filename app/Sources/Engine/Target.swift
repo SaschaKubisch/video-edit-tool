@@ -1,0 +1,51 @@
+import Foundation
+
+/// About the size of the exported file in bytes.
+public func exportBytes(_ film: Film) -> Int64 {
+    let seconds = Double(film.frameCount) / film.rate.perSecond
+    return Int64(seconds * Double(exportVideoBitRate + exportSoundBitRate) / 8 * 1.1)
+}
+
+/// The free space on the volume of `folder`, in bytes.
+public func freeSpace(at folder: URL) -> Int64 {
+    // The first counts what macOS can clear for a user's file; it is 0 on some drives.
+    let values = try? URL(fileURLWithPath: folder.path).resourceValues(
+        forKeys: [.volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey])
+    return max(values?.volumeAvailableCapacityForImportantUsage ?? 0, Int64(values?.volumeAvailableCapacity ?? 0))
+}
+
+/// The extensions that only originals have: an export is always an .mp4.
+private let originalExtensions: Set<String> = ["braw", "wav"]
+
+/// Why the film may not be written to `target`, or nil when it may (invariant I1).
+///
+/// A folder holds originals when a clip of the film lies in it, when it is one of
+/// `protected` (the app gives the folder that is open), or when it has a .braw or .wav
+/// file. Nothing is written into such a folder or into any folder inside it.
+public func refusal(for target: URL, of film: Film, protecting protected: [URL] = []) -> String? {
+    guard target.pathExtension.lowercased() == "mp4" else { return "The file name must end in .mp4." }
+    let files = FileManager.default
+    var isFolder: ObjCBool = false
+    var folder = target.deletingLastPathComponent().resolvingSymlinksInPath()
+    guard files.fileExists(atPath: folder.path, isDirectory: &isFolder), isFolder.boolValue else {
+        return "The folder \(folder.path) does not exist."
+    }
+    // Compared by identity: another spelling of the same folder is the same folder.
+    func identity(_ url: URL) -> NSObject? {
+        let fresh = URL(fileURLWithPath: url.resolvingSymlinksInPath().path)
+        return (try? fresh.resourceValues(forKeys: [.fileResourceIdentifierKey]))?.fileResourceIdentifier as? NSObject
+    }
+    let originals = (protected + film.clips.map { $0.url.resolvingSymlinksInPath().deletingLastPathComponent() })
+        .compactMap(identity)
+    while true {
+        let holds = originals.contains { $0.isEqual(identity(folder)) }
+            || ((try? files.contentsOfDirectory(atPath: folder.path)) ?? []).contains { name in
+                !name.hasPrefix(".") && originalExtensions.contains((name as NSString).pathExtension.lowercased())
+            }
+        if holds {
+            return "\(folder.lastPathComponent) holds original recordings. Choose a folder outside it."
+        }
+        if folder.path == "/" { return nil }
+        folder = folder.deletingLastPathComponent()
+    }
+}

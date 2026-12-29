@@ -36,6 +36,8 @@ final class AppModel {
     private(set) var timelineNotice: String?
     private var keptPlayhead = 0
     var chatVisible = true
+    /// Set while the export sheet is open.
+    var exporting: ExportModel?
     let viewer = Viewer()
     /// Where each area of the window is, for the smoke run's layout check.
     @ObservationIgnored var areas: [String: CGRect] = [:]
@@ -60,6 +62,20 @@ final class AppModel {
             timelineNotice = describe(error)
         }
     }
+
+    /// The export sheet's size picker: the size is the film's, so the viewer follows it.
+    func setFilmSize(_ size: FrameSize) {
+        do {
+            try film?.apply(.setSize(size))
+        } catch {
+            return timelineNotice = describe(error)
+        }
+        if let film, viewer.film != nil { viewer.show(film: film, at: viewer.frame) }
+    }
+
+    /// For the export check on real clips, which puts one second of several clips on the
+    /// film: the timeline can only add whole clips.
+    func useForCheck(_ film: Film?) { self.film = film }
 
     /// A click or a drag on the ruler: the viewer shows the film at that frame.
     func movePlayhead(to frame: Int) {

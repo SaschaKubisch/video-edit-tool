@@ -26,6 +26,15 @@ public struct FilmComposition: @unchecked Sendable {
     }
 }
 
+/// How a clip of another size than the film goes into the frame. It fills the frame, with
+/// what is over cut off equally on both sides, when the clip has the shape 256:135 (4096 x
+/// 2160) and the film is 16:9 (3840 x 2160): the full height is kept. Every other clip is
+/// shown whole, with black bars; that includes 4096 x 1720, as the owner decided, and the
+/// shapes no decision covers yet (3440 x 1440, upright clips, 16:9 in a 4096 x 2160 film).
+func fills(width: Int, height: Int, in frame: FrameSize) -> Bool {
+    width * 135 == height * 256 && frame.width * 9 == frame.height * 16
+}
+
 /// Builds the composition of a film. The clips are only read.
 public func composition(for film: Film) async throws -> FilmComposition {
     guard !film.segments.isEmpty else { throw Failure("The film has no clips.") }
@@ -60,7 +69,9 @@ public func composition(for film: Film) async throws -> FilmComposition {
 
         let frame = CGSize(width: film.size.width, height: film.size.height)
         needsFit = needsFit || size != frame
-        let scale = min(frame.width / size.width, frame.height / size.height)
+        let across = frame.width / size.width, down = frame.height / size.height
+        let fill = fills(width: Int(size.width), height: Int(size.height), in: film.size)
+        let scale = fill ? max(across, down) : min(across, down)
         let transform = CGAffineTransform(scaleX: scale, y: scale).concatenating(CGAffineTransform(
             translationX: (frame.width - size.width * scale) / 2, y: (frame.height - size.height * scale) / 2))
         fits.append((CMTimeRange(start: at, duration: source.duration), transform))

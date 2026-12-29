@@ -1,5 +1,7 @@
 #!/bin/sh
-# Runs the app on real recordings:  BRAW_CLIPS=FOLDER app/scripts/check-real.sh open
+# Runs the app on real recordings:  BRAW_CLIPS=FOLDER app/scripts/check-real.sh open|playback|export
+# open reads the folder, plays and scrubs; export writes a film of a few seconds of the
+# folder's clips at 3840x2160 and 4096x2160 to a temporary folder, checks and removes it.
 # The folder is only read; its listing is compared before and after.
 # LIMIT (default 8) is the number of files opened, spread evenly over the folder;
 # LIMIT=0 opens all of them. Exit 2: the drive or the folder is missing.
@@ -10,7 +12,8 @@ mode=${1:-}
 case "$mode" in
     open) patience=300 ;;
     playback) patience=900 ;;
-    *) echo "usage: check-real.sh open|playback"; exit 64 ;;
+    export) patience=600 ;;
+    *) echo "usage: check-real.sh open|playback|export"; exit 64 ;;
 esac
 if [ -z "${BRAW_CLIPS:-}" ] || [ ! -d "${BRAW_CLIPS:-}" ]; then
     echo "check-real: the drive is missing. Set BRAW_CLIPS to a folder of real clips (now: '${BRAW_CLIPS:-}')." >&2
@@ -21,8 +24,10 @@ cd "$(dirname "$0")/.."
 ./scripts/build-app.sh
 listing() { ls -ldT "$clips" && ls -laT "$clips"; }
 before=$(listing)
+out=$(mktemp -d)
+trap 'rm -rf "$out"' EXIT
 status=0
-VE_SMOKE="$mode" VE_FOLDER="$clips" VE_LIMIT="${LIMIT:-8}" VE_TIMEOUT="$patience" \
+VE_SMOKE="$mode" VE_FOLDER="$clips" VE_OUT="$out" VE_LIMIT="${LIMIT:-8}" VE_TIMEOUT="$patience" \
     VE_REPORT="${PLAYBACK_REPORT:-$PWD/.build/playback-report.md}" \
     .build/VideoEdit.app/Contents/MacOS/VideoEdit || status=$?
 [ "$(listing)" = "$before" ] || { echo "check-real: FAILED, the listing of $clips changed"; exit 1; }
