@@ -111,6 +111,16 @@ struct FolderTests {
         #expect(entries.map(\.name) == ["0.mov", "2.mov", "4.mov"])
     }
 
+    /// The Blackmagic extension names 29.97 as its shortest frame duration, but its frames
+    /// lie 1001/30000 s apart.
+    @Test func roundedBroadcastRatesAreTheExactFraction() {
+        #expect(FrameRate(minimumFrameDuration: CMTime(value: 1000, timescale: 29970), nominal: 29.97)
+            .map { $0.time(ofFrame: 1457) } == CMTime(value: 1_458_457, timescale: 30000))
+        #expect(FrameRate(minimumFrameDuration: CMTime(value: 100, timescale: 2398), nominal: 23.98) == FrameRate(24000, 1001))
+        #expect(FrameRate(minimumFrameDuration: .invalid, nominal: 59.94) == FrameRate(60000, 1001))
+        #expect(FrameRate(minimumFrameDuration: CMTime(value: 1, timescale: 24), nominal: 24) == FrameRate(24, 1))
+    }
+
     // The Blackmagic extension: named as missing or turned off only when no .braw opens.
 
     private let braw = URL(fileURLWithPath: "/clips/a.braw")

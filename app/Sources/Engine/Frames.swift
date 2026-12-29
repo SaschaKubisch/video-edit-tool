@@ -12,13 +12,23 @@ public struct FrameRate: Equatable, Sendable {
 
     /// From a track's shortest frame duration; `nominal` is used when the track names none.
     public init?(minimumFrameDuration duration: CMTime, nominal: Float) {
+        let named: Double
         if duration.isValid, duration.value > 0 {
-            self.init(Int(duration.timescale), Int(duration.value))
+            named = Double(duration.timescale) / Double(duration.value)
         } else if nominal > 0 {
-            let milli = Int((Double(nominal) * 1000).rounded())
-            if milli % 1000 == 0 { self.init(milli / 1000, 1) } else { self.init(milli, 1000) }
+            named = Double(nominal)
         } else {
             return nil
+        }
+        // 23.976, 29.97 and 59.94 are whole numbers times 1000/1001. A track may name them
+        // rounded (the Blackmagic extension says 1000/29970), which would miss frames.
+        let whole = named.rounded()
+        if abs(named - whole * 1000 / 1001) < 0.005 {
+            self.init(Int(whole) * 1000, 1001)
+        } else if duration.isValid, duration.value > 0 {
+            self.init(Int(duration.timescale), Int(duration.value))
+        } else {
+            self.init(Int((named * 1000).rounded()), 1000)
         }
     }
 

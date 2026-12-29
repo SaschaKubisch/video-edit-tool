@@ -44,4 +44,24 @@ struct OriginalsTests {
         #expect(entries.count == 4)
         #expect(try state(of: folder.url) == before)
     }
+
+    /// Building and playing the composition of each clip, and reading its frames, too.
+    @Test func playingAClipChangesNothingInItsFolder() async throws {
+        let folder = try await originals()
+        let before = try state(of: folder.url)
+
+        for clip in try await readFolder(folder.url).compactMap(\.clip) {
+            let composed = try await composition(for: try Film.preview(of: clip))
+            let reader = try AVAssetReader(asset: composed.composition)
+            let track = try #require(try await composed.composition.loadTracks(withMediaType: .video).first)
+            let output = AVAssetReaderTrackOutput(track: track, outputSettings: nil)
+            reader.add(output)
+            #expect(reader.startReading())
+            var samples = 0
+            while output.copyNextSampleBuffer() != nil { samples += 1 }
+            #expect(samples > 0 && reader.status == .completed)
+        }
+
+        #expect(try state(of: folder.url) == before)
+    }
 }

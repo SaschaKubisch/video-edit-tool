@@ -23,8 +23,9 @@ final class AppModel {
     var extensionProblem: BrawExtensionProblem?
     /// Something that was refused, shown above the list until the next folder.
     private(set) var notice: String?
-    var selection: URL? { didSet { if selection != oldValue { show(selection) } } }
+    var selection: URL? { didSet { if selection != oldValue { viewer.show(selected?.clip) } } }
     var chatVisible = true
+    let viewer = Viewer()
     /// Where each area of the window is, for the smoke run's layout check.
     @ObservationIgnored var areas: [String: CGRect] = [:]
     @ObservationIgnored private var reading: Task<Void, Never>?
@@ -82,6 +83,4 @@ final class AppModel {
         folder = .reading(url, total: total)
         if entries.count == 1 { await afterFirstEntry?() }
     }
-
-    private func show(_ url: URL?) {}
 }

@@ -1,3 +1,4 @@
+import AVFoundation
 import AppKit
 import Engine
 
@@ -10,8 +11,9 @@ enum Smoke {
         let environment = ProcessInfo.processInfo.environment
         guard let mode = environment["VE_SMOKE"] else { return }
         // Never outlive a hang.
-        DispatchQueue.global().asyncAfter(deadline: .now() + 120) {
-            print("smoke: FAILED, no result after 120 s")
+        let patience = environment["VE_TIMEOUT"].flatMap(Int.init) ?? 120
+        DispatchQueue.global().asyncAfter(deadline: .now() + .seconds(patience)) {
+            print("smoke: FAILED, no result after \(patience) s")
             exit(1)
         }
         var run = Run(model: model, shots: environment["VE_SHOTS"].map { URL(fileURLWithPath: $0) })
@@ -22,6 +24,8 @@ enum Smoke {
             case "states":
                 guard let empty = environment["VE_EMPTY"] else { throw Failure("VE_EMPTY is not set") }
                 try await run.states(clips: URL(fileURLWithPath: folder), empty: URL(fileURLWithPath: empty))
+            case "open":
+                try await run.open(folder: URL(fileURLWithPath: folder), limit: environment["VE_LIMIT"].flatMap(Int.init))
             default:
                 throw Failure("unknown VE_SMOKE mode \(mode)")
             }
@@ -96,6 +100,98 @@ enum Smoke {
             }
         }
 
+        /// Chooses a clip, plays it for a moment and seeks to `target`. Both are checked
+        /// on the pictures the player delivers. Returns the centre pixel at `target`.
+        mutating func play(_ entry: ClipEntry, seconds: Double, target: Int, shots names: (String, String)? = nil)
+            async throws -> SIMD3<Int>?
+        {
+            let viewer = model.viewer
+            viewer.player.isMuted = true
+            let start = ContinuousClock.now
+            model.selection = entry.url
+            try await wait("\(entry.name) in the viewer") { viewer.state != .opening }
+            guard viewer.state == .ready, let item = viewer.player.currentItem else {
+                check(false, "\(entry.name): opens in the viewer (\(viewer.state))")
+                return nil
+            }
+            let opened = (ContinuousClock.now - start) / .milliseconds(1)
+            let output = AVPlayerItemVideoOutput(pixelBufferAttributes: [
+                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA
+            ])
+            item.add(output)
+
+            viewer.togglePlay()
+            // The start and the speed are told apart: a clip on a drive takes a moment to move.
+            let pressed = ContinuousClock.now
+            try await wait("\(entry.name) to start playing") { viewer.player.currentTime().seconds > 0 }
+            let started = (ContinuousClock.now - pressed) / .milliseconds(1)
+            let from = viewer.player.currentTime().seconds
+            var pictures = 0
+            let end = ContinuousClock.now + .seconds(seconds)
+            while ContinuousClock.now < end {
+                let time = output.itemTime(forHostTime: CACurrentMediaTime())
+                if output.hasNewPixelBuffer(forItemTime: time),
+                   output.copyPixelBuffer(forItemTime: time, itemTimeForDisplay: nil) != nil { pictures += 1 }
+                try await Task.sleep(for: .milliseconds(5))
+            }
+            let advanced = viewer.player.currentTime().seconds - from
+            if let name = names?.0 { try await shot(name) }
+            viewer.togglePlay()
+            check(advanced > seconds * 0.7 && pictures > 5,
+                  "\(entry.name): plays, moving after \(Int(started)) ms, then \(String(format: "%.2f", advanced)) s and \(pictures) pictures in \(seconds) s, opened in \(Int(opened)) ms")
+
+            viewer.seek(toFrame: target)
+            try await wait("the seek") { !viewer.seeking }
+            var buffer: CVPixelBuffer?
+            var shown = CMTime.invalid
+            try await wait("the picture after the seek") {
+                buffer = output.copyPixelBuffer(forItemTime: viewer.player.currentTime(), itemTimeForDisplay: &shown)
+                    ?? buffer
+                return buffer != nil && viewer.rate.frame(at: shown) == target
+            }
+            try await Task.sleep(for: .milliseconds(100))
+            check(viewer.frame == target && viewer.rate.frame(at: viewer.player.currentTime()) == target,
+                  "\(entry.name): scrubbed to frame \(target), the viewer is on frame \(viewer.frame)")
+            if let name = names?.1 { try await shot(name) }
+            return buffer.map(centre)
+        }
+
+        private func centre(_ buffer: CVPixelBuffer) -> SIMD3<Int> {
+            CVPixelBufferLockBaseAddress(buffer, .readOnly)
+            defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
+            let p = CVPixelBufferGetBaseAddress(buffer)!.assumingMemoryBound(to: UInt8.self)
+                + CVPixelBufferGetHeight(buffer) / 2 * CVPixelBufferGetBytesPerRow(buffer)
+                + CVPixelBufferGetWidth(buffer) / 2 * 4
+            return SIMD3(Int(p[2]), Int(p[1]), Int(p[0]))
+        }
+
+        /// Real clips: reads the folder, with `limit` files spread over it, then plays and
+        /// scrubs each `.braw` clip that was read. No screenshots: the pictures are private.
+        mutating func open(folder: URL, limit: Int?) async throws {
+            model.limit = limit
+            let start = ContinuousClock.now
+            model.open(folder)
+            try await wait("the folder", seconds: 240) {
+                if case .failed = model.folder { true } else { isRead() }
+            }
+            guard isRead() else { return check(false, "the folder is read (\(model.folder))") }
+            let took = (ContinuousClock.now - start) / .seconds(1)
+            print("smoke:        \(model.entries.count) files read in \(String(format: "%.1f", took)) s")
+            for entry in model.entries {
+                if let clip = entry.clip {
+                    print("smoke:        \(entry.name) \(clip.rate.timecode(ofFrame: clip.frameCount)) \(clip.width)x\(clip.height) \(framesPerSecond(clip.rate))")
+                } else {
+                    check(false, "\(entry.name) opens: \(entry.reason ?? "")")
+                }
+            }
+            check(model.extensionProblem == nil, "no extension warning")
+            let braw = model.entries.filter { $0.url.pathExtension.lowercased() == "braw" && $0.clip != nil }
+            check(!braw.isEmpty, "\(braw.count) .braw clips to play")
+            for entry in braw.prefix(8) {
+                _ = try await play(entry, seconds: 2, target: entry.clip!.frameCount / 2)
+            }
+        }
+
         mutating func states(clips: URL, empty: URL) async throws {
             try await Task.sleep(for: .milliseconds(500))
             check(model.folder == .none && model.entries.isEmpty, "start: no folder, no clips")
@@ -141,6 +237,14 @@ enum Smoke {
             check(model.extensionProblem == nil, "one damaged .braw does not raise the extension warning")
             try await shot("walkthrough-05-clips")
 
+            let a = model.entries.first { $0.name == "a.mov" }!
+            let colour = try await play(a, seconds: 1.5, target: 77,
+                                        shots: ("walkthrough-06-playing", "walkthrough-07-scrubbed"))
+            // Frame 77 of the generated clip has this colour (TestClips.colour).
+            let expected = SIMD3(30 + 4 * (77 % 50), 64, 128)
+            check(colour.map { abs($0 &- expected).max() <= 8 } == true,
+                  "a.mov: the picture is that of frame 77 (\(colour.map { "\($0)" } ?? "none"), expected \(expected))")
+
             model.selection = model.entries.first { $0.name == "damaged.braw" }?.url
             try await shot("walkthrough-08-unreadable-chosen")
 
@@ -159,3 +263,5 @@ enum Smoke {
         }
     }
 }
+
+private func abs(_ v: SIMD3<Int>) -> SIMD3<Int> { SIMD3(Swift.abs(v.x), Swift.abs(v.y), Swift.abs(v.z)) }

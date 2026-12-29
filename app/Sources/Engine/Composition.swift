@@ -1,0 +1,76 @@
+import AVFoundation
+
+/// What plays in the viewer and what an export writes: one composition (invariant I2).
+public struct FilmComposition: @unchecked Sendable {
+    /// Immutable copies; safe to hand between tasks.
+    public let composition: AVComposition
+    /// Only when a clip's size differs from the film's: it fits each clip into the frame.
+    public let videoComposition: AVVideoComposition?
+    public let duration: CMTime
+
+    @MainActor public func playerItem() -> AVPlayerItem {
+        let item = AVPlayerItem(asset: composition)
+        item.videoComposition = videoComposition
+        return item
+    }
+}
+
+/// Builds the composition of a film. The clips are only read.
+public func composition(for film: Film) async throws -> FilmComposition {
+    guard !film.segments.isEmpty else { throw Failure("The film has no clips.") }
+    let composition = AVMutableComposition()
+    guard let video = composition.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid)
+    else { throw Failure("Cannot add a video track.") }
+    var audio: AVMutableCompositionTrack?
+    var fits: [(CMTimeRange, CGAffineTransform)] = []
+    var needsFit = false
+    var frames = 0
+
+    for segment in film.segments {
+        let asset = AVURLAsset(url: segment.clip.url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+        guard let picture = try await asset.loadTracks(withMediaType: .video).first else {
+            throw Failure("\(segment.clip.name) has no video.")
+        }
+        let (range, size) = try await picture.load(.timeRange, .naturalSize)
+        let at = film.rate.time(ofFrame: frames)
+        let source = CMTimeRange(start: range.start + film.rate.time(ofFrame: segment.start),
+                                 duration: film.rate.time(ofFrame: segment.count))
+        try video.insertTimeRange(source, of: picture, at: at)
+
+        if let sound = try await asset.loadTracks(withMediaType: .audio).first {
+            let available = CMTimeRangeGetIntersection(source, otherRange: try await sound.load(.timeRange))
+            if available.duration.seconds > 0 {
+                if audio == nil {
+                    audio = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)
+                }
+                try audio?.insertTimeRange(available, of: sound, at: at + (available.start - source.start))
+            }
+        }
+
+        let frame = CGSize(width: film.size.width, height: film.size.height)
+        needsFit = needsFit || size != frame
+        let scale = min(frame.width / size.width, frame.height / size.height)
+        let transform = CGAffineTransform(scaleX: scale, y: scale).concatenating(CGAffineTransform(
+            translationX: (frame.width - size.width * scale) / 2, y: (frame.height - size.height * scale) / 2))
+        fits.append((CMTimeRange(start: at, duration: source.duration), transform))
+        frames += segment.count
+    }
+
+    var fitting: AVVideoComposition?
+    if needsFit {
+        let result = AVMutableVideoComposition()
+        result.renderSize = CGSize(width: film.size.width, height: film.size.height)
+        result.frameDuration = film.rate.time(ofFrame: 1)
+        result.instructions = fits.map { range, transform in
+            let layer = AVMutableVideoCompositionLayerInstruction(assetTrack: video)
+            layer.setTransform(transform, at: range.start)
+            let instruction = AVMutableVideoCompositionInstruction()
+            instruction.timeRange = range
+            instruction.layerInstructions = [layer]
+            return instruction
+        }
+        fitting = (result.copy() as! AVVideoComposition)
+    }
+    return FilmComposition(composition: composition.copy() as! AVComposition, videoComposition: fitting,
+                           duration: film.rate.time(ofFrame: frames))
+}
