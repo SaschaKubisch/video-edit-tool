@@ -12,9 +12,8 @@ set -eu
 # .build/playback-report.md (PLAYBACK_REPORT to change it). The folder's clips set the rate.
 mode=${1:-}
 # Without this, macOS may ask before the window opens whether to restore the windows of a
-# run that was killed, and the app then waits without ever starting the check.
-restore=""
-[ "$mode" != match ] || restore="-ApplePersistenceIgnoreState YES"
+# run that was killed, and the app then waits without ever starting the check. Hence the
+# launch argument below.
 case "$mode" in
     open) patience=300 ;;
     playback) patience=900 ;;
@@ -36,7 +35,7 @@ trap 'rm -rf "$out"' EXIT
 status=0
 VE_SMOKE="$mode" VE_FOLDER="$clips" VE_OUT="$out" VE_LIMIT="${LIMIT:-8}" VE_TIMEOUT="$patience" \
     VE_REPORT="${PLAYBACK_REPORT:-$PWD/.build/playback-report.md}" \
-    .build/VideoEdit.app/Contents/MacOS/VideoEdit $restore || status=$?
+    .build/VideoEdit.app/Contents/MacOS/VideoEdit -ApplePersistenceIgnoreState YES || status=$?
 [ "$(listing)" = "$before" ] || { echo "check-real: FAILED, the listing of $clips changed"; exit 1; }
 echo "check-real: the listing of the folder is unchanged"
 [ "$status" -eq 0 ] || { echo "check-real: FAILED (exit $status)"; exit 1; }
