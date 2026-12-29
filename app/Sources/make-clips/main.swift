@@ -20,6 +20,7 @@ try await TestClips.write(to: clips.appendingPathComponent("c.mp4"), frames: 48,
 for name in ["damaged.braw", "damaged.mov"] {
     try Data("not a video".utf8).write(to: clips.appendingPathComponent(name))
 }
+try await writeSoundClips(to: root.appendingPathComponent("sound"))
 if playback {
     let folder = root.appendingPathComponent("playback")
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

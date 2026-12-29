@@ -102,3 +102,123 @@ struct MatchTests {
         #expect(alignInOrder(durationCost(videos: [10, 30], recordings: [30, 10]), skipPenalty: 6).count == 1)
     }
 }
+
+/// A clip of 2 s whose camera sound is a steady tone, so that it cannot be taken for the
+/// recording.
+private func toned(_ folder: TemporaryFolder, _ name: String) async throws -> Clip {
+    try await generated(folder, name, width: 160, height: 90, frames: 48, sound: [0.25])
+}
+
+/// A recording of `seconds` with a tone between `from` and `to`.
+private func burst(_ folder: TemporaryFolder, _ name: String, seconds: Double, from: Double, to: Double,
+                   rate: Int = 48000) throws -> URL {
+    let url = folder.url.appendingPathComponent(name)
+    try TestRecordings.write(TestRecordings.tone(seconds: seconds, from: from, to: to, rate: rate), to: url, rate: rate)
+    return url
+}
+
+private func matched(_ clip: Clip, _ recording: URL, _ offset: Double) -> SoundEdit {
+    .matched([clip.url: SoundMatch(recording: recording, measured: .seconds(offset), certainty: 1)])
+}
+
+private let loud = 0.354  // the RMS of a tone of 0.5
+private let camera = 0.177  // and of one of 0.25
+
+/// Exports the film and checks that its sound has `level` between the given times, in both
+/// channels.
+private func expectSound(_ film: Film, _ stretches: [(Double, Double, Double)],
+                         sourceLocation: SourceLocation = #_sourceLocation) async throws {
+    let out = try TemporaryFolder()
+    let target = out.url.appendingPathComponent("film.mp4")
+    try await export(film, to: target)
+    let heard = try #require(try await Heard(target))
+    for (from, to, level) in stretches {
+        for channel in 0..<2 {
+            let found = heard.loudness(channel: channel, from: from, to: to)
+            #expect(abs(found - level) < 0.025, "\(from) to \(to) s: \(found), expected \(level)",
+                    sourceLocation: sourceLocation)
+        }
+    }
+}
+
+extension MatchTests {
+    /// The tone is at 1.0 to 1.5 s of the recording: at 1.0 - offset of the clip.
+    @Test(arguments: [(0.5, 0.5), (-0.5, 1.5)])
+    func theFilmCarriesTheRecordingAtItsOffset(offset: Double, at: Double) async throws {
+        let folder = try TemporaryFolder()
+        let a = try await toned(folder, "a.mov")
+        let wav = try burst(folder, "a.wav", seconds: 3, from: 1, to: 1.5, rate: 96000)
+        var film = try Film.preview(of: a)
+        try film.apply(.sound(matched(a, wav, offset)))
+
+        var stretches = [(at + 0.05, at + 0.45, loud)]
+        if at > 0.5 { stretches.append((0.05, at - 0.05, 0)) }
+        if at + 0.5 < 2 { stretches.append((at + 0.55, 1.95, 0)) }
+        try await expectSound(film, stretches)
+
+        // The viewer's composition is the same one: its sound comes from the recording.
+        let composed = try await composition(for: film)
+        let track = try #require(try await composed.composition.loadTracks(withMediaType: .audio).first)
+        let sources = try #require(track as? AVCompositionTrack).segments.compactMap(\.sourceURL)
+        #expect(sources.map(\.lastPathComponent) == ["a.wav"])
+    }
+
+    @Test func whereTheRecordingDoesNotReachThereIsSilence() async throws {
+        let folder = try TemporaryFolder()
+        let a = try await toned(folder, "a.mov")
+        let wav = try burst(folder, "a.wav", seconds: 1, from: 0, to: 1)
+
+        // Starts half a second into the clip and ends half a second before it does.
+        var later = try Film.preview(of: a)
+        try later.apply(.sound(matched(a, wav, -0.5)))
+        try await expectSound(later, [(0.05, 0.45, 0), (0.55, 1.45, loud), (1.55, 1.95, 0)])
+
+        // Already running when the clip starts, and over after 0.75 s.
+        var earlier = try Film.preview(of: a)
+        try earlier.apply(.sound(matched(a, wav, 0.25)))
+        try await expectSound(earlier, [(0.05, 0.7, loud), (0.8, 1.95, 0)])
+    }
+
+    @Test func theOffsetFollowsThePieceOfTheClipOnTheFilm() async throws {
+        let folder = try TemporaryFolder()
+        let a = try await toned(folder, "a.mov")
+        let b = try await toned(folder, "b.mov")
+        let wav = try burst(folder, "a.wav", seconds: 3, from: 1.5, to: 2)
+        var film = Film(rate: a.rate, size: FrameSize(width: 160, height: 90))
+        try film.apply(.append(b, start: 0, count: 24))
+        // The second second of the clip: the recording from 1.25 s, its tone 0.25 s in.
+        try film.apply(.append(a, start: 24, count: 24))
+        try film.apply(.append(b, start: 0, count: 24))
+        try film.apply(.sound(matched(a, wav, 0.25)))
+
+        try await expectSound(film, [(0.05, 0.95, camera), (1.02, 1.22, 0), (1.3, 1.7, loud),
+                                     (1.8, 1.97, 0), (2.05, 2.95, camera)])
+    }
+
+    @Test func aClipWithoutAMeasuredOffsetKeepsItsCameraSound() async throws {
+        let folder = try TemporaryFolder()
+        let a = try await toned(folder, "a.mov")
+        let wav = try burst(folder, "a.wav", seconds: 3, from: 1, to: 1.5)
+
+        var none = try Film.preview(of: a)
+        try none.apply(.sound(.matched([a.url: nil])))
+        try await expectSound(none, [(0.05, 1.95, camera)])
+
+        var failed = try Film.preview(of: a)
+        try failed.apply(.sound(.matched([a.url: SoundMatch(recording: wav, measured: .failed("silent"),
+                                                           certainty: 1)])))
+        #expect(failed.sounds[a.url]?.offset == nil && failed.sounds.used(for: a.url) == nil)
+        try await expectSound(failed, [(0.05, 1.95, camera)])
+    }
+
+    @Test func nothingIsWrittenBesideARecording() async throws {
+        let folder = try TemporaryFolder(), other = try TemporaryFolder()
+        let a = try await toned(folder, "a.mov")
+        var film = try Film.preview(of: a)
+        try film.apply(.sound(matched(a, try burst(other, "take.aif", seconds: 1, from: 0, to: 1), 0)))
+
+        let target = other.url.appendingPathComponent("film.mp4")
+
+        #expect(refusal(for: target, of: film) != nil)
+    }
+}

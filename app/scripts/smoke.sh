@@ -22,7 +22,8 @@ for name in 01-start 02-folder-error 03-empty-folder 04-reading 05-clips 06-open
     08-scrubbed 09-unreadable-clip 10-clip-cannot-play 11-chat-hidden 12-extension-off \
     13-extension-missing 14-file-dropped 15-timeline 16-film-playhead 17-film-playing 18-other-rate \
     19-export-button 20-export-refused 21-export-ready 22-exporting 23-export-cancelled 24-export-done \
-    25-export-replace; do
+    25-export-replace 26-sound-matched 27-sound-failed 28-sound-none 29-sound-corrected \
+    30-sound-matched-again; do
     [ -s "$shots/walkthrough-$name-1280x800.png" ] || { echo "smoke: FAILED, no screenshot $name"; exit 1; }
 done
 for shot in "$shots"/*.png; do sips -z 800 1280 "$shot" >/dev/null; done

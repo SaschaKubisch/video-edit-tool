@@ -22,6 +22,9 @@ public struct Segment: Equatable, Sendable {
 public enum FilmEdit: Sendable {
     case append(Clip, start: Int, count: Int)
     case setSize(FrameSize)
+    case sound(SoundEdit)
+    /// The sound known before the film's first clip.
+    case sounds(SoundBook)
 }
 
 /// The document: the clips it uses, the segments in order, and the film's size and rate.
@@ -29,6 +32,8 @@ public struct Film: Equatable, Sendable {
     public private(set) var size: FrameSize
     public let rate: FrameRate
     public private(set) var segments: [Segment] = []
+    /// The recording and offset of each clip.
+    public private(set) var sounds = SoundBook()
 
     public init(rate: FrameRate, size: FrameSize = .new) {
         self.rate = rate
@@ -54,13 +59,18 @@ public struct Film: Equatable, Sendable {
         case .setSize(let new):
             guard new.width > 0, new.height > 0 else { throw Failure("A film needs a width and a height.") }
             size = new
+        case .sound(let edit):
+            try sounds.apply(edit)
+        case .sounds(let book):
+            sounds = book
         }
     }
 
     /// The film that shows one whole clip in its own size and rate, for the viewer.
-    public static func preview(of clip: Clip) throws -> Film {
+    public static func preview(of clip: Clip, sounds: SoundBook = SoundBook()) throws -> Film {
         var film = Film(rate: clip.rate, size: FrameSize(width: clip.width, height: clip.height))
         try film.apply(.append(clip, start: 0, count: clip.frameCount))
+        try film.apply(.sounds(sounds))
         return film
     }
 }

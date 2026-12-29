@@ -26,6 +26,8 @@ enum Smoke {
                 try await run.states(clips: URL(fileURLWithPath: folder), empty: URL(fileURLWithPath: empty))
                 guard let out = environment["VE_OUT"] else { throw Failure("VE_OUT is not set") }
                 try await run.exportStates(clips: URL(fileURLWithPath: folder), out: URL(fileURLWithPath: out))
+                try await run.soundStates(folder: URL(fileURLWithPath: folder).deletingLastPathComponent()
+                    .appendingPathComponent("sound"))
             case "open":
                 try await run.open(folder: URL(fileURLWithPath: folder), limit: environment["VE_LIMIT"].flatMap(Int.init))
             case "export":

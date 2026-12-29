@@ -27,7 +27,7 @@ final class AppModel {
         didSet {
             guard selection != oldValue else { return }
             if viewer.film != nil { keptPlayhead = viewer.frame }
-            viewer.show(selected?.clip)
+            viewer.show(selected?.clip, sounds: sounds)
         }
     }
     /// The film on the timeline, nil until the first clip is added.
@@ -46,6 +46,21 @@ final class AppModel {
     @ObservationIgnored var afterFirstEntry: (@MainActor () async -> Void)?
     @ObservationIgnored var limit: Int?
 
+    // The sound of the clips (AppModel+Sound.swift). Before the film's first clip it is
+    // held here, after that by the film.
+    private(set) var looseSounds = SoundBook()
+    var sounds: SoundBook { film?.sounds ?? looseSounds }
+    var recordings: [URL] = []
+    var matching = SoundMatchingState.none
+    var measuring: Set<URL> = []
+    var soundNotice: String?
+    @ObservationIgnored var matchingTask: Task<Void, Never>?
+
+    func editSound(_ edit: SoundEdit) throws {
+        if film == nil { try looseSounds.apply(edit) } else { try film?.apply(.sound(edit)) }
+        soundChanged()
+    }
+
     var selected: ClipEntry? { entries.first { $0.url == selection } }
 
     /// The film frame under the playhead.
@@ -56,7 +71,10 @@ final class AppModel {
     func addToTimeline() {
         guard let clip = selected?.clip else { return }
         do {
-            film = try Film.adding(clip, to: film)
+            let first = film == nil
+            var changed = try Film.adding(clip, to: film)
+            if first { try changed.apply(.sounds(looseSounds)) }
+            film = changed
             timelineNotice = nil
         } catch {
             timelineNotice = describe(error)
@@ -106,6 +124,10 @@ final class AppModel {
             return
         }
         reading?.cancel()
+        matchingTask?.cancel()
+        matching = .none
+        recordings = []
+        soundNotice = nil
         selection = nil
         entries = []
         extensionProblem = nil
@@ -122,6 +144,7 @@ final class AppModel {
                 if Task.isCancelled { return }
                 extensionProblem = problem
                 folder = .read(url)
+                matchSound(in: url)
             } catch {
                 if Task.isCancelled { return }
                 folder = .failed(url, describe(error))

@@ -15,7 +15,7 @@ struct ClipList: View {
     }
 
     private var progress: String {
-        if case .reading(_, let total) = model.folder, total > 0 { "Reading \(model.entries.count) of \(total)" } else { "" }
+        if case .reading(_, let total) = model.folder, total > 0 { "Reading \(model.entries.count) of \(total)" } else { model.matchingText }
     }
 
     @ViewBuilder private var content: some View {
@@ -33,7 +33,11 @@ struct ClipList: View {
             ProgressView("Reading the folder").controlSize(.small)
         default:
             List(model.entries, selection: $model.selection) { entry in
-                ClipRow(entry: entry).tag(entry.url)
+                VStack(alignment: .leading, spacing: 0) {
+                    ClipRow(entry: entry)
+                    SoundLine(model: model, entry: entry)
+                }
+                .tag(entry.url)
             }
             .listStyle(.plain)
             .scrollContentBackground(.hidden)

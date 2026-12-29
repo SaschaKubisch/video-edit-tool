@@ -21,6 +21,8 @@ final class Viewer {
     private(set) var film: Film?
     /// The system's message and codes behind a failed state.
     private(set) var failureDetail: String?
+    /// The recording a single clip plays with, nil for its camera sound.
+    @ObservationIgnored private(set) var sound: UsedSound?
     @ObservationIgnored let player = AVPlayer()
     /// The size of the picture area in pixels; the film is rendered no larger than this.
     @ObservationIgnored var viewSize: CGSize? {
@@ -50,10 +52,11 @@ final class Viewer {
         if !seeking, state == .ready { frame = min(max(rate.frame(at: time), 0), max(frameCount - 1, 0)) }
     }
 
-    func show(_ clip: Clip?) {
+    func show(_ clip: Clip?, sounds: SoundBook = SoundBook(), at frame: Int = 0) {
         reset()
         guard let clip else { return }
-        load(at: 0) { try await Self.composed(Film.preview(of: clip)) }
+        sound = sounds.used(for: clip.url)
+        load(at: frame) { try await Self.composed(Film.preview(of: clip, sounds: sounds)) }
     }
 
     func show(film: Film, at frame: Int) {
@@ -73,6 +76,7 @@ final class Viewer {
         player.pause()
         player.replaceCurrentItem(with: nil)
         film = nil
+        sound = nil
         composed = nil
         failureDetail = nil
         frame = 0

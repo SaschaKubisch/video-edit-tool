@@ -15,13 +15,13 @@ public func freeSpace(at folder: URL) -> Int64 {
 }
 
 /// The extensions that only originals have: an export is always an .mp4.
-private let originalExtensions: Set<String> = ["braw", "wav"]
+private let originalExtensions: Set<String> = ["braw", "wav", "flac", "aiff", "aif"]
 
 /// Why the film may not be written to `target`, or nil when it may (invariant I1).
 ///
 /// A folder holds originals when a clip of the film lies in it, when it is one of
-/// `protected` (the app gives the folder that is open), or when it has a .braw or .wav
-/// file. Nothing is written into such a folder or into any folder inside it.
+/// `protected` (the app gives the folder that is open), or when it has a .braw file
+/// or a recording. Nothing is written into such a folder or into any folder inside it.
 public func refusal(for target: URL, of film: Film, protecting protected: [URL] = []) -> String? {
     guard target.pathExtension.lowercased() == "mp4" else { return "The file name must end in .mp4." }
     let files = FileManager.default
@@ -35,7 +35,8 @@ public func refusal(for target: URL, of film: Film, protecting protected: [URL] 
         let fresh = URL(fileURLWithPath: url.resolvingSymlinksInPath().path)
         return (try? fresh.resourceValues(forKeys: [.fileResourceIdentifierKey]))?.fileResourceIdentifier as? NSObject
     }
-    let originals = (protected + film.clips.map { $0.url.resolvingSymlinksInPath().deletingLastPathComponent() })
+    let used = film.clips.map(\.url) + film.sounds.recordings
+    let originals = (protected + used.map { $0.resolvingSymlinksInPath().deletingLastPathComponent() })
         .compactMap(identity)
     while true {
         let holds = originals.contains { $0.isEqual(identity(folder)) }
