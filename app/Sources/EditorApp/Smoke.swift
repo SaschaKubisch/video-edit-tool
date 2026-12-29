@@ -188,7 +188,9 @@ enum Smoke {
             let braw = model.entries.filter { $0.url.pathExtension.lowercased() == "braw" && $0.clip != nil }
             check(!braw.isEmpty, "\(braw.count) .braw clips to play")
             for entry in braw.prefix(8) {
-                _ = try await play(entry, seconds: 2, target: entry.clip!.frameCount / 2)
+                let first = entry == braw.first
+                _ = try await play(entry, seconds: 2, target: entry.clip!.frameCount / 2,
+                                   shots: first ? ("real-playing", "real-scrubbed") : nil)
             }
         }
 
@@ -238,28 +240,58 @@ enum Smoke {
             try await shot("walkthrough-05-clips")
 
             let a = model.entries.first { $0.name == "a.mov" }!
+            final class Gate { var reached = false; var release = false }
+            let gate = Gate()
+            model.viewer.beforeOpening = {
+                gate.reached = true
+                while !gate.release { try? await Task.sleep(for: .milliseconds(20)) }
+            }
+            model.selection = a.url
+            try await wait("the clip to start opening") { gate.reached }
+            check(model.viewer.state == .opening, "opening: the viewer says so")
+            try await shot("walkthrough-06-opening")
+            gate.release = true
+            model.viewer.beforeOpening = nil
+            model.selection = nil
             let colour = try await play(a, seconds: 1.5, target: 77,
-                                        shots: ("walkthrough-06-playing", "walkthrough-07-scrubbed"))
+                                        shots: ("walkthrough-07-playing", "walkthrough-08-scrubbed"))
             // Frame 77 of the generated clip has this colour (TestClips.colour).
             let expected = SIMD3(30 + 4 * (77 % 50), 64, 128)
             check(colour.map { abs($0 &- expected).max() <= 8 } == true,
                   "a.mov: the picture is that of frame 77 (\(colour.map { "\($0)" } ?? "none"), expected \(expected))")
 
             model.selection = model.entries.first { $0.name == "damaged.braw" }?.url
-            try await shot("walkthrough-08-unreadable-chosen")
+            try await shot("walkthrough-09-unreadable-clip")
 
             model.selection = nil
+            let gone = clips.appendingPathComponent("gone.mov")
+            model.viewer.show(Clip(url: gone, frameCount: 24, rate: FrameRate(24, 1), width: 640, height: 360,
+                                   hasAudio: false))
+            try await wait("the clip to fail") { model.viewer.state != .opening }
+            if case .failed(let reason) = model.viewer.state {
+                check(true, "a clip that cannot be played shows why: \(reason)")
+            } else {
+                check(false, "a clip that cannot be played shows why")
+            }
+            try await shot("walkthrough-10-clip-cannot-play")
+            model.viewer.show(nil)
             model.chatVisible = false
             try await wait("the chat to go") { model.areas["chat"] == nil }
             try await Task.sleep(for: .milliseconds(300))
             checkLayout(chat: false)
-            try await shot("walkthrough-09-chat-hidden")
+            try await shot("walkthrough-11-chat-hidden")
             model.chatVisible = true
 
             // Forced, for the screenshot: this Mac has the extension turned on.
             model.extensionProblem = .turnedOff
-            try await shot("walkthrough-10-extension-off")
+            try await shot("walkthrough-12-extension-off")
+            model.extensionProblem = .missing
+            try await shot("walkthrough-13-extension-missing")
             model.extensionProblem = nil
+
+            model.open(clips.appendingPathComponent("a.mov"))
+            check(model.notice != nil && model.entries.count == 5, "a dropped file is refused and the list stays")
+            try await shot("walkthrough-14-file-dropped")
         }
     }
 }

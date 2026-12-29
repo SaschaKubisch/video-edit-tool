@@ -23,6 +23,9 @@ final class Viewer {
     @ObservationIgnored private var wanted: Int?
     @ObservationIgnored private(set) var seeking = false
 
+    /// The smoke run uses this to hold the opening state.
+    @ObservationIgnored var beforeOpening: (@MainActor () async -> Void)?
+
     init() {
         player.actionAtItemEnd = .pause
         player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 30), queue: .main) { [weak self] time in
@@ -50,6 +53,7 @@ final class Viewer {
         }
         state = .opening
         opening = Task {
+            await beforeOpening?()
             do {
                 let composed = try await composition(for: try Film.preview(of: clip))
                 if Task.isCancelled { return }
