@@ -60,4 +60,63 @@ struct ExportTests {
         #expect(abs(heard.loudness(channel: 1, from: 1.1, to: 1.9) - 0.177) < 0.03)
         #expect(heard.loudness(channel: 0, from: 2.1, to: 2.9) < 0.01)
     }
+
+    /// Every channel count goes to stereo: the odd channels (1, 3, ...) left, the even ones
+    /// right, added up. A single channel goes to both sides.
+    @Test(arguments: [
+        ([0.3], 0.3, 0.3),
+        ([0.25, 0.125, 0.25, 0, 0.125, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0.125], 0.625, 0.25),
+    ])
+    func soundOfAnyChannelCountIsMixedToStereo(sound: [Double], left: Double, right: Double) async throws {
+        let clips = try TemporaryFolder(), out = try TemporaryFolder()
+        let clip = try await generated(clips, "a.mov", sound: sound)
+        var film = Film(rate: clip.rate, size: FrameSize(width: 512, height: 270))
+        try film.apply(.append(clip, start: 0, count: 24))
+        let target = out.url.appendingPathComponent("film.mp4")
+
+        try await export(film, to: target)
+
+        let heard = try #require(try await Heard(target))
+        #expect(heard.channels == 2)
+        let rms = 1 / 2.0.squareRoot()
+        #expect(abs(heard.loudness(channel: 0, from: 0.1, to: 0.9) - left * rms) < 0.02)
+        #expect(abs(heard.loudness(channel: 1, from: 0.1, to: 0.9) - right * rms) < 0.02)
+    }
+
+    /// Clips with different channel counts in one film.
+    @Test func clipsWithDifferentChannelCountsMakeOneStereoSound() async throws {
+        let clips = try TemporaryFolder(), out = try TemporaryFolder()
+        let stereo = try await generated(clips, "stereo.mov", sound: [0.5, 0])
+        let many = try await generated(clips, "many.mov", sound: [0, 0.5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
+        var film = Film(rate: stereo.rate, size: FrameSize(width: 512, height: 270))
+        try film.apply(.append(stereo, start: 0, count: 24))
+        try film.apply(.append(many, start: 0, count: 24))
+        let target = out.url.appendingPathComponent("film.mp4")
+
+        try await export(film, to: target)
+
+        let heard = try #require(try await Heard(target))
+        #expect(heard.loudness(channel: 0, from: 0.1, to: 0.9) > 0.3)
+        #expect(heard.loudness(channel: 1, from: 0.1, to: 0.9) < 0.02)
+        #expect(heard.loudness(channel: 0, from: 1.1, to: 1.9) < 0.02)
+        #expect(heard.loudness(channel: 1, from: 1.1, to: 1.9) > 0.3)
+    }
+
+    /// Blackmagic's benchmark clip has 16 sound channels; Apple's export preset failed on
+    /// it with error -11855. Skipped, and shown as skipped, where it is not installed.
+    @Test(.enabled(if: FileManager.default.fileExists(atPath: blackmagicBenchmark.path)))
+    func theSixteenChannelSampleExports() async throws {
+        let out = try TemporaryFolder()
+        let clip = try await openClip(blackmagicBenchmark)
+        var film = Film(rate: clip.rate)
+        try film.apply(.append(clip, start: 0, count: clip.frameCount))
+        let target = out.url.appendingPathComponent("film.mp4")
+
+        try await export(film, to: target)
+
+        let written = try await Written(target)
+        #expect(written.frames == clip.frameCount && written.width == 3840 && written.height == 2160)
+        let heard = try #require(try await Heard(target))
+        #expect(heard.codec == kAudioFormatMPEG4AAC && heard.channels == 2)
+    }
 }

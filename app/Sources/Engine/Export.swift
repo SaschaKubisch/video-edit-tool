@@ -54,17 +54,15 @@ private func write(_ composed: FilmComposition, of film: Film, to url: URL,
     video.expectsMediaDataInRealTime = false
     writer.add(video)
 
-    var mix: AVAssetReaderAudioMixOutput?
     var audio: AVAssetWriterInput?
-    let soundTracks = try await composed.composition.loadTracks(withMediaType: .audio)
-    if !soundTracks.isEmpty {
-        let output = AVAssetReaderAudioMixOutput(audioTracks: soundTracks, audioSettings: [
-            AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 48000, AVNumberOfChannelsKey: 2,
-            AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true,
-            AVLinearPCMIsNonInterleaved: false, AVLinearPCMIsBigEndianKey: false,
-        ])
-        reader.add(output)
-        mix = output
+    var sound: Stereo?
+    if let track = try await composed.composition.loadTracks(withMediaType: .audio).first {
+        var frames = 0
+        let pieces = film.segments.map { segment in
+            defer { frames += segment.count }
+            return CMTimeRange(start: film.rate.time(ofFrame: frames), duration: film.rate.time(ofFrame: segment.count))
+        }
+        sound = Stereo(of: track, in: composed.composition, pieces: pieces)
         let input = AVAssetWriterInput(mediaType: .audio, outputSettings: [
             AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 48000, AVNumberOfChannelsKey: 2,
             AVEncoderBitRateKey: exportSoundBitRate,
@@ -80,7 +78,6 @@ private func write(_ composed: FilmComposition, of film: Film, to url: URL,
         writer.startSession(atSourceTime: .zero)
         var frames = 0
         var videoDone = false, audioDone = audio == nil
-        var sound = mix.map { Stereo(from: $0, until: composed.duration) }
         // Each input takes data when it is ready, so that the file stays interleaved.
         while !(videoDone && audioDone) {
             try Task.checkCancellation()
@@ -139,16 +136,29 @@ private let sampleRate: CMTimeScale = 48000
 
 /// The composition's sound as one unbroken stretch of stereo from the start of the film to
 /// its end: where no clip has sound, silence.
+///
+/// Each segment is read on its own, in the channels its clip has, and mixed here: the odd
+/// channels (1, 3, ...) go left, the even ones right, added up and held within full scale;
+/// one channel alone goes to both sides. Apple's mixer gives up on a camera file with 16
+/// channels, and adding up keeps the level when only some channels carry sound.
 private struct Stereo {
-    private let output: AVAssetReaderOutput
+    private let track: AVAssetTrack
+    private let asset: AVAsset
+    private let pieces: [CMTimeRange]
     private let format: CMAudioFormatDescription?
-    private let end: Int64
+    /// The next piece to open, and the one being read.
+    private var index = 0
+    private var reading: (reader: AVAssetReader, output: AVAssetReaderTrackOutput)?
+    /// Where the piece being read ends, and how far the sound is written, in samples.
+    private var end: Int64 = 0
     private var at: Int64 = 0
-    private var ended = false
+    /// Samples read that begin after `at`: silence goes before them.
+    private var waiting: (start: Int64, samples: [Float])?
 
-    init(from output: AVAssetReaderOutput, until duration: CMTime) {
-        self.output = output
-        end = CMTimeConvertScale(duration, timescale: sampleRate, method: .roundHalfAwayFromZero).value
+    init(of track: AVAssetTrack, in asset: AVAsset, pieces: [CMTimeRange]) {
+        self.track = track
+        self.asset = asset
+        self.pieces = pieces
         var stream = AudioStreamBasicDescription(
             mSampleRate: Float64(sampleRate), mFormatID: kAudioFormatLinearPCM,
             mFormatFlags: kAudioFormatFlagIsFloat | kAudioFormatFlagIsPacked,
@@ -162,37 +172,76 @@ private struct Stereo {
     }
 
     mutating func next() throws -> CMSampleBuffer? {
-        while at < end {
-            if !ended {
-                if let buffer = output.copyNextSampleBuffer() {
-                    guard buffer.numSamples > 0 else { continue }
-                    return try take(buffer)
-                }
-                ended = true
+        while true {
+            if at >= end {
+                reading?.reader.cancelReading()
+                reading = nil
+                waiting = nil
+                guard index < pieces.count else { return nil }
+                try open(pieces[index])
+                index += 1
+                continue
             }
-            return try silence(until: min(end, at + 4096))
+            if let held = waiting {
+                if held.start > at { return try silence(until: min(held.start, end, at + 4096)) }
+                waiting = nil
+                // Cut off what lies before `at` or after the end of the piece.
+                let skip = Int(at - held.start) * 2
+                guard skip < held.samples.count else { continue }
+                return try made(Array(held.samples[skip...].prefix(Int(end - at) * 2)))
+            }
+            guard let buffer = reading?.output.copyNextSampleBuffer() else {
+                if let reader = reading?.reader, reader.status == .failed {
+                    throw reader.error ?? Failure("The sound cannot be read.")
+                }
+                return try silence(until: min(end, at + 4096))
+            }
+            guard buffer.numSamples > 0 else { continue }
+            waiting = (sample(buffer.presentationTimeStamp), try stereo(buffer))
         }
-        return nil
     }
 
-    /// The buffer's samples, cut off at the end of the film.
-    private mutating func take(_ buffer: CMSampleBuffer) throws -> CMSampleBuffer {
-        var samples = try floats(buffer)
-        samples = Array(samples.prefix(Int(end - at) * 2))
-        return try made(samples)
+    private func sample(_ time: CMTime) -> Int64 {
+        CMTimeConvertScale(time, timescale: sampleRate, method: .roundHalfAwayFromZero).value
+    }
+
+    private mutating func open(_ piece: CMTimeRange) throws {
+        end = sample(piece.end)
+        let reader = try AVAssetReader(asset: asset)
+        let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
+            AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: Int(sampleRate),
+            AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true,
+            AVLinearPCMIsNonInterleaved: false, AVLinearPCMIsBigEndianKey: false,
+        ])
+        reader.timeRange = piece
+        reader.add(output)
+        guard reader.startReading() else { throw reader.error ?? Failure("The sound cannot be read.") }
+        reading = (reader, output)
+    }
+
+    private func stereo(_ buffer: CMSampleBuffer) throws -> [Float] {
+        guard let block = buffer.dataBuffer,
+              let channels = buffer.formatDescription?.audioStreamBasicDescription.map({ Int($0.mChannelsPerFrame) }),
+              channels > 0 else { throw Failure("The sound cannot be read.") }
+        var values = [Float](repeating: 0, count: block.dataLength / 4)
+        try values.withUnsafeMutableBytes { try block.copyDataBytes(to: $0) }
+        var mixed = [Float](repeating: 0, count: values.count / channels * 2)
+        for index in 0..<values.count / channels {
+            var left: Float = 0, right: Float = 0
+            for channel in 0..<channels {
+                if channel % 2 == 0 { left += values[index * channels + channel] }
+                else { right += values[index * channels + channel] }
+            }
+            if channels == 1 { right = left }
+            mixed[index * 2] = max(-1, min(1, left))
+            mixed[index * 2 + 1] = max(-1, min(1, right))
+        }
+        return mixed
     }
 
     private mutating func silence(until: Int64) throws -> CMSampleBuffer {
         try made([Float](repeating: 0, count: Int(until - at) * 2))
     }
-
-    private func floats(_ buffer: CMSampleBuffer) throws -> [Float] {
-        guard let block = buffer.dataBuffer else { throw Failure("The sound cannot be read.") }
-        var values = [Float](repeating: 0, count: block.dataLength / 4)
-        try values.withUnsafeMutableBytes { try block.copyDataBytes(to: $0) }
-        return values
-    }
-
     private mutating func made(_ samples: [Float]) throws -> CMSampleBuffer {
         let count = samples.count / 2, bytes = samples.count * 4
         var block: CMBlockBuffer?

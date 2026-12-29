@@ -85,3 +85,7 @@ struct Heard {
         return (sum / Double(last - first)).squareRoot()
     }
 }
+
+let blackmagicBenchmark = URL(fileURLWithPath:
+    "/Applications/Blackmagic RAW/Blackmagic RAW Speed Test.app/Contents/Resources/profile.braw")
+let blackmagicSample = URL(fileURLWithPath: "/Applications/Blackmagic RAW/Blackmagic RAW SDK/Media/sample.braw")
