@@ -4,18 +4,18 @@
  "spec": "context/swift-app.md",
  "branch": "feat/0021-app-full-width-export",
  "started": "2026-12-29T15:58:00Z",
- "ended": "2026-12-29T16:57:39Z",
+ "ended": "2026-12-29T19:16:28Z",
  "ended_by": "completion conditions passed",
  "verdict": {
   "builder": "ready_with_notes",
   "reasons": [
-   "No way to add clips until ticket 0020 is merged",
+   "Use by mouse and keyboard not checked",
    "Playback in QuickTime and sound by ear not checked",
    "Real clips give 39 Mbit/s, not 45"
   ],
   "judge": null
  },
- "summary": "The app writes the film at 3840x2160 or 4096x2160 with every frame and stereo sound, including 16-channel cameras. A sheet shows size, name, folder, progress and cancel. Its button appears only once the film has clips.",
+ "summary": "The app writes the film at 3840x2160 or 4096x2160 with every frame and stereo sound, including 16-channel cameras. A sheet shows size, name, folder, progress and cancel. Combined with 0020: clips added on the timeline play and export.",
  "steps": [
   {
    "n": 1,
@@ -40,9 +40,34 @@
   {
    "n": 6,
    "summary": "All conditions run; app README written"
+  },
+  {
+   "n": 7,
+   "summary": "Combination with 0020: one film, timeline, playback, export in one app"
   }
  ],
  "tests": [
+  {
+   "kind": "unit",
+   "name": "theFilmBuiltOnTheTimelineExportsWithTheFramesOfItsPlacements",
+   "proves": "combination with 0020",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "end to end",
+   "name": "smoke run: add clips, play, export in one go",
+   "proves": "combination with 0020",
+   "result": "pass",
+   "evidence": "walkthrough-24-export-done-1280x800.png"
+  },
+  {
+   "kind": "end to end",
+   "name": "check-real.sh playback, Recordings_261219: 0 of 749 cut frames dropped, 0 late, load 14 to 20",
+   "proves": "combination with 0020",
+   "result": "pass",
+   "evidence": null
+  },
   {
    "kind": "unit",
    "name": "theFilmIsWrittenAtItsFullSizeWithEveryFrame",
@@ -163,7 +188,7 @@
    "name": "aTargetInAFolderWithOriginalsIsRefused",
    "proves": "invariant I1",
    "result": "pass",
-   "evidence": "walkthrough-16-export-refused-1280x800.png",
+   "evidence": "walkthrough-20-export-refused-1280x800.png",
    "proved_failing": true
   },
   {
@@ -175,22 +200,8 @@
   },
   {
    "kind": "end to end",
-   "name": "check-real.sh export, Recordings_261003",
-   "proves": "real clips, 29.97 fps, both shapes",
-   "result": "pass",
-   "evidence": null
-  },
-  {
-   "kind": "end to end",
    "name": "check-real.sh export, Recordings_261219",
    "proves": "real clips, 25 fps",
-   "result": "pass",
-   "evidence": null
-  },
-  {
-   "kind": "end to end",
-   "name": "check-real.sh export without BRAW_CLIPS exits 2 and says the drive is missing",
-   "proves": "drive check",
    "result": "pass",
    "evidence": null
   }
@@ -205,8 +216,16 @@
    "reason": "checked by channel loudness on generated clips only"
   },
   {
-   "what": "Export from the running app by hand",
-   "reason": "no way to add clips until ticket 0020"
+   "what": "Adding clips and exporting by hand",
+   "reason": "the smoke run calls the app actions"
+  },
+  {
+   "what": "Changing size while the film is in the viewer",
+   "reason": "not checked by a test"
+  },
+  {
+   "what": "4096x1720 and 29.97 fps since the merge",
+   "reason": "real checks after it used Recordings_261219 only"
   },
   {
    "what": "Mouse, keyboard, Choose Folder dialog, quitting mid-export",
@@ -243,111 +262,112 @@
  ],
  "commands": [
   {
+   "command": "BRAW_CLIPS=/Volumes/Untitled/Recordings_261219 app/scripts/check-real.sh playback",
+   "exit_code": 0,
+   "commit": "705943d",
+   "whole_suite": false
+  },
+  {
    "command": "swift build --package-path app",
    "exit_code": 0,
-   "commit": "47fba00",
+   "commit": "705943d",
    "whole_suite": false
   },
   {
    "command": "swift test --package-path app --filter ExportTests",
    "exit_code": 0,
-   "commit": "47fba00",
+   "commit": "705943d",
    "whole_suite": false
   },
   {
    "command": "swift test --package-path app --filter SameFrameTests",
    "exit_code": 0,
-   "commit": "47fba00",
+   "commit": "705943d",
    "whole_suite": false
   },
   {
    "command": "swift test --package-path app",
    "exit_code": 0,
-   "commit": "47fba00",
+   "commit": "705943d",
    "whole_suite": false
   },
   {
    "command": "app/scripts/smoke.sh",
    "exit_code": 0,
-   "commit": "47fba00",
-   "whole_suite": false
-  },
-  {
-   "command": "BRAW_CLIPS=/Volumes/Untitled/Recordings_261003 app/scripts/check-real.sh export",
-   "exit_code": 0,
-   "commit": "47fba00",
+   "commit": "705943d",
    "whole_suite": false
   },
   {
    "command": "BRAW_CLIPS=/Volumes/Untitled/Recordings_261219 app/scripts/check-real.sh export",
    "exit_code": 0,
-   "commit": "47fba00",
+   "commit": "705943d",
    "whole_suite": false
   },
   {
    "command": "app/scripts/check-real.sh export",
    "exit_code": 0,
-   "commit": "47fba00",
-   "whole_suite": false
-  },
-  {
-   "command": "BRAW_CLIPS=/Volumes/Untitled/Recordings_261003 app/scripts/check-real.sh open",
-   "exit_code": 0,
-   "commit": "47fba00",
+   "commit": "705943d",
    "whole_suite": false
   },
   {
    "command": ".venv/bin/python -m unittest discover -s tests",
    "exit_code": 0,
-   "commit": "47fba00",
+   "commit": "705943d",
    "whole_suite": false
   }
  ],
  "screenshots": [
   {
-   "file": "walkthrough-15-export-button",
-   "claim": "Export button appears once the film has clips",
+   "file": "walkthrough-15-timeline",
+   "claim": "Combined: two clips added on the timeline",
    "sizes": [
     "1280x800"
    ]
   },
   {
-   "file": "walkthrough-16-export-refused",
+   "file": "walkthrough-19-export-button",
+   "claim": "Export button with the timeline holding clips",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-20-export-refused",
    "claim": "Folder with originals refused, Export off",
    "sizes": [
     "1280x800"
    ]
   },
   {
-   "file": "walkthrough-17-export-ready",
-   "claim": "Sheet ready: size, name, folder",
+   "file": "walkthrough-21-export-ready",
+   "claim": "Export window over the timeline, ready",
    "sizes": [
     "1280x800"
    ]
   },
   {
-   "file": "walkthrough-18-exporting",
+   "file": "walkthrough-22-exporting",
    "claim": "Progress at 50 percent, only Cancel",
    "sizes": [
     "1280x800"
    ]
   },
   {
-   "file": "walkthrough-19-export-cancelled",
+   "file": "walkthrough-23-export-cancelled",
    "claim": "Cancelled, no film written",
    "sizes": [
     "1280x800"
    ]
   },
   {
-   "file": "walkthrough-20-export-done",
+   "file": "walkthrough-24-export-done",
    "claim": "Done: name, size, time",
    "sizes": [
     "1280x800"
    ]
   },
   {
-   "file": "walkthrough-21-export-replace",
+   "file": "walkthrough-25-export-replace",
    "claim": "4096 x 2160 chosen, existing file offers Replace",
    "sizes": [
     "1280x800"
@@ -360,44 +380,50 @@
    "steps": [
     {
      "n": 1,
-     "caption": "Export appears when the film has clips",
-     "screenshot": "walkthrough-15-export-button",
+     "caption": "Add clips to the timeline",
+     "screenshot": "walkthrough-15-timeline",
      "before": null
     },
     {
      "n": 2,
-     "caption": "A folder with originals is refused",
-     "screenshot": "walkthrough-16-export-refused",
+     "caption": "Export appears once the timeline has clips",
+     "screenshot": "walkthrough-19-export-button",
      "before": null
     },
     {
      "n": 3,
-     "caption": "Choose size, name and folder",
-     "screenshot": "walkthrough-17-export-ready",
+     "caption": "A folder with originals is refused",
+     "screenshot": "walkthrough-20-export-refused",
      "before": null
     },
     {
      "n": 4,
-     "caption": "Progress runs, Cancel stops it",
-     "screenshot": "walkthrough-18-exporting",
+     "caption": "Choose size, name and folder",
+     "screenshot": "walkthrough-21-export-ready",
      "before": null
     },
     {
      "n": 5,
-     "caption": "A cancelled export leaves no film",
-     "screenshot": "walkthrough-19-export-cancelled",
+     "caption": "Progress runs, Cancel stops it",
+     "screenshot": "walkthrough-22-exporting",
      "before": null
     },
     {
      "n": 6,
-     "caption": "The finished file, its size and time",
-     "screenshot": "walkthrough-20-export-done",
+     "caption": "A cancelled export leaves no film",
+     "screenshot": "walkthrough-23-export-cancelled",
      "before": null
     },
     {
      "n": 7,
+     "caption": "The finished file, its size and time",
+     "screenshot": "walkthrough-24-export-done",
+     "before": null
+    },
+    {
+     "n": 8,
      "caption": "Exporting again asks to replace",
-     "screenshot": "walkthrough-21-export-replace",
+     "screenshot": "walkthrough-25-export-replace",
      "before": null
     }
    ]
@@ -415,15 +441,15 @@
   {
    "file": "app/README.md",
    "module": "docs",
-   "added": 33,
-   "removed": 0,
+   "added": 26,
+   "removed": 5,
    "risk": "low",
    "risk_reason": "text"
   },
   {
    "file": "app/Sources/EditorApp/AppModel.swift",
    "module": "app",
-   "added": 4,
+   "added": 16,
    "removed": 0,
    "risk": "medium",
    "risk_reason": "window shared with ticket 0020"
@@ -463,7 +489,7 @@
   {
    "file": "app/Sources/EditorApp/SmokeExport.swift",
    "module": "app",
-   "added": 193,
+   "added": 214,
    "removed": 0,
    "risk": "medium",
    "risk_reason": "window shared with ticket 0020"
@@ -519,7 +545,7 @@
   {
    "file": "app/Tests/EngineTests/ExportTests.swift",
    "module": "tests",
-   "added": 294,
+   "added": 309,
    "removed": 0,
    "risk": "low",
    "risk_reason": "tests only"
@@ -543,7 +569,7 @@
   {
    "file": "app/scripts/smoke.sh",
    "module": "scripts",
-   "added": 4,
+   "added": 5,
    "removed": 2,
    "risk": "medium",
    "risk_reason": "shared with ticket 0020"
@@ -585,7 +611,16 @@
  "traces": [],
  "coverage": null,
  "pdf": null,
- "rounds": [],
+ "rounds": [
+  {
+   "round": "combination with ticket 0020",
+   "findings": [
+    "Both sides had a film property; one is left",
+    "One smoke run adds, plays and exports",
+    "Playback under load: no frame dropped"
+   ]
+  }
+ ],
  "diagrams": [
   {
    "title": "Modules and dependencies",
