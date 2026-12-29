@@ -158,7 +158,9 @@ extension Smoke.Run {
             let a = points(camera, placed: CGRect(x: (frame.width - placed.width) / 2, y: (frame.height - placed.height) / 2,
                                                    width: placed.width, height: placed.height), in: frame)
             let b = points(written, placed: CGRect(origin: .zero, size: frame), in: frame)
-            let difference = Double(zip(a, b).reduce(0) { $0 + Swift.abs(Int($1.0) - Int($1.1)) }) / Double(a.count)
+            // The fourth byte of a point is not colour: it stays 0 where nothing is drawn.
+            let colour = a.indices.filter { $0 % 4 != 3 }
+            let difference = Double(colour.reduce(0) { $0 + Swift.abs(Int(a[$1]) - Int(b[$1])) }) / Double(colour.count)
             check(difference < 4, "export: \(segment.clip.name) \(segment.clip.width)x\(segment.clip.height) "
                 + "\(full ? "fills the frame" : "is shown whole"), mean difference from the camera frame "
                 + "\(String(format: "%.2f", difference)) of 255")
@@ -166,7 +168,7 @@ extension Smoke.Run {
         }
     }
 
-    /// The image placed into a frame, on black, scaled to 192 points across: RGBA bytes.
+    /// The image placed into a frame, on black, scaled to 192 points across: four bytes a point.
     private func points(_ image: CGImage, placed: CGRect, in frame: CGSize) -> [UInt8] {
         let width = 192, height = Int((192 * frame.height / frame.width).rounded())
         let scale = CGFloat(width) / frame.width

@@ -78,16 +78,24 @@ private func write(_ composed: FilmComposition, of film: Film, to url: URL,
     pictures.videoComposition = composed.videoComposition ?? unchanged(videoTracks[0], of: film, pieces)
     pictures.alwaysCopiesSampleData = false
     reader.add(pictures)
-    let video = AVAssetWriterInput(mediaType: .video, outputSettings: [
-        AVVideoCodecKey: AVVideoCodecType.h264,
-        AVVideoWidthKey: size.width,
-        AVVideoHeightKey: size.height,
-        AVVideoCompressionPropertiesKey: [
-            AVVideoAverageBitRateKey: exportVideoBitRate,
-            AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel,
-            AVVideoExpectedSourceFrameRateKey: Int(film.rate.perSecond.rounded()),
-        ],
-    ])
+    // A constant rate where the encoder takes one: asked for as an average, it gave 16 to 37
+    // Mbit/s on real clips. Small pictures are encoded in software, which takes no constant
+    // rate, and AVFoundation ends the app when given a setting it does not take.
+    func settings(_ rate: String) -> [String: Any] {
+        [
+            AVVideoCodecKey: AVVideoCodecType.h264,
+            AVVideoWidthKey: size.width,
+            AVVideoHeightKey: size.height,
+            AVVideoCompressionPropertiesKey: [
+                rate: exportVideoBitRate,
+                AVVideoProfileLevelKey: AVVideoProfileLevelH264HighAutoLevel,
+                AVVideoExpectedSourceFrameRateKey: Int(film.rate.perSecond.rounded()),
+            ] as [String: Any],
+        ]
+    }
+    let constant = settings(kVTCompressionPropertyKey_ConstantBitRate as String)
+    let video = AVAssetWriterInput(mediaType: .video, outputSettings:
+        writer.canApply(outputSettings: constant, forMediaType: .video) ? constant : settings(AVVideoAverageBitRateKey))
     video.expectsMediaDataInRealTime = false
     writer.add(video)
 
