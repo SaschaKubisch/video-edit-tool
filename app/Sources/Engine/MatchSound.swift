@@ -1,0 +1,36 @@
+import AVFoundation
+
+/// The first `seconds` of the sound of a file, from `start`, as one channel at `matchRate`:
+/// the channels are averaged. Works for camera clips and WAV recordings alike. Only reads.
+func monoSound(of url: URL, from start: Double = 0, seconds: Double = 60) async throws -> [Float] {
+    let asset = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+    guard let track = try await asset.loadTracks(withMediaType: .audio).first else {
+        throw Failure("\(url.lastPathComponent) has no sound.")
+    }
+    let range = try await track.load(.timeRange)
+    let reader = try AVAssetReader(asset: asset)
+    reader.timeRange = CMTimeRange(start: range.start + CMTime(seconds: start, preferredTimescale: 96000),
+                                   duration: CMTime(seconds: seconds, preferredTimescale: 96000))
+    let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
+        AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: Int(matchRate),
+        AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true,
+        AVLinearPCMIsNonInterleaved: false, AVLinearPCMIsBigEndianKey: false,
+    ])
+    reader.add(output)
+    guard reader.startReading() else { throw reader.error ?? Failure("The sound cannot be read.") }
+    var mono: [Float] = []
+    while let buffer = output.copyNextSampleBuffer() {
+        guard buffer.numSamples > 0, let block = buffer.dataBuffer,
+              let channels = buffer.formatDescription?.audioStreamBasicDescription.map({ Int($0.mChannelsPerFrame) }),
+              channels > 0 else { continue }
+        var values = [Float](repeating: 0, count: block.dataLength / 4)
+        try values.withUnsafeMutableBytes { try block.copyDataBytes(to: $0) }
+        for index in 0..<values.count / channels {
+            var sum: Float = 0
+            for channel in 0..<channels { sum += values[index * channels + channel] }
+            mono.append(sum / Float(channels))
+        }
+    }
+    if reader.status == .failed { throw reader.error ?? Failure("The sound cannot be read.") }
+    return mono
+}
