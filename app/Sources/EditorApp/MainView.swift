@@ -25,7 +25,8 @@ struct MainView: View {
         .foregroundStyle(Theme.text)
         .tint(Theme.accent)
         .preferredColorScheme(.dark)
-        .navigationTitle(model.folder.url?.lastPathComponent ?? "Video Edit")
+        .navigationTitle(model.documentName)
+        .background(WindowReader { model.windowAppeared($0) })
         .navigationSubtitle(subtitle)
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
@@ -46,7 +47,7 @@ struct MainView: View {
         }
         .dropDestination(for: URL.self) { urls, _ in
             guard let url = urls.first else { return false }
-            model.open(url)
+            model.drop(url)
             return true
         }
     }
@@ -55,7 +56,8 @@ struct MainView: View {
         guard !model.entries.isEmpty else { return "" }
         let unreadable = model.entries.filter { $0.clip == nil }.count
         let clips = "\(model.entries.count) \(model.entries.count == 1 ? "file" : "files")"
-        return unreadable == 0 ? clips : "\(clips), \(unreadable) cannot be opened"
+        let folder = model.folder.url.map { "\($0.lastPathComponent): " } ?? ""
+        return folder + (unreadable == 0 ? clips : "\(clips), \(unreadable) cannot be opened")
     }
 }
 

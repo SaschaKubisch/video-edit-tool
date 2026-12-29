@@ -77,6 +77,22 @@ struct DocumentTests {
             == ["bytes", "frameCount", "hasAudio", "height", "rate", "url", "width"])
     }
 
+    @Test func aDuplicateIsANewUnsavedDocumentWithTheSameFilm() async throws {
+        let clips = try TemporaryFolder(), out = try TemporaryFolder()
+        let document = FilmDocument()
+        document.film = try await filmWithEveryField(in: clips)
+        try await document.save(to: out.url.appendingPathComponent("farm.videoedit"), ofType: FilmDocument.type,
+                                for: .saveAsOperation)
+
+        let copy = try #require(try document.duplicate() as? FilmDocument)
+        defer { copy.close() }
+
+        #expect(copy.film == document.film)
+        #expect(copy.fileURL == nil && copy.isDocumentEdited)
+        #expect(copy.displayName == "farm copy")
+        #expect(try FileManager.default.contentsOfDirectory(atPath: out.url.path) == ["farm.videoedit"])
+    }
+
     @Test func aFilmWithoutClipsIsSavedAndOpened() async throws {
         let out = try TemporaryFolder()
         let url = out.url.appendingPathComponent("empty.videoedit")

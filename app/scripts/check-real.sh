@@ -21,6 +21,7 @@ if [ -z "${BRAW_CLIPS:-}" ] || [ ! -d "${BRAW_CLIPS:-}" ]; then
 fi
 clips=$(cd "$BRAW_CLIPS" && pwd)
 cd "$(dirname "$0")/.."
+export APP=.build/smoke/VideoEdit.app BUNDLE_ID=local.video-edit.smoke
 ./scripts/build-app.sh
 listing() { ls -ldT "$clips" && ls -laT "$clips"; }
 before=$(listing)
@@ -29,7 +30,7 @@ trap 'rm -rf "$out"' EXIT
 status=0
 VE_SMOKE="$mode" VE_FOLDER="$clips" VE_OUT="$out" VE_LIMIT="${LIMIT:-8}" VE_TIMEOUT="$patience" \
     VE_REPORT="${PLAYBACK_REPORT:-$PWD/.build/playback-report.md}" \
-    .build/VideoEdit.app/Contents/MacOS/VideoEdit || status=$?
+    "$APP/Contents/MacOS/VideoEdit" || status=$?
 [ "$(listing)" = "$before" ] || { echo "check-real: FAILED, the listing of $clips changed"; exit 1; }
 echo "check-real: the listing of the folder is unchanged"
 [ "$status" -eq 0 ] || { echo "check-real: FAILED (exit $status)"; exit 1; }

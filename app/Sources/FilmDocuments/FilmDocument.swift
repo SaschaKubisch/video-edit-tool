@@ -45,8 +45,59 @@ public final class FilmDocument: NSDocument {
     }
 
     public nonisolated override func read(from data: Data, ofType typeName: String) throws {
-        let read = try FilmFile.film(from: data)
+        let read: Film?
+        do {
+            read = try FilmFile.film(from: data)
+        } catch {
+            // AppKit words its own alert; the reason is what it keeps of ours.
+            throw NSError(domain: "local.video-edit", code: 2, userInfo: [
+                NSLocalizedDescriptionKey: describe(error), NSLocalizedFailureReasonErrorKey: describe(error),
+            ])
+        }
         MainActor.assumeIsolated { film = read }
+    }
+
+    private var answer: ((Bool) -> Void)?
+
+    /// What closing a window does on a Mac: a saved film is saved by itself, one that was
+    /// never saved is asked about. `then` gets false when the person cancels.
+    public func confirmClose(_ then: @escaping (Bool) -> Void) {
+        answer = then
+        canClose(withDelegate: self, shouldClose: #selector(answered(_:shouldClose:contextInfo:)), contextInfo: nil)
+    }
+
+    @objc private func answered(_ document: NSDocument, shouldClose: Bool, contextInfo: UnsafeMutableRawPointer?) {
+        let then = answer
+        answer = nil
+        then?(shouldClose)
+    }
+
+    /// "Duplicate", from the menu and from AppKit's own questions. After AppKit's copy, asking
+    /// the copy to close, to give the window to another film, waited for ever (seen in the
+    /// smoke run). So the steps AppKit takes around `duplicate()` are left out.
+    public override func duplicate(withDelegate delegate: Any?, didDuplicate didDuplicateSelector: Selector?,
+                                   contextInfo: UnsafeMutableRawPointer?) {
+        var made = false
+        do {
+            _ = try duplicate()
+            made = true
+        } catch {
+            presentError(error)
+        }
+        guard let delegate = delegate as? NSObject, let selector = didDuplicateSelector else { return }
+        typealias Told = @convention(c) (NSObject, Selector, NSDocument, Bool, UnsafeMutableRawPointer?) -> Void
+        unsafeBitCast(delegate.method(for: selector), to: Told.self)(delegate, selector, self, made, contextInfo)
+    }
+
+    public override func duplicate() throws -> NSDocument {
+        let copy = FilmDocument()
+        copy.fileType = Self.type
+        copy.film = film
+        copy.displayName = "\(displayName ?? "Untitled") copy"
+        NSDocumentController.shared.addDocument(copy)
+        copy.makeWindowControllers()
+        copy.updateChangeCount(.changeDone)
+        return copy
     }
 
     public override func makeWindowControllers() {
