@@ -1,0 +1,86 @@
+import AppKit
+import Engine
+import Observation
+
+enum FolderState: Equatable {
+    case none
+    case reading(URL, total: Int)
+    case read(URL)
+    case failed(URL, String)
+
+    var url: URL? {
+        switch self {
+        case .none: nil
+        case .reading(let url, _), .read(let url), .failed(let url, _): url
+        }
+    }
+}
+
+@MainActor @Observable
+final class AppModel {
+    private(set) var folder = FolderState.none
+    private(set) var entries: [ClipEntry] = []
+    var extensionProblem: BrawExtensionProblem?
+    /// Something that was refused, shown above the list until the next folder.
+    private(set) var notice: String?
+    var selection: URL? { didSet { if selection != oldValue { viewer.show(selected?.clip) } } }
+    var chatVisible = true
+    let viewer = Viewer()
+    /// Where each area of the window is, for the smoke run's layout check.
+    @ObservationIgnored var areas: [String: CGRect] = [:]
+    @ObservationIgnored private var reading: Task<Void, Never>?
+    /// The smoke run uses these: a pause after the first row, and a limit for real clips.
+    @ObservationIgnored var afterFirstEntry: (@MainActor () async -> Void)?
+    @ObservationIgnored var limit: Int?
+
+    var selected: ClipEntry? { entries.first { $0.url == selection } }
+
+    func chooseFolder() {
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = true
+        panel.canChooseFiles = false
+        panel.allowsMultipleSelection = false
+        panel.prompt = "Open"
+        panel.message = "Choose a folder of recordings. Nothing in it is changed."
+        if panel.runModal() == .OK, let url = panel.url { open(url) }
+    }
+
+    /// A drop on the window or a choice in the dialog.
+    func open(_ url: URL) {
+        var isFolder: ObjCBool = false
+        if FileManager.default.fileExists(atPath: url.path, isDirectory: &isFolder), !isFolder.boolValue {
+            notice = "\(url.lastPathComponent) is a file. Drop a folder of recordings."
+            return
+        }
+        reading?.cancel()
+        selection = nil
+        entries = []
+        extensionProblem = nil
+        notice = nil
+        folder = .reading(url, total: 0)
+        let limit = limit
+        reading = Task { [weak self] in
+            guard let self else { return }
+            do {
+                let all = try await readFolder(url, limit: limit, onEntry: { entry, total in
+                    await self.add(entry, total: total, of: url)
+                })
+                let problem = await detectBrawExtensionProblem(all)
+                if Task.isCancelled { return }
+                extensionProblem = problem
+                folder = .read(url)
+            } catch {
+                if Task.isCancelled { return }
+                folder = .failed(url, describe(error))
+            }
+        }
+    }
+
+    private func add(_ entry: ClipEntry, total: Int, of url: URL) async {
+        // A newer folder may have been opened while this one was still being read.
+        guard !Task.isCancelled, folder.url == url else { return }
+        entries.append(entry)
+        folder = .reading(url, total: total)
+        if entries.count == 1 { await afterFirstEntry?() }
+    }
+}
