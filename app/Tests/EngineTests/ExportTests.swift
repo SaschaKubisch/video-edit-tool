@@ -119,4 +119,39 @@ struct ExportTests {
         let heard = try #require(try await Heard(target))
         #expect(heard.codec == kAudioFormatMPEG4AAC && heard.channels == 2)
     }
+
+    /// A cut of two one-frame pieces: both frames are written. In the braw test, Apple's
+    /// export preset wrote one of them.
+    @Test func aCutOfTwoOneFramePiecesHasTwoFrames() async throws {
+        let clips = try TemporaryFolder(), out = try TemporaryFolder()
+        let a = try await generated(clips, "a.mov")
+        var film = Film(rate: a.rate, size: FrameSize(width: 512, height: 270))
+        try film.apply(.append(a, start: 5, count: 1))
+        try film.apply(.append(a, start: 5, count: 1))
+        let target = out.url.appendingPathComponent("film.mp4")
+
+        try await export(film, to: target)
+
+        let written = try await Written(target)
+        #expect(written.frames == 2)
+    }
+
+    /// The case the frame was lost in: two copies of Blackmagic's one-frame sample, in a
+    /// film of another size and in a film of its own size.
+    @Test(.enabled(if: FileManager.default.fileExists(atPath: blackmagicSample.path)),
+          arguments: [FrameSize(width: 3840, height: 2160), FrameSize(width: 4608, height: 2592)])
+    func twoCopiesOfTheOneFrameSampleHaveTwoFrames(size: FrameSize) async throws {
+        let out = try TemporaryFolder()
+        let clip = try await openClip(blackmagicSample)
+        #expect(clip.frameCount == 1)
+        var film = Film(rate: clip.rate, size: size)
+        try film.apply(.append(clip, start: 0, count: 1))
+        try film.apply(.append(clip, start: 0, count: 1))
+        let target = out.url.appendingPathComponent("film.mp4")
+
+        try await export(film, to: target)
+
+        let written = try await Written(target)
+        #expect(written.frames == 2 && written.width == size.width)
+    }
 }

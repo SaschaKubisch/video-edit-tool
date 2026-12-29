@@ -32,13 +32,21 @@ private func write(_ composed: FilmComposition, of film: Film, to url: URL,
     let reader = try AVAssetReader(asset: composed.composition)
     let writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
 
-    // The picture always comes through a video composition: read from the composition
-    // track alone, a cut of one-frame clips gave one frame less than the film has.
+    var at = 0
+    let pieces = film.segments.map { segment in
+        defer { at += segment.count }
+        return CMTimeRange(start: film.rate.time(ofFrame: at), duration: film.rate.time(ofFrame: segment.count))
+    }
+
+    // The picture always comes through a video composition with one instruction for each
+    // piece of the film. Without the second half, a piece that shows the same source frame
+    // as the piece before it gets no picture of its own: a cut of two copies of a one-frame
+    // clip came out with one frame. Apple's export preset loses it the same way.
     let videoTracks = try await composed.composition.loadTracks(withMediaType: .video)
     let pictures = AVAssetReaderVideoCompositionOutput(videoTracks: videoTracks, videoSettings: [
         kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
     ])
-    pictures.videoComposition = composed.videoComposition ?? unchanged(videoTracks[0], of: film, composed.duration)
+    pictures.videoComposition = composed.videoComposition ?? unchanged(videoTracks[0], of: film, pieces)
     pictures.alwaysCopiesSampleData = false
     reader.add(pictures)
     let video = AVAssetWriterInput(mediaType: .video, outputSettings: [
@@ -57,11 +65,6 @@ private func write(_ composed: FilmComposition, of film: Film, to url: URL,
     var audio: AVAssetWriterInput?
     var sound: Stereo?
     if let track = try await composed.composition.loadTracks(withMediaType: .audio).first {
-        var frames = 0
-        let pieces = film.segments.map { segment in
-            defer { frames += segment.count }
-            return CMTimeRange(start: film.rate.time(ofFrame: frames), duration: film.rate.time(ofFrame: segment.count))
-        }
         sound = Stereo(of: track, in: composed.composition, pieces: pieces)
         let input = AVAssetWriterInput(mediaType: .audio, outputSettings: [
             AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 48000, AVNumberOfChannelsKey: 2,
@@ -74,61 +77,118 @@ private func write(_ composed: FilmComposition, of film: Film, to url: URL,
 
     guard reader.startReading() else { throw reader.error ?? Failure("The film cannot be read.") }
     guard writer.startWriting() else { throw writer.error ?? Failure("The file cannot be written.") }
-    do {
+    let pump = Pump(reader: reader, pictures: pictures, writer: writer, video: video, audio: audio,
+                    sound: sound, film: film, duration: composed.duration, progress: progress)
+    try await pump.run()
+    await writer.finishWriting()
+    guard writer.status == .completed else { throw writer.error ?? Failure("The film could not be finished.") }
+}
+
+/// Moves pictures and sound from the reader to the writer, on a thread of its own: reading
+/// a frame blocks, and blocking the threads of Swift's tasks can stop the whole app.
+private final class Pump: @unchecked Sendable {
+    private let reader: AVAssetReader
+    private let pictures: AVAssetReaderOutput
+    private let writer: AVAssetWriter
+    private let video: AVAssetWriterInput
+    private let audio: AVAssetWriterInput?
+    private var sound: Stereo?
+    private let film: Film
+    private let duration: CMTime
+    private let progress: (@Sendable (Double) -> Void)?
+    private let lock = NSLock()
+    private var stopped = false
+
+    init(reader: AVAssetReader, pictures: AVAssetReaderOutput, writer: AVAssetWriter, video: AVAssetWriterInput,
+         audio: AVAssetWriterInput?, sound: Stereo?, film: Film, duration: CMTime,
+         progress: (@Sendable (Double) -> Void)?) {
+        self.reader = reader
+        self.pictures = pictures
+        self.writer = writer
+        self.video = video
+        self.audio = audio
+        self.sound = sound
+        self.film = film
+        self.duration = duration
+        self.progress = progress
+    }
+
+    private var cancelled: Bool { lock.withLock { stopped } }
+
+    /// Returns when everything is appended. Cancelling the task stops it between two frames.
+    func run() async throws {
+        try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, Error>) in
+                DispatchQueue(label: "export", qos: .userInitiated).async {
+                    done.resume(with: Result {
+                        do {
+                            try self.move()
+                        } catch {
+                            self.reader.cancelReading()
+                            if self.writer.status == .writing { self.writer.cancelWriting() }
+                            throw error
+                        }
+                    })
+                }
+            }
+        } onCancel: {
+            lock.withLock { stopped = true }
+        }
+    }
+
+    private func move() throws {
         writer.startSession(atSourceTime: .zero)
         var frames = 0
         var videoDone = false, audioDone = audio == nil
         // Each input takes data when it is ready, so that the file stays interleaved.
         while !(videoDone && audioDone) {
-            try Task.checkCancellation()
+            if cancelled { throw CancellationError() }
             guard writer.status == .writing else { throw writer.error ?? Failure("Writing the film stopped.") }
             var moved = false
-            if !videoDone, video.isReadyForMoreMediaData {
-                moved = true
-                if let buffer = pictures.copyNextSampleBuffer() {
-                    guard buffer.imageBuffer != nil else { continue }
-                    guard video.append(buffer) else { throw writer.error ?? Failure("A frame cannot be written.") }
-                    frames += 1
-                    progress?(min(Double(frames) / Double(film.frameCount), 1))
-                } else {
-                    video.markAsFinished()
-                    videoDone = true
+            try autoreleasepool {
+                if !videoDone, video.isReadyForMoreMediaData {
+                    moved = true
+                    if let buffer = pictures.copyNextSampleBuffer() {
+                        guard buffer.imageBuffer != nil else { return }
+                        guard video.append(buffer) else { throw writer.error ?? Failure("A frame cannot be written.") }
+                        frames += 1
+                        progress?(min(Double(frames) / Double(film.frameCount), 1))
+                    } else {
+                        video.markAsFinished()
+                        videoDone = true
+                    }
+                }
+                if !audioDone, let audio, audio.isReadyForMoreMediaData {
+                    moved = true
+                    if let buffer = try sound?.next() {
+                        guard audio.append(buffer) else { throw writer.error ?? Failure("The sound cannot be written.") }
+                    } else {
+                        audio.markAsFinished()
+                        audioDone = true
+                    }
                 }
             }
-            if !audioDone, let audio, audio.isReadyForMoreMediaData {
-                moved = true
-                if let buffer = try sound?.next() {
-                    guard audio.append(buffer) else { throw writer.error ?? Failure("The sound cannot be written.") }
-                } else {
-                    audio.markAsFinished()
-                    audioDone = true
-                }
-            }
-            if !moved { try await Task.sleep(for: .milliseconds(2)) }
+            if !moved { Thread.sleep(forTimeInterval: 0.002) }
         }
         guard reader.status == .completed else { throw reader.error ?? Failure("Reading the film stopped.") }
         guard frames == film.frameCount else {
             throw Failure("The export has \(frames) frames, the film \(film.frameCount).")
         }
-        writer.endSession(atSourceTime: composed.duration)
-        await writer.finishWriting()
-        guard writer.status == .completed else { throw writer.error ?? Failure("The film could not be finished.") }
-    } catch {
-        reader.cancelReading()
-        if writer.status == .writing { writer.cancelWriting() }
-        throw error
+        writer.endSession(atSourceTime: duration)
     }
 }
 
 /// A video composition that changes nothing: for a film whose clips all have its size.
-private func unchanged(_ track: AVAssetTrack, of film: Film, _ duration: CMTime) -> AVVideoComposition {
+private func unchanged(_ track: AVAssetTrack, of film: Film, _ pieces: [CMTimeRange]) -> AVVideoComposition {
     let result = AVMutableVideoComposition()
     result.renderSize = CGSize(width: film.size.width, height: film.size.height)
     result.frameDuration = film.rate.time(ofFrame: 1)
-    let instruction = AVMutableVideoCompositionInstruction()
-    instruction.timeRange = CMTimeRange(start: .zero, duration: duration)
-    instruction.layerInstructions = [AVMutableVideoCompositionLayerInstruction(assetTrack: track)]
-    result.instructions = [instruction]
+    result.instructions = pieces.map { piece in
+        let instruction = AVMutableVideoCompositionInstruction()
+        instruction.timeRange = piece
+        instruction.layerInstructions = [AVMutableVideoCompositionLayerInstruction(assetTrack: track)]
+        return instruction
+    }
     return result
 }
 
