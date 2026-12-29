@@ -1,0 +1,8 @@
+.build/
+build/
+.swiftpm/
+*.mov
+*.mp4
+*.braw
+*.wav
+*.cube
