@@ -24,7 +24,8 @@ private let first = [1.5, 2.7, 4.1, 5.4]
 private let second = [1.9, 2.4, 3.3, 5.0, 6.6]
 private let third = [1.2, 3.9, 4.6, 6.1]
 
-struct MatchTests {
+/// One test at a time: the helpers that read a file back block their thread.
+@Suite(.serialized) struct MatchTests {
     init() { registerProfessionalFormats() }
 
     @Test(arguments: [1.237, -0.8])
@@ -220,5 +221,70 @@ extension MatchTests {
         let target = other.url.appendingPathComponent("film.mp4")
 
         #expect(refusal(for: target, of: film) != nil)
+    }
+}
+
+extension MatchTests {
+    /// Invariant I3: the sound changes through edit operations of the film, and what was set
+    /// by hand is there after a second matching run.
+    @Test func aCorrectionByHandSurvivesMatchingAgain() async throws {
+        let folder = try TemporaryFolder()
+        let a = try await clapped(folder, "C001.mov", seconds: 8, claps: first)
+        let b = try await clapped(folder, "C002.mov", seconds: 20, claps: second)
+        let own = try recording(folder, "C001.WAV", seconds: 8, claps: first, offset: 0.3)
+        let their = try recording(folder, "C002.WAV", seconds: 20, claps: second, offset: 0.6)
+        var film = try Film.adding(a, to: nil)
+        try film.apply(.append(b, start: 0, count: 24))
+        try film.apply(.sound(.matched(try await matchSounds([a, b], with: [own, their]).matches)))
+
+        try film.apply(.sound(.type(clip: a.url, offset: -1.25)))
+        let measured = await measureOffset(of: b, in: own)
+        try film.apply(.sound(.choose(clip: b.url, recording: own, measured: measured)))
+        try film.apply(.sound(.matched(try await matchSounds([a, b], with: [own, their]).matches)))
+
+        #expect(film.sounds.used(for: a.url) == UsedSound(recording: own, offset: -1.25))
+        #expect(film.sounds.used(for: b.url)?.recording == own)
+        #expect(film.sounds[b.url]?.match?.recording == their)
+
+        // The typed offset stays with its recording when a run no longer finds it.
+        try film.apply(.sound(.matched([a.url: nil])))
+        #expect(film.sounds.used(for: a.url) == UsedSound(recording: own, offset: -1.25))
+
+        try film.apply(.sound(.matched(try await matchSounds([a, b], with: [own, their]).matches)))
+        try film.apply(.sound(.backToMatch(clip: a.url)))
+        try film.apply(.sound(.backToMatch(clip: b.url)))
+        #expect(abs((film.sounds.used(for: a.url)?.offset ?? 0) - 0.3) < 0.002)
+        #expect(film.sounds.used(for: b.url)?.recording == their)
+    }
+
+    @Test func anOffsetThatCannotBeRightIsRefusedAndChangesNothing() throws {
+        let clip = URL(fileURLWithPath: "/clips/a.mov"), wav = URL(fileURLWithPath: "/clips/a.wav")
+        var film = Film(rate: FrameRate(24, 1))
+        // No recording: nothing to set an offset against.
+        #expect(throws: (any Error).self) { try film.apply(.sound(.type(clip: clip, offset: 1))) }
+        try film.apply(.sound(.matched([clip: SoundMatch(recording: wav, measured: .failed("silent"), certainty: 1)])))
+        let before = film
+
+        for offset in [31, -30.5, .nan, .infinity] {
+            #expect(throws: (any Error).self) { try film.apply(.sound(.type(clip: clip, offset: offset))) }
+        }
+        #expect(film == before)
+
+        // A typed offset, 0 among them, stands where the measurement failed.
+        try film.apply(.sound(.type(clip: clip, offset: 0)))
+        #expect(film.sounds.used(for: clip) == UsedSound(recording: wav, offset: 0))
+    }
+
+    @Test func whatIsSetBeforeTheFirstClipGoesIntoTheFilm() async throws {
+        let folder = try TemporaryFolder()
+        let a = try await toned(folder, "a.mov")
+        let wav = try burst(folder, "a.wav", seconds: 3, from: 1, to: 1.5)
+        var book = SoundBook()
+        try book.apply(matched(a, wav, 0.5))
+        var film = try Film.adding(a, to: nil)
+
+        try film.apply(.sounds(book))
+
+        #expect(film.sounds.used(for: a.url) == UsedSound(recording: wav, offset: 0.5))
     }
 }
