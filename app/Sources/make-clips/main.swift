@@ -2,9 +2,11 @@ import Foundation
 import TestClips
 
 // make-clips FOLDER: writes the generated clips of the smoke run into FOLDER/clips and
-// makes the empty folder FOLDER/empty.
-guard CommandLine.arguments.count == 2 else {
-    print("usage: make-clips FOLDER")
+// makes the empty folder FOLDER/empty. `make-clips FOLDER playback` also writes clips of two
+// frame sizes into FOLDER/playback, to try the playback measurement without real footage.
+let playback = CommandLine.arguments.count == 3 && CommandLine.arguments[2] == "playback"
+guard CommandLine.arguments.count == 2 || playback else {
+    print("usage: make-clips FOLDER [playback]")
     exit(2)
 }
 let root = URL(fileURLWithPath: CommandLine.arguments[1])
@@ -17,4 +19,11 @@ try await TestClips.write(to: clips.appendingPathComponent("b.mov"), frames: 90,
 try await TestClips.write(to: clips.appendingPathComponent("c.mp4"), frames: 48, width: 640, height: 360, fps: 24)
 for name in ["damaged.braw", "damaged.mov"] {
     try Data("not a video".utf8).write(to: clips.appendingPathComponent(name))
+}
+if playback {
+    let folder = root.appendingPathComponent("playback")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    for (name, height) in [("w1", 430), ("f1", 540), ("w2", 430), ("f2", 540)] {
+        try await TestClips.write(to: folder.appendingPathComponent("\(name).mp4"), frames: 150, width: 1024, height: height, fps: 25, moving: true)
+    }
 }

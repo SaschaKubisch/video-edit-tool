@@ -18,7 +18,7 @@ struct MainView: View {
             }
             .frame(maxHeight: .infinity)
             Line(vertical: false)
-            TimelinePane().frame(height: Theme.timelineHeight).area("timeline", model)
+            TimelinePane(model: model).frame(height: Theme.timelineHeight).area("timeline", model)
         }
         .frame(minWidth: 1000, minHeight: 560)
         .background(Theme.window)
@@ -106,17 +106,6 @@ struct ChatPane: View {
         VStack(spacing: 0) {
             PaneHeader(title: "Chat")
             Spacer()
-        }
-        .background(Theme.panel)
-    }
-}
-
-struct TimelinePane: View {
-    var body: some View {
-        VStack(spacing: 0) {
-            PaneHeader(title: "Timeline")
-            Empty(text: "The film has no clips yet.")
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .background(Theme.panel)
     }

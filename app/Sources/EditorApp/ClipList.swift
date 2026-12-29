@@ -54,7 +54,7 @@ struct ClipRow: View {
             }
         }
         .padding(.vertical, 2)
-        .help(entry.reason ?? entry.name)
+        .help(entry.detail ?? entry.reason ?? entry.name)
     }
 
     private func details(_ clip: Clip) -> String {

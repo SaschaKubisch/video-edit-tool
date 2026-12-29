@@ -1,0 +1,508 @@
+{
+ "ticket": "0020-app-smooth-playback",
+ "title": "Play a cut smoothly",
+ "spec": "context/swift-app.md",
+ "branch": "feat/0020-app-smooth-playback",
+ "started": "2026-12-29T15:56:00Z",
+ "ended": "2026-12-29T17:00:00Z",
+ "ended_by": "completion conditions passed",
+ "verdict": {
+  "builder": "ready_with_notes",
+  "reasons": [
+   "Some stretches dropped frames; cause not shown",
+   "No run on an idle Mac",
+   "Stutter at cuts not watched by a human"
+  ],
+  "judge": null
+ },
+ "summary": "Clips go on a timeline and play as one film. On real clips no frame was late; a few runs dropped frames, most under heavy load. Whether preview copies are needed is not settled.",
+ "steps": [
+  {
+   "n": 1,
+   "summary": "Baseline confirmed: build and 16 tests passed"
+  },
+  {
+   "n": 2,
+   "summary": "Clips on a timeline with ruler and playhead"
+  },
+  {
+   "n": 3,
+   "summary": "Film plays from its composition at viewer size"
+  },
+  {
+   "n": 4,
+   "summary": "Frame counts from the player and the screen"
+  },
+  {
+   "n": 5,
+   "summary": "Real clips measured; figures in app/README.md"
+  },
+  {
+   "n": 6,
+   "summary": "Completion conditions run; README written"
+  }
+ ],
+ "tests": [
+  {
+   "kind": "unit",
+   "name": "theFirstClipSetsTheFilmRateAndTheClipsLieOneAfterTheOther",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": true
+  },
+  {
+   "kind": "unit",
+   "name": "theRulerAndThePlayheadShareOneScale",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": true
+  },
+  {
+   "kind": "unit",
+   "name": "theFilmPlaysAcrossACutFromTheSameCompositionAtTheSizeOfTheViewer",
+   "proves": "step 3, invariant I2",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": true
+  },
+  {
+   "kind": "unit",
+   "name": "framesThatDoNotArriveAreDroppedAndFramesAfterHalfTheirTimeAreLate",
+   "proves": "step 4",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": true
+  },
+  {
+   "kind": "unit",
+   "name": "theMeterSeesTheFramesOfAPlayingFilm",
+   "proves": "step 4",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": true
+  },
+  {
+   "kind": "unit",
+   "name": "twoOverlappingClipsAreBothInThePicture",
+   "proves": "step 5",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": true
+  },
+  {
+   "kind": "unit",
+   "name": "aFileThatCannotBeReadGetsOnePlainSentenceAndKeepsTheCodesAsDetail",
+   "proves": "0019 fix",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": true
+  },
+  {
+   "kind": "unit",
+   "name": "aReasonTheAppKnowsStaysAsItIs",
+   "proves": "0019 fix",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": true
+  },
+  {
+   "kind": "end to end",
+   "name": "smoke run: the viewer plays the film's composition",
+   "proves": "invariant I2",
+   "result": "pass",
+   "evidence": "walkthrough-16-film-playhead-1280x800.png"
+  }
+ ],
+ "not_tested": [
+  {
+   "what": "Cause of dropped frames",
+   "reason": "not shown; heavy load fits the large-window drops, not the few at lower load"
+  },
+  {
+   "what": "Playback on an idle Mac",
+   "reason": "other builders used the Mac throughout; load average 6 to 39"
+  },
+  {
+   "what": "Watching 30 seconds for stutter",
+   "reason": "human check"
+  },
+  {
+   "what": "Mouse on ruler and button, E key",
+   "reason": "the smoke run calls the functions behind them"
+  },
+  {
+   "what": "Camera sound",
+   "reason": "muted in the measurements and not listened to"
+  },
+  {
+   "what": "Large window at 25 fps, Retina screen",
+   "reason": "not measured"
+  },
+  {
+   "what": "4096x1720 at 25 fps",
+   "reason": "none in the folders measured"
+  },
+  {
+   "what": "Removing each protected line to see tests fail",
+   "reason": "not done; tests were only seen failing before the code existed"
+  },
+  {
+   "what": "Playback on another Mac",
+   "reason": "ticket lists it as not checked"
+  }
+ ],
+ "commands": [
+  {
+   "command": "swift test --package-path app --filter PlaybackTests",
+   "exit_code": 0,
+   "commit": "73c932d",
+   "whole_suite": false
+  },
+  {
+   "command": "swift test --package-path app",
+   "exit_code": 0,
+   "commit": "73c932d",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/check-real.sh playback",
+   "exit_code": 0,
+   "commit": "73c932d",
+   "whole_suite": false
+  },
+  {
+   "command": ".venv/bin/python -m unittest discover -s tests",
+   "exit_code": 0,
+   "commit": "73c932d",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/smoke.sh",
+   "exit_code": 0,
+   "commit": "73c932d",
+   "whole_suite": false
+  }
+ ],
+ "screenshots": [
+  {
+   "file": "walkthrough-01-start",
+   "claim": "Start: empty timeline",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-05-clips",
+   "claim": "Clip list; unreadable files get one plain sentence",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-15-timeline",
+   "claim": "Two clips on the timeline, ruler, Add to Timeline button",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-16-film-playhead",
+   "claim": "Ruler position 5 s 10: viewer shows the film there",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-17-film-playing",
+   "claim": "Film playing past the cut",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-18-other-rate",
+   "claim": "A 30 fps clip refused by a 24 fps film",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-09-unreadable-clip",
+   "claim": "Plain sentence, with codes as detail text",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-10-clip-cannot-play",
+   "claim": "A missing file gets the same sentence and codes",
+   "sizes": [
+    "1280x800"
+   ]
+  }
+ ],
+ "journeys": [
+  {
+   "role": "owner",
+   "steps": [
+    {
+     "n": 1,
+     "caption": "Start the app",
+     "screenshot": "walkthrough-01-start",
+     "before": null
+    },
+    {
+     "n": 2,
+     "caption": "Open a folder and see its clips",
+     "screenshot": "walkthrough-05-clips",
+     "before": null
+    },
+    {
+     "n": 3,
+     "caption": "Add clips to the timeline",
+     "screenshot": "walkthrough-15-timeline",
+     "before": null
+    },
+    {
+     "n": 4,
+     "caption": "Click the ruler to look there",
+     "screenshot": "walkthrough-16-film-playhead",
+     "before": null
+    },
+    {
+     "n": 5,
+     "caption": "Play across the cut",
+     "screenshot": "walkthrough-17-film-playing",
+     "before": null
+    },
+    {
+     "n": 6,
+     "caption": "Another frame rate is refused",
+     "screenshot": "walkthrough-18-other-rate",
+     "before": null
+    }
+   ]
+  }
+ ],
+ "changes": [
+  {
+   "file": "app/README.md",
+   "module": "app docs",
+   "added": 76,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "own to this ticket"
+  },
+  {
+   "file": "app/Sources/EditorApp/AppModel.swift",
+   "module": "EditorApp",
+   "added": 38,
+   "removed": 1,
+   "risk": "low",
+   "risk_reason": "own to this ticket"
+  },
+  {
+   "file": "app/Sources/EditorApp/ClipList.swift",
+   "module": "EditorApp",
+   "added": 1,
+   "removed": 1,
+   "risk": "low",
+   "risk_reason": "own to this ticket"
+  },
+  {
+   "file": "app/Sources/EditorApp/MainView.swift",
+   "module": "EditorApp",
+   "added": 1,
+   "removed": 12,
+   "risk": "medium",
+   "risk_reason": "used by other parts of the app"
+  },
+  {
+   "file": "app/Sources/EditorApp/ScreenWitness.swift",
+   "module": "EditorApp",
+   "added": 67,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "own to this ticket"
+  },
+  {
+   "file": "app/Sources/EditorApp/Smoke.swift",
+   "module": "EditorApp",
+   "added": 4,
+   "removed": 0,
+   "risk": "medium",
+   "risk_reason": "used by other parts of the app"
+  },
+  {
+   "file": "app/Sources/EditorApp/SmokePlayback.swift",
+   "module": "EditorApp",
+   "added": 249,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "own to this ticket"
+  },
+  {
+   "file": "app/Sources/EditorApp/SmokeTimeline.swift",
+   "module": "EditorApp",
+   "added": 45,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "own to this ticket"
+  },
+  {
+   "file": "app/Sources/EditorApp/TimelinePane.swift",
+   "module": "EditorApp",
+   "added": 91,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "own to this ticket"
+  },
+  {
+   "file": "app/Sources/EditorApp/Viewer.swift",
+   "module": "EditorApp",
+   "added": 56,
+   "removed": 10,
+   "risk": "medium",
+   "risk_reason": "used by other parts of the app"
+  },
+  {
+   "file": "app/Sources/EditorApp/ViewerPane.swift",
+   "module": "EditorApp",
+   "added": 54,
+   "removed": 10,
+   "risk": "low",
+   "risk_reason": "own to this ticket"
+  },
+  {
+   "file": "app/Sources/Engine/Composition.swift",
+   "module": "Engine",
+   "added": 13,
+   "removed": 2,
+   "risk": "medium",
+   "risk_reason": "used by other parts of the app"
+  },
+  {
+   "file": "app/Sources/Engine/Folder.swift",
+   "module": "Engine",
+   "added": 6,
+   "removed": 2,
+   "risk": "medium",
+   "risk_reason": "used by other parts of the app"
+  },
+  {
+   "file": "app/Sources/Engine/Media.swift",
+   "module": "Engine",
+   "added": 7,
+   "removed": 0,
+   "risk": "medium",
+   "risk_reason": "used by other parts of the app"
+  },
+  {
+   "file": "app/Sources/Engine/Overlap.swift",
+   "module": "Engine",
+   "added": 42,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "own to this ticket"
+  },
+  {
+   "file": "app/Sources/Engine/PlaybackMeter.swift",
+   "module": "Engine",
+   "added": 89,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "own to this ticket"
+  },
+  {
+   "file": "app/Sources/Engine/Timeline.swift",
+   "module": "Engine",
+   "added": 66,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "own to this ticket"
+  },
+  {
+   "file": "app/Sources/TestClips/TestClips.swift",
+   "module": "TestClips",
+   "added": 6,
+   "removed": 1,
+   "risk": "medium",
+   "risk_reason": "used by other parts of the app"
+  },
+  {
+   "file": "app/Sources/make-clips/main.swift",
+   "module": "make-clips",
+   "added": 12,
+   "removed": 3,
+   "risk": "low",
+   "risk_reason": "own to this ticket"
+  },
+  {
+   "file": "app/Tests/EngineTests/ClipProblemTests.swift",
+   "module": "EngineTests",
+   "added": 25,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "own to this ticket"
+  },
+  {
+   "file": "app/Tests/EngineTests/PlaybackTests.swift",
+   "module": "EngineTests",
+   "added": 161,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "own to this ticket"
+  },
+  {
+   "file": "app/scripts/check-real.sh",
+   "module": "scripts",
+   "added": 10,
+   "removed": 2,
+   "risk": "medium",
+   "risk_reason": "used by other parts of the app"
+  },
+  {
+   "file": "app/scripts/smoke.sh",
+   "module": "scripts",
+   "added": 1,
+   "removed": 1,
+   "risk": "medium",
+   "risk_reason": "used by other parts of the app"
+  },
+  {
+   "file": "items/system/tickets/{backlog => in-progress}/0020-app-smooth-playback/ticket.md",
+   "module": "ticket",
+   "added": 0,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "ticket folder"
+  }
+ ],
+ "problems": [
+  {
+   "problem": "Clips that do not open showed raw error codes",
+   "cause": "system message used as the reason",
+   "fix": "one plain sentence; codes kept as detail and tooltip",
+   "commit": "d653e71"
+  },
+  {
+   "problem": "Screen count missed pictures on generated clips",
+   "cause": "byte-by-byte hash too slow in a debug build",
+   "fix": "compare whole rows and use display time",
+   "commit": "9fcfecb"
+  }
+ ],
+ "videos": [],
+ "traces": [],
+ "coverage": null,
+ "pdf": null,
+ "rounds": [],
+ "diagrams": [
+  {
+   "title": "Modules and dependencies",
+   "text": "flowchart LR\n  App[EditorApp: window, timeline, viewer]:::changed --> Engine[Engine: film, composition, frame counts]:::changed\n  Smoke[EditorApp: smoke and playback runs]:::changed --> Engine\n  Smoke --> Screen[ScreenCaptureKit]:::changed\n  Engine --> AV[AVFoundation]\n  Tests[EngineTests]:::changed --> Engine\n  Tests --> Clips[TestClips]:::changed\n  classDef changed fill:#fff3bf,stroke:#b38600,color:#000"
+  }
+ ]
+}

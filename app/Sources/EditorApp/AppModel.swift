@@ -23,7 +23,18 @@ final class AppModel {
     var extensionProblem: BrawExtensionProblem?
     /// Something that was refused, shown above the list until the next folder.
     private(set) var notice: String?
-    var selection: URL? { didSet { if selection != oldValue { viewer.show(selected?.clip) } } }
+    var selection: URL? {
+        didSet {
+            guard selection != oldValue else { return }
+            if viewer.film != nil { keptPlayhead = viewer.frame }
+            viewer.show(selected?.clip)
+        }
+    }
+    /// The film on the timeline, nil until the first clip is added.
+    private(set) var film: Film?
+    /// Why the last clip was not added to the timeline.
+    private(set) var timelineNotice: String?
+    private var keptPlayhead = 0
     var chatVisible = true
     let viewer = Viewer()
     /// Where each area of the window is, for the smoke run's layout check.
@@ -34,6 +45,32 @@ final class AppModel {
     @ObservationIgnored var limit: Int?
 
     var selected: ClipEntry? { entries.first { $0.url == selection } }
+
+    /// The film frame under the playhead.
+    var playhead: Int { viewer.film != nil ? viewer.frame : keptPlayhead }
+
+    var canAddToTimeline: Bool { selected?.clip != nil && viewer.state == .ready }
+
+    func addToTimeline() {
+        guard let clip = selected?.clip else { return }
+        do {
+            film = try Film.adding(clip, to: film)
+            timelineNotice = nil
+        } catch {
+            timelineNotice = describe(error)
+        }
+    }
+
+    /// A click or a drag on the ruler: the viewer shows the film at that frame.
+    func movePlayhead(to frame: Int) {
+        guard let film, film.frameCount > 0 else { return }
+        if viewer.film == film {
+            viewer.seek(toFrame: frame)
+        } else {
+            selection = nil
+            viewer.show(film: film, at: frame)
+        }
+    }
 
     func chooseFolder() {
         let panel = NSOpenPanel()

@@ -9,10 +9,13 @@ public struct ClipEntry: Identifiable, Equatable, Sendable {
 
     public let url: URL
     public let content: Content
+    /// The system's message and codes behind a reason, for those who want them.
+    public let detail: String?
 
-    public init(url: URL, content: Content) {
+    public init(url: URL, content: Content, detail: String? = nil) {
         self.url = url
         self.content = content
+        self.detail = detail
     }
 
     public var id: URL { url }
@@ -48,7 +51,8 @@ public func readClip(_ url: URL, open: ClipOpener = openClip) async -> ClipEntry
             return ClipEntry(url: url, content: .clip(try await open(url)))
         }
     } catch {
-        return ClipEntry(url: url, content: .unreadable(describe(error)))
+        let problem = clipProblem(error)
+        return ClipEntry(url: url, content: .unreadable(problem.reason), detail: problem.detail)
     }
 }
 
