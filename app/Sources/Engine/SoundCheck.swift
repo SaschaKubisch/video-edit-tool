@@ -1,4 +1,4 @@
-import Foundation
+import Accelerate
 
 /// Where the sound of one file best matches another, and how well.
 public struct SoundAgreement: Sendable {
@@ -13,17 +13,24 @@ public struct SoundAgreement: Sendable {
 /// at a shift of 0. For the check on real clips. Both files are only read.
 public func soundAgreement(of file: URL, at fileStart: Double = 0, with recording: URL, from start: Double,
                            seconds: Double) async throws -> SoundAgreement {
-    let a = try await monoSound(of: file, from: fileStart, seconds: seconds)
-    let b = try await monoSound(of: recording, from: start, seconds: seconds)
-    func energy(_ values: [Float]) -> Double { values.reduce(0) { $0 + Double($1) * Double($1) } }
-    let norm = (energy(a) * energy(b)).squareRoot()
+    let a = vDSP.floatToDouble(try await monoSound(of: file, from: fileStart, seconds: seconds))
+    let b = vDSP.floatToDouble(try await monoSound(of: recording, from: start, seconds: seconds))
+    let norm = (vDSP.sumOfSquares(a) * vDSP.sumOfSquares(b)).squareRoot()
     var best = SoundAgreement(shift: 0, likeness: 0)
     guard norm > 0 else { return best }
     let most = Int(0.05 * matchRate)
-    for lag in -most...most {
-        var both = 0.0
-        for index in max(0, lag)..<max(0, min(a.count, b.count + lag)) { both += Double(a[index]) * Double(b[index - lag]) }
-        if both / norm > best.likeness { best = SoundAgreement(shift: Double(lag) / matchRate, likeness: both / norm) }
+    a.withUnsafeBufferPointer { a in
+        b.withUnsafeBufferPointer { b in
+            for lag in -most...most {
+                let first = max(0, lag), end = min(a.count, b.count + lag)
+                guard end > first else { continue }
+                var both = 0.0
+                vDSP_dotprD(a.baseAddress! + first, 1, b.baseAddress! + first - lag, 1, &both, vDSP_Length(end - first))
+                if both / norm > best.likeness {
+                    best = SoundAgreement(shift: Double(lag) / matchRate, likeness: both / norm)
+                }
+            }
+        }
     }
     return best
 }

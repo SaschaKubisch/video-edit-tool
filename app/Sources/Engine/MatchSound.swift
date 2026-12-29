@@ -1,4 +1,5 @@
 import AVFoundation
+import Accelerate
 
 /// The first `seconds` of the sound of a file, from `start`, as one channel at `matchRate`:
 /// the channels are averaged. Works for camera clips and WAV recordings alike. Only reads.
@@ -37,11 +38,17 @@ private func mono(of asset: AVAsset, _ track: AVAssetTrack, _ range: CMTimeRange
               channels > 0 else { continue }
         var values = [Float](repeating: 0, count: block.dataLength / 4)
         try values.withUnsafeMutableBytes { try block.copyDataBytes(to: $0) }
-        for index in 0..<values.count / channels {
-            var sum: Float = 0
-            for channel in 0..<channels { sum += values[index * channels + channel] }
-            mono.append(sum / Float(channels))
+        let frames = values.count / channels
+        var sum = [Float](repeating: 0, count: frames)
+        values.withUnsafeBufferPointer { samples in
+            sum.withUnsafeMutableBufferPointer { sum in
+                for channel in 0..<channels {
+                    vDSP_vadd(samples.baseAddress! + channel, channels, sum.baseAddress!, 1, sum.baseAddress!, 1,
+                              vDSP_Length(frames))
+                }
+            }
         }
+        mono += vDSP.divide(sum, Float(channels))
     }
     if reader.status == .failed { throw reader.error ?? Failure("The sound cannot be read.") }
     return mono
