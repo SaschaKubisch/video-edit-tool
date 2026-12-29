@@ -1,0 +1,709 @@
+{
+ "ticket": "0019-app-open-folder",
+ "title": "Open a folder and play a clip",
+ "spec": "context/swift-app.md",
+ "branch": "feat/0019-app-open-folder",
+ "started": "2026-12-29T14:00:00Z",
+ "ended": "2026-12-29T15:47:56Z",
+ "ended_by": "completion conditions passed",
+ "verdict": {
+  "builder": "ready_with_notes",
+  "reasons": [
+   "Four very short real .braw clips do not open",
+   "Drop, dialog and mouse use not tested",
+   "Missing extension not tried on this Mac"
+  ],
+  "judge": null
+ },
+ "summary": "The Mac app lists a folder of recordings, names what cannot be opened, and plays and scrubs a chosen clip. Eight real .braw clips played and scrubbed. Four of the 71 on the drive, two frames long each, do not open.",
+ "steps": [
+  {
+   "n": 1,
+   "summary": "Swift package in app/ with engine, app and tests"
+  },
+  {
+   "n": 2,
+   "summary": "Folder reading with a reason per unreadable file"
+  },
+  {
+   "n": 3,
+   "summary": "Design brief and window in layout option A"
+  },
+  {
+   "n": 4,
+   "summary": "Film, composition and viewer with play and scrub"
+  },
+  {
+   "n": 5,
+   "summary": "Smoke run with a screenshot of each state"
+  }
+ ],
+ "tests": [
+  {
+   "kind": "unit",
+   "name": "generatedClipOpens",
+   "proves": "step 1",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "listsClipsWithLengthSizeAndRate",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "unreadableClipsAreNamedWithAReason",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "aFailedOpenIsRetriedOnce",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "entriesAreReportedOneByOne",
+   "proves": "step 3",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "aFolderThatCannotBeReadIsAnError",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "aLimitOpensFilesSpreadOverTheFolder",
+   "proves": "step 3",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "noProblemWithoutAFailedBraw",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "missingAndTurnedOffExtensionsAreToldApartAndTheSettingIsNamed",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "timesAreWholeFrames",
+   "proves": "step 4",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "roundedBroadcastRatesAreTheExactFraction",
+   "proves": "step 4",
+   "result": "pass",
+   "evidence": null,
+   "bug_fix": true,
+   "proved_failing": true
+  },
+  {
+   "kind": "unit",
+   "name": "thePreviewOfAClipShowsEachFrameInItsOwnSize",
+   "proves": "invariant I2",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "clipsOfAnotherSizeAreFittedIntoTheFilm",
+   "proves": "step 4",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "anEditThatDoesNotFitIsRefusedAndChangesNothing",
+   "proves": "invariant I3",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "readingAFolderChangesNothingInIt",
+   "proves": "invariant I1",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": true
+  },
+  {
+   "kind": "unit",
+   "name": "playingAClipChangesNothingInItsFolder",
+   "proves": "invariant I1",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "end to end",
+   "name": "smoke.sh: every state, layout, play, scrub",
+   "proves": "step 5",
+   "result": "pass",
+   "evidence": "exit-05-smoke-playing-1280x800.png"
+  },
+  {
+   "kind": "end to end",
+   "name": "check-real.sh open: 8 real .braw clips play and scrub",
+   "proves": "step 4",
+   "result": "pass",
+   "evidence": null
+  }
+ ],
+ "not_tested": [
+  {
+   "what": "Drag and drop onto the window",
+   "reason": "the smoke run calls the function behind it; this is the human check"
+  },
+  {
+   "what": "Folder dialog, buttons, scrub dragging, space key, menus",
+   "reason": "not operated with mouse or keyboard"
+  },
+  {
+   "what": "Extension really turned off or missing",
+   "reason": "the system setting was not changed; rule unit-tested, warnings forced"
+  },
+  {
+   "what": "Clips C078 to C081 of the real folder",
+   "reason": "two frames each, they fail with -16501; the length as cause is inferred"
+  },
+  {
+   "what": "check-real.sh with LIMIT=0",
+   "reason": "exits 1 because of those four clips; the default opens 8 files and passes"
+  },
+  {
+   "what": "The other 59 readable real clips",
+   "reason": "listed with details but not played"
+  },
+  {
+   "what": "Camera sound",
+   "reason": "muted in the checks and not listened to"
+  },
+  {
+   "what": "Screenshot of real footage",
+   "reason": "private pictures are not committed"
+  },
+  {
+   "what": "Window sizes other than 1280 x 800",
+   "reason": "no screenshot"
+  },
+  {
+   "what": "Sandboxed or notarised build",
+   "reason": "signed for this Mac only"
+  }
+ ],
+ "commands": [
+  {
+   "command": ".venv/bin/python -m unittest discover -s tests",
+   "exit_code": 0,
+   "commit": "320cceb",
+   "whole_suite": false
+  },
+  {
+   "command": "swift build --package-path app",
+   "exit_code": 0,
+   "commit": "320cceb",
+   "whole_suite": false
+  },
+  {
+   "command": "swift test --package-path app --filter FolderTests",
+   "exit_code": 0,
+   "commit": "320cceb",
+   "whole_suite": false
+  },
+  {
+   "command": "swift test --package-path app --filter OriginalsTests",
+   "exit_code": 0,
+   "commit": "320cceb",
+   "whole_suite": false
+  },
+  {
+   "command": "swift test --package-path app",
+   "exit_code": 0,
+   "commit": "320cceb",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/smoke.sh",
+   "exit_code": 0,
+   "commit": "320cceb",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/check-real.sh open",
+   "exit_code": 0,
+   "commit": "320cceb",
+   "whole_suite": false
+  }
+ ],
+ "screenshots": [
+  {
+   "file": "walkthrough-01-start",
+   "claim": "Start: four areas, drop hint, empty timeline",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-02-folder-error",
+   "claim": "A folder that cannot be read, with the reason",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-03-empty-folder",
+   "claim": "A folder without clips",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-04-reading",
+   "claim": "First row shown while reading continues",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-05-clips",
+   "claim": "Clips with length, size, rate; unreadable ones with reason",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-06-opening",
+   "claim": "The viewer while a clip opens",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-07-playing",
+   "claim": "A clip playing",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-08-scrubbed",
+   "claim": "Scrubbed to frame 77, paused",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-09-unreadable-clip",
+   "claim": "An unreadable clip chosen",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-10-clip-cannot-play",
+   "claim": "A clip whose file is gone",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-11-chat-hidden",
+   "claim": "Chat hidden, viewer wider",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-12-extension-off",
+   "claim": "Extension turned off warning, state forced",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-13-extension-missing",
+   "claim": "Extension missing warning, state forced",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-14-file-dropped",
+   "claim": "A file instead of a folder is refused",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "exit-05-smoke-playing",
+   "claim": "Smoke run: folder opened, clip playing",
+   "sizes": [
+    "1280x800"
+   ]
+  }
+ ],
+ "journeys": [
+  {
+   "role": "owner",
+   "steps": [
+    {
+     "n": 1,
+     "caption": "Start the app",
+     "screenshot": "walkthrough-01-start",
+     "before": null
+    },
+    {
+     "n": 2,
+     "caption": "A folder that cannot be read says why",
+     "screenshot": "walkthrough-02-folder-error",
+     "before": null
+    },
+    {
+     "n": 3,
+     "caption": "A folder without clips says so",
+     "screenshot": "walkthrough-03-empty-folder",
+     "before": null
+    },
+    {
+     "n": 4,
+     "caption": "Rows appear while the folder is read",
+     "screenshot": "walkthrough-04-reading",
+     "before": null
+    },
+    {
+     "n": 5,
+     "caption": "See every clip, and why some do not open",
+     "screenshot": "walkthrough-05-clips",
+     "before": null
+    },
+    {
+     "n": 6,
+     "caption": "Choose a clip",
+     "screenshot": "walkthrough-06-opening",
+     "before": null
+    },
+    {
+     "n": 7,
+     "caption": "Play it",
+     "screenshot": "walkthrough-07-playing",
+     "before": null
+    },
+    {
+     "n": 8,
+     "caption": "Scrub to a frame",
+     "screenshot": "walkthrough-08-scrubbed",
+     "before": null
+    },
+    {
+     "n": 9,
+     "caption": "An unreadable clip shows its reason",
+     "screenshot": "walkthrough-09-unreadable-clip",
+     "before": null
+    },
+    {
+     "n": 10,
+     "caption": "A vanished file shows why it cannot play",
+     "screenshot": "walkthrough-10-clip-cannot-play",
+     "before": null
+    },
+    {
+     "n": 11,
+     "caption": "Hide the chat area",
+     "screenshot": "walkthrough-11-chat-hidden",
+     "before": null
+    },
+    {
+     "n": 12,
+     "caption": "Learn that the extension is off",
+     "screenshot": "walkthrough-12-extension-off",
+     "before": null
+    },
+    {
+     "n": 13,
+     "caption": "Learn that the extension is missing",
+     "screenshot": "walkthrough-13-extension-missing",
+     "before": null
+    },
+    {
+     "n": 14,
+     "caption": "A dropped file is refused",
+     "screenshot": "walkthrough-14-file-dropped",
+     "before": null
+    }
+   ]
+  }
+ ],
+ "changes": [
+  {
+   "file": "app/.gitignore",
+   "module": "build",
+   "added": 6,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "Scripts and settings"
+  },
+  {
+   "file": "app/DESIGN.md",
+   "module": "build",
+   "added": 49,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "Scripts and settings"
+  },
+  {
+   "file": "app/Package.swift",
+   "module": "build",
+   "added": 16,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "Scripts and settings"
+  },
+  {
+   "file": "app/Sources/EditorApp/App.swift",
+   "module": "app",
+   "added": 36,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "Window only"
+  },
+  {
+   "file": "app/Sources/EditorApp/AppModel.swift",
+   "module": "app",
+   "added": 86,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "Window only"
+  },
+  {
+   "file": "app/Sources/EditorApp/ClipList.swift",
+   "module": "app",
+   "added": 82,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "Window only"
+  },
+  {
+   "file": "app/Sources/EditorApp/MainView.swift",
+   "module": "app",
+   "added": 123,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "Window only"
+  },
+  {
+   "file": "app/Sources/EditorApp/Smoke.swift",
+   "module": "app",
+   "added": 299,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "Window only"
+  },
+  {
+   "file": "app/Sources/EditorApp/Theme.swift",
+   "module": "app",
+   "added": 27,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "Window only"
+  },
+  {
+   "file": "app/Sources/EditorApp/Viewer.swift",
+   "module": "app",
+   "added": 108,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "Window only"
+  },
+  {
+   "file": "app/Sources/EditorApp/ViewerPane.swift",
+   "module": "app",
+   "added": 81,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "Window only"
+  },
+  {
+   "file": "app/Sources/Engine/BrawExtension.swift",
+   "module": "engine",
+   "added": 59,
+   "removed": 0,
+   "risk": "medium",
+   "risk_reason": "The app and tests import it"
+  },
+  {
+   "file": "app/Sources/Engine/Clip.swift",
+   "module": "engine",
+   "added": 56,
+   "removed": 0,
+   "risk": "medium",
+   "risk_reason": "The app and tests import it"
+  },
+  {
+   "file": "app/Sources/Engine/Composition.swift",
+   "module": "engine",
+   "added": 76,
+   "removed": 0,
+   "risk": "medium",
+   "risk_reason": "The app and tests import it"
+  },
+  {
+   "file": "app/Sources/Engine/Film.swift",
+   "module": "engine",
+   "added": 66,
+   "removed": 0,
+   "risk": "medium",
+   "risk_reason": "The app and tests import it"
+  },
+  {
+   "file": "app/Sources/Engine/Folder.swift",
+   "module": "engine",
+   "added": 74,
+   "removed": 0,
+   "risk": "medium",
+   "risk_reason": "The app and tests import it"
+  },
+  {
+   "file": "app/Sources/Engine/Frames.swift",
+   "module": "engine",
+   "added": 55,
+   "removed": 0,
+   "risk": "medium",
+   "risk_reason": "The app and tests import it"
+  },
+  {
+   "file": "app/Sources/Engine/Media.swift",
+   "module": "engine",
+   "added": 31,
+   "removed": 0,
+   "risk": "medium",
+   "risk_reason": "The app and tests import it"
+  },
+  {
+   "file": "app/Sources/TestClips/TestClips.swift",
+   "module": "tests",
+   "added": 73,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "Test code"
+  },
+  {
+   "file": "app/Sources/make-clips/main.swift",
+   "module": "tests",
+   "added": 20,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "Test code"
+  },
+  {
+   "file": "app/Tests/EngineTests/CompositionTests.swift",
+   "module": "tests",
+   "added": 78,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "Test code"
+  },
+  {
+   "file": "app/Tests/EngineTests/FolderTests.swift",
+   "module": "tests",
+   "added": 147,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "Test code"
+  },
+  {
+   "file": "app/Tests/EngineTests/OriginalsTests.swift",
+   "module": "tests",
+   "added": 67,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "Test code"
+  },
+  {
+   "file": "app/Tests/EngineTests/SkeletonTests.swift",
+   "module": "tests",
+   "added": 17,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "Test code"
+  },
+  {
+   "file": "app/scripts/build-app.sh",
+   "module": "build",
+   "added": 25,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "Scripts and settings"
+  },
+  {
+   "file": "app/scripts/check-real.sh",
+   "module": "build",
+   "added": 23,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "Scripts and settings"
+  },
+  {
+   "file": "app/scripts/smoke.sh",
+   "module": "build",
+   "added": 26,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "Scripts and settings"
+  }
+ ],
+ "problems": [
+  {
+   "problem": "Viewer stayed on \"Opening the clip\"",
+   "cause": "The status publisher did not deliver the change to ready",
+   "fix": "The viewer reads the item status until it is known",
+   "commit": "0638257"
+  },
+  {
+   "problem": "Scrubbing a real clip landed one frame early",
+   "cause": "Extension names 1000/29970; frames lie 1001/30000 seconds apart",
+   "fix": "Rates near whole x 1000/1001 use the exact fraction",
+   "commit": "0638257"
+  },
+  {
+   "problem": "Real clip showed 0.5 s of movement in a 1.5 s check",
+   "cause": "The check counted the start delay, up to 1.7 s from the drive",
+   "fix": "Start delay is measured separately; the speed check begins when the picture moves",
+   "commit": "0638257"
+  }
+ ],
+ "videos": [],
+ "traces": [],
+ "coverage": null,
+ "pdf": null,
+ "rounds": [],
+ "diagrams": [
+  {
+   "title": "Modules and dependencies",
+   "text": "flowchart LR\n  App[EditorApp window] --> Engine[Engine]\n  Engine --> AV[AVFoundation and VideoToolbox]\n  Tests[EngineTests] --> Engine\n  Tests --> Clips[TestClips]\n  Make[make-clips] --> Clips\n  App --> AVKit[AVKit]\n  classDef changed fill:#fff3bf,stroke:#b38600\n  class App,Engine,Tests,Clips,Make changed\n  subgraph Legend\n    L[new in this ticket]:::changed\n  end"
+  },
+  {
+   "title": "Folder to picture",
+   "text": "sequenceDiagram\n  participant O as Owner\n  participant A as App\n  participant E as Engine\n  participant P as AVPlayer\n  O->>A: drop or choose a folder\n  A->>E: readFolder\n  E-->>A: one entry per file, clip or reason\n  O->>A: choose a clip\n  A->>E: Film.preview, composition\n  E-->>A: composition\n  A->>P: play, seek"
+  }
+ ]
+}
