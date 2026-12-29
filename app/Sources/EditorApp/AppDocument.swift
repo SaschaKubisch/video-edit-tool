@@ -20,10 +20,13 @@ extension AppModel {
         self.window = window
         AppModel.opener = { [weak self] in self?.openFilm($0) }
         FilmDocument.makeWindows = { [weak self] in self?.windows(for: $0) }
-        // macOS may have brought back an unsaved film already.
+        // macOS may have brought back an unsaved film already, and with it an empty one it
+        // still had a note of. The one with something in it gets the window.
         let restored = NSDocumentController.shared.documents.compactMap { $0 as? FilmDocument }
-            .first { !$0.isInViewingMode }
-        show(document ?? restored ?? untitled())
+            .filter { !$0.isInViewingMode }
+        let chosen = restored.first { !$0.isBlank } ?? restored.first
+        restored.filter { $0 !== chosen && $0.isBlank }.forEach { $0.close() }
+        show(document ?? chosen ?? untitled())
         if let url = AppModel.waiting {
             AppModel.waiting = nil
             openFilm(url)
@@ -36,6 +39,9 @@ extension AppModel {
         if document.isInViewingMode {
             let version = NSWindow(contentViewController: NSHostingController(rootView: VersionView(film: document.film)))
             document.addWindowController(NSWindowController(window: version))
+        } else if document.isBlank, self.document?.isBlank == false {
+            // The same empty one, when it comes after the window.
+            DispatchQueue.main.async { document.close() }
         } else if window != nil {
             // Not now: "Duplicate" calls this while the old document is busy, and asking that
             // document to close from inside would wait for itself.

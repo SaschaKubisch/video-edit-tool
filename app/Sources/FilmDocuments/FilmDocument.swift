@@ -100,6 +100,9 @@ public final class FilmDocument: NSDocument {
         return copy
     }
 
+    /// No clips and no file: nothing in it that could be lost.
+    public var isBlank: Bool { film == nil && fileURL == nil }
+
     public override func makeWindowControllers() {
         Self.makeWindows?(self)
     }
