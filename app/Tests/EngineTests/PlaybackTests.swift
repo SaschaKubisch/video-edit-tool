@@ -96,4 +96,66 @@ struct PlaybackTests {
         #expect(reds.count > 30, "\(reds.count) of 48 frames")
         #expect(reds.keys.contains { (20..<24).contains($0) } && reds.keys.contains { (24..<28).contains($0) })
     }
+
+    // Step 4: smoothness is measured.
+
+    @Test func framesThatDoNotArriveAreDroppedAndFramesAfterHalfTheirTimeAreLate() {
+        let rate = FrameRate(25, 1)  // a frame every 40 ms
+        let arrivals = [(0, 0.001), (1, 0.041), (1, 0.043), (2, 0.085), (4, 0.230), (5, 0.201)]
+            .map { FrameArrival(frame: $0.0, time: $0.1) }
+
+        let result = PlaybackTally(arrivals, from: 0, through: 6, rate: rate)
+
+        #expect(result.expected == 7 && result.shown == 5)
+        #expect(result.dropped == [3, 6])
+        #expect(result.late == [4])  // due at 160 ms, there at 230 ms
+        #expect(abs(result.worstDelayMs - 70) < 0.001)
+    }
+
+    @MainActor @Test func theMeterSeesTheFramesOfAPlayingFilm() async throws {
+        let folder = try TemporaryFolder()
+        let url = folder.url.appendingPathComponent("a.mov")
+        try await TestClips.write(to: url, frames: 48, width: 320, height: 180, fps: 24)
+        let film = try Film.adding(try await openClip(url), to: nil)
+        let item = try await composition(for: film).playerItem()
+        let player = AVPlayer(playerItem: item)
+        player.isMuted = true
+        player.actionAtItemEnd = .pause
+
+        let meter = FrameMeter(item: item, rate: film.rate)
+        meter.start()
+        player.play()
+        let end = ContinuousClock.now + .seconds(20)
+        while player.currentTime().seconds < 2, ContinuousClock.now < end {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        let measured = await meter.stop()
+
+        let result = PlaybackTally(measured.arrivals, from: 1, through: 47, rate: film.rate)
+        #expect(result.shown > 30, "\(result.shown) of \(result.expected)")
+        #expect(measured.longestPollGapMs > 0)
+    }
+
+    @Test func twoOverlappingClipsAreBothInThePicture() async throws {
+        let folder = try TemporaryFolder()
+        let url = folder.url.appendingPathComponent("a.mov")
+        try await TestClips.write(to: url, frames: 24, width: 320, height: 180, fps: 24)
+        let a = try await openClip(url)
+
+        let composed = try await overlapComposition(a, a, upperStart: 10, frames: 12, size: FrameSize(width: 320, height: 180))
+
+        #expect(composed.composition.tracks(withMediaType: .video).count == 2)
+        let generator = AVAssetImageGenerator(asset: composed.composition)
+        generator.videoComposition = composed.videoComposition
+        generator.requestedTimeToleranceBefore = .zero
+        generator.requestedTimeToleranceAfter = .zero
+        let image = try await generator.image(at: a.rate.time(ofFrame: 3)).image
+        var pixel = [UInt8](repeating: 0, count: 4)
+        let context = CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                                space: image.colorSpace!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)!
+        context.draw(image, in: CGRect(x: -160, y: -90, width: 320, height: 180))
+        // Frame 3 under frame 13, half and half: between their two reds, away from both.
+        let lower = TestClips.colour(3).x, upper = TestClips.colour(13).x
+        #expect((lower + 8)...(upper - 8) ~= Int(pixel[0]), "\(pixel[0]), between \(lower) and \(upper)")
+    }
 }

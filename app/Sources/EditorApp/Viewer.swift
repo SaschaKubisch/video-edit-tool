@@ -53,13 +53,19 @@ final class Viewer {
     func show(_ clip: Clip?) {
         reset()
         guard let clip else { return }
-        load(at: 0) { try Film.preview(of: clip) }
+        load(at: 0) { try await Self.composed(Film.preview(of: clip)) }
     }
 
     func show(film: Film, at frame: Int) {
         reset()
         self.film = film
-        load(at: frame) { film }
+        load(at: frame) { try await Self.composed(film) }
+    }
+
+    /// For the playback measurement: a composition that no film describes.
+    func show(measured: FilmComposition, rate: FrameRate, frameCount: Int) {
+        reset()
+        load(at: 0) { (measured, rate, frameCount) }
     }
 
     private func reset() {
@@ -77,14 +83,17 @@ final class Viewer {
         state = .empty
     }
 
-    private func load(at start: Int, _ making: @escaping @MainActor () throws -> Film) {
+    private static func composed(_ film: Film) async throws -> (FilmComposition, FrameRate, Int) {
+        (try await composition(for: film), film.rate, film.frameCount)
+    }
+
+    private func load(at start: Int, _ making: @escaping @MainActor () async throws -> (FilmComposition, FrameRate, Int)) {
         state = .opening
         frame = start
         opening = Task {
             await beforeOpening?()
             do {
-                let shown = try making()
-                let composed = try await composition(for: shown)
+                let (composed, shownRate, count) = try await making()
                 if Task.isCancelled { return }
                 self.composed = composed
                 let item = composed.playerItem(fitting: viewSize)
@@ -92,8 +101,8 @@ final class Viewer {
                 while item.status == .unknown { try await Task.sleep(for: .milliseconds(10)) }
                 if item.status == .failed { throw item.error ?? Failure("The clip cannot be played.") }
                 let asked = frame
-                rate = shown.rate
-                frameCount = shown.frameCount
+                rate = shownRate
+                frameCount = count
                 state = .ready
                 if asked > 0 { seek(toFrame: asked) }
             } catch {

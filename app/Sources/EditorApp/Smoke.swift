@@ -26,6 +26,8 @@ enum Smoke {
                 try await run.states(clips: URL(fileURLWithPath: folder), empty: URL(fileURLWithPath: empty))
             case "open":
                 try await run.open(folder: URL(fileURLWithPath: folder), limit: environment["VE_LIMIT"].flatMap(Int.init))
+            case "playback":
+                try await run.playback(folder: URL(fileURLWithPath: folder))
             default:
                 throw Failure("unknown VE_SMOKE mode \(mode)")
             }
