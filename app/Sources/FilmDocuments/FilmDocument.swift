@@ -1,0 +1,133 @@
+import AppKit
+import Engine
+
+/// The film as a Mac document: save, save as, autosave and versions come from NSDocument.
+/// What this class adds is the file's format (the engine's) and one rule: nothing is written
+/// into a folder that holds originals (invariant I1). Every way NSDocument writes or moves
+/// the file is checked here.
+@objc(FilmDocument)
+public final class FilmDocument: NSDocument {
+    public nonisolated static let type = "local.video-edit.film"
+    public nonisolated static let fileExtension = "videoedit"
+
+    public var film: Film?
+    /// Folders that hold originals besides those the rule finds: the app gives the open one.
+    public var protected: () -> [URL] = { [] }
+    /// The window asks for these; the app gives them.
+    public static var makeWindows: ((FilmDocument) -> Void)?
+    public var reverted: () -> Void = {}
+    public var renamed: () -> Void = {}
+
+    public override init() {
+        super.init()
+        // There is no undo yet. Without an undo manager, a change is noted by hand.
+        hasUndoManager = false
+    }
+
+    public nonisolated override class var autosavesInPlace: Bool { true }
+
+    public nonisolated override var fileURL: URL? {
+        didSet {
+            DispatchQueue.main.async { [weak self] in MainActor.assumeIsolated { self?.renamed() } }
+        }
+    }
+
+    public nonisolated override func writableTypes(for saveOperation: NSDocument.SaveOperationType) -> [String] { [Self.type] }
+    public nonisolated override class var readableTypes: [String] { [type] }
+    public nonisolated override class func isNativeType(_ type: String) -> Bool { type == Self.type }
+    public nonisolated override func fileNameExtension(forType typeName: String, saveOperation: NSDocument.SaveOperationType)
+        -> String? { Self.fileExtension }
+
+    // NSDocument reads and writes on the main thread unless asked otherwise, which this
+    // class does not ask for.
+    public nonisolated override func data(ofType typeName: String) throws -> Data {
+        try MainActor.assumeIsolated { try FilmFile.data(for: film) }
+    }
+
+    public nonisolated override func read(from data: Data, ofType typeName: String) throws {
+        let read = try FilmFile.film(from: data)
+        MainActor.assumeIsolated { film = read }
+    }
+
+    public override func makeWindowControllers() {
+        Self.makeWindows?(self)
+    }
+
+    /// Why the film may not be written to `url`, or nil when it may. A link is followed: the
+    /// folder it is in and the folder it leads into both count.
+    public func refusal(for url: URL) -> String? {
+        let clips = film?.clips.map(\.url) ?? []
+        let protected = protected()
+        return originalsRefusal(for: url, clips: clips, protecting: protected)
+            ?? originalsRefusal(for: url.resolvingSymlinksInPath(), clips: clips, protecting: protected)
+    }
+
+    private func check(_ url: URL, _ what: String = "The film was not saved.") throws {
+        guard let reason = refusal(for: url) else { return }
+        throw NSError(domain: "local.video-edit", code: 1, userInfo: [
+            NSLocalizedDescriptionKey: "\(what) \(reason)",
+            NSLocalizedFailureReasonErrorKey: reason,
+        ])
+    }
+
+    public override func save(to url: URL, ofType typeName: String, for saveOperation: NSDocument.SaveOperationType,
+                              completionHandler: @escaping ((any Error)?) -> Void) {
+        // Before NSDocument does anything, such as keeping a version.
+        do {
+            try check(url)
+        } catch {
+            return completionHandler(error)
+        }
+        super.save(to: url, ofType: typeName, for: saveOperation, completionHandler: completionHandler)
+    }
+
+    public nonisolated override func writeSafely(to url: URL, ofType typeName: String,
+                                     for saveOperation: NSDocument.SaveOperationType) throws {
+        try MainActor.assumeIsolated { try check(url) }
+        try super.writeSafely(to: url, ofType: typeName, for: saveOperation)
+    }
+
+    /// NSDocument asks this before it saves over the file by itself. For a film whose folder
+    /// has received originals it then offers to duplicate instead.
+    public override func checkAutosavingSafety() throws {
+        if let fileURL { try check(fileURL, "The film cannot be saved here any more.") }
+        try super.checkAutosavingSafety()
+    }
+
+    /// "Move To" and renaming in the title bar.
+    public override func move(to url: URL, completionHandler: (((any Error)?) -> Void)? = nil) {
+        do {
+            try check(url, "The film was not moved.")
+            if let fileURL { try check(fileURL, "The film was not moved.") }
+        } catch {
+            completionHandler?(error)
+            return
+        }
+        super.move(to: url, completionHandler: completionHandler)
+    }
+
+    public override func lock(completionHandler: (((any Error)?) -> Void)? = nil) {
+        do {
+            if let fileURL { try check(fileURL, "The film was not locked.") }
+        } catch {
+            completionHandler?(error)
+            return
+        }
+        super.lock(completionHandler: completionHandler)
+    }
+
+    public override func unlock(completionHandler: (((any Error)?) -> Void)? = nil) {
+        do {
+            if let fileURL { try check(fileURL, "The film was not unlocked.") }
+        } catch {
+            completionHandler?(error)
+            return
+        }
+        super.unlock(completionHandler: completionHandler)
+    }
+
+    public override func revert(toContentsOf url: URL, ofType typeName: String) throws {
+        try super.revert(toContentsOf: url, ofType: typeName)
+        reverted()
+    }
+}

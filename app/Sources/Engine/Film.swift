@@ -1,3 +1,5 @@
+import Foundation
+
 public struct FrameSize: Hashable, Sendable {
     public let width: Int
     public let height: Int
@@ -22,6 +24,8 @@ public struct Segment: Equatable, Sendable {
 public enum FilmEdit: Sendable {
     case append(Clip, start: Int, count: Int)
     case setSize(FrameSize)
+    /// The same clip in another place: every segment of the file at `missing` uses `file`.
+    case relink(missing: URL, file: Clip)
 }
 
 /// The document: the clips it uses, the segments in order, and the film's size and rate.
@@ -54,6 +58,8 @@ public struct Film: Equatable, Sendable {
         case .setSize(let new):
             guard new.width > 0, new.height > 0 else { throw Failure("A film needs a width and a height.") }
             size = new
+        case .relink(let missing, let file):
+            segments = try relinked(segments, missing, to: file)
         }
     }
 
