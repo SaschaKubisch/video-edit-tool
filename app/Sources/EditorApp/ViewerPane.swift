@@ -35,7 +35,7 @@ struct ViewerPane: View {
             switch viewer.state {
             case .empty: Empty(text: "No clip chosen")
             case .opening: ProgressView("Opening the clip").controlSize(.small)
-            case .ready: PlayerView(player: viewer.player).padding(Theme.padding)
+            case .ready: PlayerView(viewer: viewer).padding(Theme.padding)
             case .failed(let reason): Unreadable(reason: reason, detail: viewer.failureDetail)
             }
         }
@@ -101,14 +101,25 @@ struct Transport: View {
 
 /// The picture alone; the controls are the app's own.
 struct PlayerView: NSViewRepresentable {
-    let player: AVPlayer
+    let viewer: Viewer
 
-    func makeNSView(context: Context) -> AVPlayerView {
-        let view = AVPlayerView()
+    func makeNSView(context: Context) -> SizedPlayerView {
+        let view = SizedPlayerView()
         view.controlsStyle = .none
-        view.player = player
+        view.player = viewer.player
+        view.resized = { [weak viewer] size in viewer?.viewSize = size }
         return view
     }
 
-    func updateNSView(_ view: AVPlayerView, context: Context) {}
+    func updateNSView(_ view: SizedPlayerView, context: Context) {}
+}
+
+/// Tells how many pixels the picture area has.
+final class SizedPlayerView: AVPlayerView {
+    var resized: ((CGSize) -> Void)?
+
+    override func layout() {
+        super.layout()
+        if window != nil { resized?(convertToBacking(bounds.size)) }
+    }
 }

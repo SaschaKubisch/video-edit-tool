@@ -22,6 +22,14 @@ final class Viewer {
     /// The system's message and codes behind a failed state.
     private(set) var failureDetail: String?
     @ObservationIgnored let player = AVPlayer()
+    /// The size of the picture area in pixels; the film is rendered no larger than this.
+    @ObservationIgnored var viewSize: CGSize? {
+        didSet {
+            guard viewSize != oldValue, let composed, let item = player.currentItem else { return }
+            item.videoComposition = composed.videoComposition(fitting: viewSize)
+        }
+    }
+    @ObservationIgnored private(set) var composed: FilmComposition?
     @ObservationIgnored private var opening: Task<Void, Never>?
     /// The frame the scrub bar asks for while the player is still seeking to an earlier one.
     @ObservationIgnored private var wanted: Int?
@@ -59,6 +67,7 @@ final class Viewer {
         player.pause()
         player.replaceCurrentItem(with: nil)
         film = nil
+        composed = nil
         failureDetail = nil
         frame = 0
         frameCount = 0
@@ -77,7 +86,8 @@ final class Viewer {
                 let shown = try making()
                 let composed = try await composition(for: shown)
                 if Task.isCancelled { return }
-                let item = composed.playerItem()
+                self.composed = composed
+                let item = composed.playerItem(fitting: viewSize)
                 player.replaceCurrentItem(with: item)
                 while item.status == .unknown { try await Task.sleep(for: .milliseconds(10)) }
                 if item.status == .failed { throw item.error ?? Failure("The clip cannot be played.") }
