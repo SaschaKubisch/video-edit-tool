@@ -2,7 +2,7 @@
 
 A test, not the product. It answers one question: can a third-party macOS app open Blackmagic `.braw` clips through AVFoundation, using the Apple media extension that ships with Blackmagic RAW 6.1, well enough to play and export a cut?
 
-**State on 2026-12-29: not answered.** Blackmagic RAW 6.1 is not installed on the test Mac. Without it, a `.braw` file does not open. Everything else was run with generated ProRes `.mov` clips.
+**State on 2026-12-29: yes.** With Blackmagic RAW 6.1 installed and its media extensions enabled, real BMPCC 4K clips open, decode, play and export. See "Results with real clips". Open: the export size, camera sound with 16 channels, and a comparison with DaVinci Resolve.
 
 ## What is here
 
@@ -68,7 +68,7 @@ Then look at the exported picture and compare it with the same frame in DaVinci 
 
 - `--a START:END` is in frames of that clip, END excluded. Default: the first 48 frames. A and B must have the same frame rate. If B has another size, it is scaled to fit A's frame.
 - `--offset` is `t_audio - t_video` in seconds, where `t_video` is time on the exported cut. Positive: the event is later in the WAV, so the start of the WAV is skipped. With `--wav`, the camera sound is left out. One offset applies to the whole cut.
-- Colour: the Core Image context has no working colour space, so nothing is converted. The `.cube` receives the decoded R'G'B' code values as they are, and the output is tagged Rec.709. `Blackmagic Gen 5 Film to Video` expects Blackmagic Film Gen 5 log input. **Whether the media extension delivers log or an already converted picture is unknown.** If it delivers a converted picture, this LUT is applied to the wrong input and the result looks too contrasty. Check this first with a real clip.
+- Colour: the Core Image context has no working colour space, so nothing is converted. The `.cube` receives the decoded R'G'B' code values as they are, and the output is tagged Rec.709. `Blackmagic Gen 5 Film to Video` expects Blackmagic Film Gen 5 log input. For the one BMPCC 4K clip compared, the extension delivers log and the LUT is right. For Blackmagic's `sample.braw` it delivers an already converted picture, and the LUT makes it far too contrasty. So the app must check each clip's gamma before it applies the LUT.
 - LUT: `CIColorCube` accepts a cube size of 2 to 128 (read from the filter's attributes); the Blackmagic LUT is 33. Only the input range 0 to 1 is accepted.
 - Export: `AVAssetExportPresetHighestQuality`, H.264 and AAC in MP4.
 - Output check after each export: frame count, size, duration (within 0.05 s), audio present, codec `avc1`.
@@ -87,6 +87,23 @@ Measured 2026-12-29, Apple silicon, release build. The generated clips are flat-
 | export with the 33-point LUT, 96 frames | 0.47 s, check OK | 1.54 s, check OK | fails to open | not run |
 | AVPlayer playback of a 4 s cut, no window | 95 of 96 frames in 4.35 s | 95 of 96 frames in 4.67 s | not run | not run |
 | app: load and play (smoke run) | status 96 frames; player at 0.75 s after 1.5 s of play | not run | not run | not run |
+
+### Results with real clips
+
+Measured 2026-12-29 on an Apple M4 with 16 GB, clips read from the external drive, one run each, load average about 8 to 11. The column "with Blackmagic RAW 6.1" above is answered here.
+
+| What | 4096x1720, 155 frames, 29.97 fps | 4096x2160, 415 frames |
+|---|---|---|
+| time to first frame | 818 ms | 799 ms |
+| sequential decode (BGRA) | 55.0 fps | 63.3 fps |
+| 20 random seeks, median / max | 66 / 79 ms | 58 / 72 ms |
+
+- Playback of a 5.005 s cut of two 4096x1720 clips with the LUT, no window: 149 of 150 frames delivered in 6.123 s. The time includes the start; whether playback stutters is not known.
+- Export of the same cut with the LUT and camera sound: 3.7 s, 150 frames, sound present. The check fails on size only: `AVAssetExportPresetHighestQuality` scales 4096x1720 to 3840x1612.
+- Export with a separate WAV: 4.1 s, 150 frames. That the sound is in step was not checked by ear.
+- Colour, frame 30 of one clip, compared with the Python tool's decode at 1024 pixels wide: PSNR 38.2 dB without the LUT and 36.2 dB with it. The Swift side is an H.264 export, so part of the difference is compression. Not compared with DaVinci Resolve.
+- Blackmagic's `profile.braw` (4 frames, 16 sound channels): export with camera sound fails with -11855, export with a separate WAV works. The first `probe` after enabling the extensions failed once with -16504 and later ones worked; the cause is unknown.
+- Blackmagic's `sample.braw` (1 frame): a cut of two copies exported 1 frame instead of 2. The cause is unknown; the 150-frame exports are complete.
 
 Not tested by hand: the app's drag and drop, file dialogs, scrub slider and Export button.
 
