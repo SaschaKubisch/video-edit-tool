@@ -21,7 +21,10 @@ public func describe(_ error: Error) -> String {
     if let failure = error as? Failure { return failure.description }
     let e = error as NSError
     var text = e.localizedDescription
-    if let reason = e.localizedFailureReason { text += " \(reason)" }
+    if let reason = e.localizedFailureReason {
+        if !text.hasSuffix(".") { text += "." }
+        text += " \(reason)"
+    }
     var codes = "\(e.domain) \(e.code)"
     if let under = e.userInfo[NSUnderlyingErrorKey] as? NSError { codes += ", \(under.domain) \(under.code)" }
     return "\(text) (\(codes))"

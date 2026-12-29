@@ -63,12 +63,14 @@ struct FolderTests {
         let once = Opener(failures: 1)
         let entries = try await readFolder(folder.url, open: { try await once.open($0) })
         #expect(entries.first?.clip != nil)
-        #expect(await once.attempts == 2)
+        let onceAttempts = await once.attempts
+        #expect(onceAttempts == 2)
 
         let always = Opener(failures: 99)
         let failed = try await readFolder(folder.url, open: { try await always.open($0) })
         #expect(failed.first?.reason == "not ready yet")
-        #expect(await always.attempts == 2)
+        let alwaysAttempts = await always.attempts
+        #expect(alwaysAttempts == 2)
     }
 
     @Test func entriesAreReportedOneByOne() async throws {
@@ -79,7 +81,8 @@ struct FolderTests {
 
         _ = try await readFolder(folder.url, onEntry: { entry, total in await seen.add("\(entry.name) of \(total)") })
 
-        #expect(await seen.lines == ["a.mov of 2", "b.mov of 2"])
+        let lines = await seen.lines
+        #expect(lines == ["a.mov of 2", "b.mov of 2"])
     }
 
     @Test func aFolderThatCannotBeReadIsAnError() async throws {
@@ -99,24 +102,33 @@ struct FolderTests {
         #expect(FrameRate(24, 1).timecode(ofFrame: 24 * 75 + 6) == "01:15:06")
     }
 
+    @Test func aLimitOpensFilesSpreadOverTheFolder() async throws {
+        let folder = try TemporaryFolder()
+        for index in 0..<6 { try Data("x".utf8).write(to: folder.url.appendingPathComponent("\(index).mov")) }
+
+        let entries = try await readFolder(folder.url, limit: 3)
+
+        #expect(entries.map(\.name) == ["0.mov", "2.mov", "4.mov"])
+    }
+
     // The Blackmagic extension: named as missing or turned off only when no .braw opens.
 
     private let braw = URL(fileURLWithPath: "/clips/a.braw")
     private let mov = URL(fileURLWithPath: "/clips/a.mov")
     private var clip: Clip { Clip(url: braw, frameCount: 1, rate: FrameRate(24, 1), width: 2, height: 2, hasAudio: false) }
 
-    @Test func noProblemWithoutAFailedBraw() async {
+    @Test func noProblemWithoutAFailedBraw() {
         let entries = [ClipEntry(url: mov, content: .unreadable("x")), ClipEntry(url: braw, content: .clip(clip))]
-        #expect(await brawExtensionProblem(entries, installed: false, referenceOpens: nil) == nil)
+        #expect(brawExtensionProblem(entries, installed: false, referenceOpens: nil) == nil)
     }
 
-    @Test func missingAndTurnedOffExtensionsAreToldApartAndTheSettingIsNamed() async {
+    @Test func missingAndTurnedOffExtensionsAreToldApartAndTheSettingIsNamed() {
         let entries = [ClipEntry(url: braw, content: .unreadable("x"))]
-        #expect(await brawExtensionProblem(entries, installed: false, referenceOpens: nil) == .missing)
-        #expect(await brawExtensionProblem(entries, installed: true, referenceOpens: false) == .turnedOff)
-        #expect(await brawExtensionProblem(entries, installed: true, referenceOpens: nil) == .turnedOff)
+        #expect(brawExtensionProblem(entries, installed: false, referenceOpens: nil) == .missing)
+        #expect(brawExtensionProblem(entries, installed: true, referenceOpens: false) == .turnedOff)
+        #expect(brawExtensionProblem(entries, installed: true, referenceOpens: nil) == .turnedOff)
         // Blackmagic's own benchmark clip opens: the file is damaged, not the setup.
-        #expect(await brawExtensionProblem(entries, installed: true, referenceOpens: true) == nil)
+        #expect(brawExtensionProblem(entries, installed: true, referenceOpens: true) == nil)
         for problem in [BrawExtensionProblem.missing, .turnedOff] {
             #expect(problem.message.contains("System Settings, General, Login Items & Extensions, Media Extensions"))
         }

@@ -53,12 +53,16 @@ public func readClip(_ url: URL, open: ClipOpener = openClip) async -> ClipEntry
 }
 
 /// Reads the folder into the clip list, one file after the other. `onEntry` gets each entry
-/// as it is read, with the number of files.
+/// as it is read, with the number of files. With `limit`, only that many files are opened,
+/// spread evenly over the folder.
 public func readFolder(
-    _ folder: URL, open: ClipOpener = openClip,
+    _ folder: URL, limit: Int? = nil, open: ClipOpener = openClip,
     onEntry: (@Sendable (ClipEntry, Int) async -> Void)? = nil
 ) async throws -> [ClipEntry] {
-    let files = try clipFiles(in: folder)
+    var files = try clipFiles(in: folder)
+    if let limit, limit > 0, files.count > limit {
+        files = (0..<limit).map { files[$0 * files.count / limit] }
+    }
     var entries: [ClipEntry] = []
     for url in files {
         try Task.checkCancellation()
