@@ -294,6 +294,8 @@ enum Smoke {
             model.open(clips.appendingPathComponent("a.mov"))
             check(model.notice != nil && model.entries.count == 5, "a dropped file is refused and the list stays")
             try await shot("walkthrough-14-file-dropped")
+
+            try await timeline(clips: clips)
         }
     }
 }

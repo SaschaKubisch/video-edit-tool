@@ -19,7 +19,7 @@ VE_SMOKE=states VE_FOLDER="$work/clips" VE_EMPTY="$work/empty" VE_SHOTS="$shots"
 # One screenshot of each state of the design brief.
 for name in 01-start 02-folder-error 03-empty-folder 04-reading 05-clips 06-opening 07-playing \
     08-scrubbed 09-unreadable-clip 10-clip-cannot-play 11-chat-hidden 12-extension-off \
-    13-extension-missing 14-file-dropped; do
+    13-extension-missing 14-file-dropped 15-timeline 16-film-playhead 17-film-playing 18-other-rate; do
     [ -s "$shots/walkthrough-$name-1280x800.png" ] || { echo "smoke: FAILED, no screenshot $name"; exit 1; }
 done
 for shot in "$shots"/*.png; do sips -z 800 1280 "$shot" >/dev/null; done

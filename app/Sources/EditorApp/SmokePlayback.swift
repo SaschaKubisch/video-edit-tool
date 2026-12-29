@@ -36,7 +36,10 @@ extension Smoke.Run {
             options: [.userInitiated, .idleDisplaySleepDisabled], reason: "playback measurement")
         defer { ProcessInfo.processInfo.endActivity(awake) }
 
-        // Up to six clips of each frame size, at one frame rate (the first clip's).
+        // Up to six clips of each frame size, at one frame rate (the first clip's). VE_SKIP leaves
+        // out the first clips of each size, to measure on files the Mac has not read lately.
+        let skip = environment["VE_SKIP"].flatMap(Int.init) ?? 0
+        var skipped: [Int: Int] = [:]
         var groups: [Int: [Clip]] = [:]
         var rate: FrameRate?
         for url in try clipFiles(in: folder) {
@@ -44,6 +47,10 @@ extension Smoke.Run {
             guard let clip = await readClip(url).clip else { continue }
             if rate == nil { rate = clip.rate }
             guard clip.rate == rate, clip.seconds >= 3, groups[clip.height, default: []].count < 6 else { continue }
+            if skipped[clip.height, default: 0] < skip {
+                skipped[clip.height, default: 0] += 1
+                continue
+            }
             groups[clip.height, default: []].append(clip)
         }
         guard let rate else { throw Failure("no clip in the folder can be opened") }
@@ -114,6 +121,16 @@ extension Smoke.Run {
             + "| \(Int(s.longestHoldMs)) ms | \(s.longHolds) | \(load) |"
     }
 
+    /// Frame numbers as stretches: "370-387, 722".
+    private func ranges(_ frames: [Int]) -> String {
+        var found: [(Int, Int)] = []
+        for frame in frames {
+            if let last = found.last, frame == last.1 + 1 { found[found.count - 1].1 = frame }
+            else { found.append((frame, frame)) }
+        }
+        return "[" + found.map { $0.0 == $0.1 ? "\($0.0)" : "\($0.0)-\($0.1)" }.joined(separator: ", ") + "]"
+    }
+
     private func ready(_ what: String) async throws {
         try await wait("\(what) in the viewer", seconds: 60) { model.viewer.state != .opening }
         guard model.viewer.state == .ready else { throw Failure("\(what) does not play: \(model.viewer.state)") }
@@ -177,7 +194,7 @@ extension Smoke.Run {
             + "\(result.tally.dropped.count) dropped, \(result.tally.late.count) late, worst \(Int(result.tally.worstDelayMs)) ms; "
             + "screen \(screen.count) pictures, longest \(Int(result.longestHoldMs)) ms, \(result.longHolds) held too long; "
             + "longest poll gap \(Int(seen.longestPollGapMs)) ms, load \(load)")
-        print("smoke:        dropped \(result.tally.dropped.prefix(30)) late \(result.tally.late.prefix(30)) cuts \(cuts)")
+        print("smoke:        dropped \(ranges(result.tally.dropped)) late \(ranges(result.tally.late)) cuts \(cuts)")
         check(result.tally.shown > 0 && screen.count > 0, "\(what): frames arrived and the screen changed")
         return result
     }
