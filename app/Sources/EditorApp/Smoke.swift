@@ -32,6 +32,8 @@ enum Smoke {
                 guard let out = environment["VE_OUT"] else { throw Failure("VE_OUT is not set") }
                 try await run.exportReal(folder: URL(fileURLWithPath: folder),
                                          limit: environment["VE_LIMIT"].flatMap(Int.init), out: URL(fileURLWithPath: out))
+            case "playback":
+                try await run.playback(folder: URL(fileURLWithPath: folder))
             default:
                 throw Failure("unknown VE_SMOKE mode \(mode)")
             }
@@ -298,6 +300,8 @@ enum Smoke {
             model.open(clips.appendingPathComponent("a.mov"))
             check(model.notice != nil && model.entries.count == 5, "a dropped file is refused and the list stays")
             try await shot("walkthrough-14-file-dropped")
+
+            try await timeline(clips: clips)
         }
     }
 }

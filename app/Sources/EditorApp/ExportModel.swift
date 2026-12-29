@@ -41,7 +41,7 @@ final class ExportModel: Identifiable {
     var film: Film? { model.film }
     var size: FrameSize {
         get { model.film?.size ?? .new }
-        set { try? model.film?.apply(.setSize(newValue)) }
+        set { model.setFilmSize(newValue) }
     }
     var running: Bool { if case .running = state { true } else { false } }
 

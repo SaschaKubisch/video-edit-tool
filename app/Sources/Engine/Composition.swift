@@ -8,10 +8,21 @@ public struct FilmComposition: @unchecked Sendable {
     public let videoComposition: AVVideoComposition?
     public let duration: CMTime
 
-    @MainActor public func playerItem() -> AVPlayerItem {
+    /// The composition for a viewer of `view` pixels: the same tracks and instructions,
+    /// rendered no larger than the viewer shows them.
+    @MainActor public func playerItem(fitting view: CGSize? = nil) -> AVPlayerItem {
         let item = AVPlayerItem(asset: composition)
-        item.videoComposition = videoComposition
+        item.videoComposition = videoComposition(fitting: view)
         return item
+    }
+
+    public func videoComposition(fitting view: CGSize?) -> AVVideoComposition? {
+        guard let videoComposition, let view, view.width > 0, view.height > 0 else { return videoComposition }
+        let frame = videoComposition.renderSize
+        let scale = min(1, view.width / frame.width, view.height / frame.height)
+        let scaled = videoComposition.mutableCopy() as! AVMutableVideoComposition
+        scaled.renderScale = Float(scale)
+        return scaled
     }
 }
 

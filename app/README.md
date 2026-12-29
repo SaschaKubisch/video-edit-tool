@@ -1,23 +1,28 @@
 # The Mac app
 
-The video editor as a native Mac app (Apple silicon, macOS 15 or later). What is settled is
-in `context/swift-app.md`, how the window looks in `DESIGN.md`.
-
-It opens a folder of recordings, lists the clips and plays one, and writes the film to an
-MP4. The timeline, on which clips are put by hand, is not built yet: the Export button
-appears only when the film has clips, so in this state of the app it does not appear.
+A native Mac editor (Apple silicon, macOS 15 or later). Open a folder of recordings, choose a
+clip to look at it, put clips on the timeline, play the film and export it to an MP4. The
+settled decisions are in `context/swift-app.md`, the window in `DESIGN.md`.
 
 ```
-swift test --package-path app          # from the repository root
-app/scripts/build-app.sh               # app/.build/VideoEdit.app, signed for this Mac only
-app/scripts/smoke.sh                   # the window's states with generated clips, with screenshots
-BRAW_CLIPS=FOLDER app/scripts/check-real.sh open     # read and play real clips
-BRAW_CLIPS=FOLDER app/scripts/check-real.sh export   # export a few seconds of real clips
+swift test --package-path app                # the tests, from the repository root
+app/scripts/build-app.sh                     # builds app/.build/VideoEdit.app, signed for this Mac only
+app/scripts/smoke.sh                         # the window on generated clips, with screenshots
+BRAW_CLIPS=FOLDER app/scripts/check-real.sh open       # open and play real clips
+BRAW_CLIPS=FOLDER app/scripts/check-real.sh playback   # measure playback on real clips
+BRAW_CLIPS=FOLDER app/scripts/check-real.sh export     # export a few seconds of real clips
 ```
 
 `.braw` clips need Blackmagic RAW 6.1 and its media extensions turned on in System Settings.
 Some tests use Blackmagic's sample clips and are shown as skipped where those are not
 installed.
+
+## The timeline
+
+"Add to Timeline" (or E) puts the whole chosen clip at the end of the film. The first clip sets
+the film's frame rate; a clip of another rate is refused. A new film is 3840 x 2160. Click or
+drag on the ruler to move the playhead. Clips cannot yet be trimmed, moved or removed, and the
+film is not saved: quitting the app discards it.
 
 ## Export
 
@@ -31,3 +36,62 @@ installed.
   failed export leaves no file, and an older file of the same name stays as it was.
 - Nothing is written into a folder that holds originals, or below one: the folder of a clip
   of the film, the folder that is open, or a folder with a `.braw` or `.wav` file.
+
+The Export button is in the toolbar once the timeline has a clip. The size chosen in the sheet
+is the film's size, so the viewer shows the film in it too.
+
+## Playback
+
+The viewer plays the composition of the film, rendered no larger than the picture area.
+
+`check-real.sh playback` plays films of cuts, two clips on top of each other (a composition
+built only for the measurement, both clips decoded for every frame) and jumps while playing. It
+counts the frames the player hands out, and compares that with the changes of the picture on
+the screen. A frame is dropped when it never arrives, late when it arrives more than half a
+frame's duration after it was due. Start-up (from pressing play to the first moving frame) is
+counted apart. The report is written to `app/.build/playback-report.md`. The command exits 0
+when it could measure; dropped frames do not fail it.
+
+### Measured on 29 December 2026
+
+Mac with Apple M4 and 16 GB, 60 Hz screen, clips on a USB SSD, window 1280 x 800 (picture area
+674 x 424 pixels), sound muted. The Mac was busy with other work the whole time: load average
+between 6 and 18, unless said otherwise. About 30 s of cuts, 5 to 10 s of overlap and 8 jumps per
+film.
+
+| Clips | Film | Dropped | Late | Start-up | Picture after a jump (median) |
+|---|---|---|---|---|---|
+| 4096 x 2160 | 25 fps, two runs | 0 | 0 | 0.6 to 0.7 s | 0.8 to 0.9 s |
+| 4096 x 1720 | 29.97 fps, three runs | 0 in cuts and overlap; 9 of 240 after jumps in one run | 0 | 0.5 to 1.2 s | 0.8 s |
+| 4096 x 2160 | 29.97 fps, three runs | 0 | 0 | 0.5 to 0.8 s | 0.8 s |
+| both sizes in turn | 29.97 fps, three runs | 7 of 890 in cuts in one run, a 0.27 s hold on screen | 0 | 0.5 to 0.7 s | 0.7 to 0.8 s |
+
+Large window (3440 x 1290 points, picture area 2834 x 914 pixels), 29.97 fps, both frame sizes,
+two runs:
+
+| Run | Load average | Dropped frames | Longest hold on screen |
+|---|---|---|---|
+| first, stretches before the load rose | 13 to 18 | 0 | 0.06 s |
+| first, stretches after | 24 to 39 | 97 and 130 in cuts, 29 and 14 in overlaps | 4.4 s |
+| second | 12 to 17 | 4 of 240 after jumps, 0 in cuts and overlap | 0.05 s |
+
+One more drop was seen in a comparison run at the decoded size (no scaling to the picture area),
+which the app does not do: 77 of 893 frames of 4096 x 1720 cuts, with the picture standing for
+2 s, at load 15.
+
+### Why frames were dropped
+
+Not shown. The many drops in the large window came while other work drove the load far up, and
+did not come back at lower load, so load is the likely reason for those. That does not cover the
+few drops at load 10 to 15. Reading a file for the first time does not explain them: a run over
+clips that no run had played before dropped none.
+
+### Preview copies
+
+None are built. Whether they are needed is not settled: without heavy load on the Mac, films of
+cuts and of two overlapping clips mostly played without a dropped frame, and no frame was ever
+late, but a few stretches lost frames. A measurement on an idle Mac would show whether those
+remain.
+
+At 25 and 29.97 fps on a 60 Hz screen, frames stay on screen for two or three refreshes in turn.
+That slight unevenness comes from the screen, and is not counted as a fault here.

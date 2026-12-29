@@ -4,17 +4,15 @@ import Engine
 
 /// The export part of the smoke run.
 extension Smoke.Run {
-    /// The states of the export sheet, on generated clips. `out` is a temporary folder.
+    /// The states of the export sheet, after the timeline part: the film is the one that
+    /// part built with the app's add action. `out` is a temporary folder.
     mutating func exportStates(clips: URL, out: URL) async throws {
-        guard let clip = model.entries.first(where: { $0.name == "a.mov" })?.clip else {
-            return check(false, "export: a.mov is in the list")
+        guard let film = model.film, !film.segments.isEmpty else {
+            return check(false, "export: the timeline has a film")
         }
-        // Until the timeline exists, the film is built through the engine.
-        var film = Film(rate: clip.rate)
-        try film.apply(.append(clip, start: 0, count: clip.frameCount))
-        model.selection = nil
-        model.film = film
-        try await shot("walkthrough-15-export-button")
+        model.selection = model.entries.first { $0.name == "a.mov" }?.url
+        try await wait("a.mov in the viewer") { model.viewer.state == .ready }
+        try await shot("walkthrough-19-export-button")
 
         let export = ExportModel(model: model)
         model.exporting = export
@@ -22,12 +20,27 @@ extension Smoke.Run {
         export.name = "farm day"
         export.folder = clips
         check(export.refused != nil, "export: a folder with originals is refused (\(export.refused ?? "no reason"))")
-        try await shot("walkthrough-16-export-refused")
+        try await shot("walkthrough-20-export-refused")
 
         export.folder = out
         export.changed()
         check(export.refused == nil && export.size == .new, "export: ready, 3840 x 2160")
-        try await shot("walkthrough-17-export-ready")
+        try await shot("walkthrough-21-export-ready")
+
+        // The timeline's add key is E. Typed into the sheet, it must not reach the timeline.
+        if let sheet = window?.attachedSheet {
+            for type in [NSEvent.EventType.keyDown, .keyUp] {
+                if let key = NSEvent.keyEvent(with: type, location: .zero, modifierFlags: [],
+                                              timestamp: ProcessInfo.processInfo.systemUptime,
+                                              windowNumber: sheet.windowNumber, context: nil, characters: "e",
+                                              charactersIgnoringModifiers: "e", isARepeat: false, keyCode: 14) {
+                    NSApp.sendEvent(key)
+                }
+            }
+            try await Task.sleep(for: .milliseconds(300))
+        }
+        check(model.film == film, "export: E typed in the sheet adds no clip")
+        export.name = "farm day"
 
         // Hold the export half way, so that its progress can be looked at and cancelled.
         let hold = DispatchSemaphore(value: 0)
@@ -36,30 +49,31 @@ extension Smoke.Run {
         try await wait("half of the export", seconds: 60) {
             if case .running(let fraction) = export.state { fraction == 0.5 } else { false }
         }
-        try await shot("walkthrough-18-exporting")
+        try await shot("walkthrough-22-exporting")
         export.cancel()
         hold.signal()
         try await wait("the cancel") { !export.running }
         let left = try FileManager.default.contentsOfDirectory(atPath: out.path)
         check(export.state == .stopped && left.isEmpty, "export: cancelled, nothing left (\(export.state), \(left))")
-        try await shot("walkthrough-19-export-cancelled")
+        try await shot("walkthrough-23-export-cancelled")
 
         export.atProgress = nil
         export.start()
         try await wait("the export", seconds: 60) { !export.running }
         if case .done(let file, _, let bytes) = export.state {
             check(file.lastPathComponent == "farm day.mp4" && bytes > 0, "export: done, \(bytes) bytes")
+            let frames = try await decodedFrames(AVURLAsset(url: file))
+            check(frames == film.frameCount, "export: \(frames) frames, the timeline's film has \(film.frameCount)")
         } else {
             check(false, "export: done (\(export.state))")
         }
-        try await shot("walkthrough-20-export-done")
+        try await shot("walkthrough-24-export-done")
 
         export.changed()
         export.size = FrameSize(width: 4096, height: 2160)
         check(export.replaces && model.film?.size.width == 4096, "export: the file exists, Replace is offered")
-        try await shot("walkthrough-21-export-replace")
+        try await shot("walkthrough-25-export-replace")
         model.exporting = nil
-        model.film = nil
     }
 
     /// Real clips: a film of one second of each of up to four clips of one frame rate, both
@@ -86,7 +100,7 @@ extension Smoke.Run {
             try film.apply(.append(clip, start: start, count: second))
             print("smoke:        \(clip.name) \(clip.width)x\(clip.height), frames \(start) to \(start + second)")
         }
-        model.film = film
+        model.useForCheck(film)
         for size in [FrameSize(width: 3840, height: 2160), FrameSize(width: 4096, height: 2160)] {
             let export = ExportModel(model: model)
             model.exporting = export
@@ -115,16 +129,7 @@ extension Smoke.Run {
         }
         let (size, range, rate, formats) = try await video.load(
             .naturalSize, .timeRange, .estimatedDataRate, .formatDescriptions)
-        let reader = try AVAssetReader(asset: asset)
-        let output = AVAssetReaderTrackOutput(track: video, outputSettings: [
-            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
-        ])
-        reader.add(output)
-        reader.startReading()
-        var frames = 0
-        while let sample = output.copyNextSampleBuffer() {
-            if sample.imageBuffer != nil { frames += 1 }
-        }
+        let frames = try await decodedFrames(asset)
         let sound = try await asset.loadTracks(withMediaType: .audio).first
         var channels = 0
         if let sound { channels = Int(try await sound.load(.formatDescriptions).first?.audioStreamBasicDescription?.mChannelsPerFrame ?? 0) }
@@ -166,6 +171,22 @@ extension Smoke.Run {
                 + "\(String(format: "%.2f", difference)) of 255")
             at += segment.count
         }
+    }
+
+    /// The pictures a file decodes to.
+    private func decodedFrames(_ asset: AVAsset) async throws -> Int {
+        guard let video = try await asset.loadTracks(withMediaType: .video).first else { return 0 }
+        let reader = try AVAssetReader(asset: asset)
+        let output = AVAssetReaderTrackOutput(track: video, outputSettings: [
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
+        ])
+        reader.add(output)
+        reader.startReading()
+        var frames = 0
+        while let sample = output.copyNextSampleBuffer() {
+            if sample.imageBuffer != nil { frames += 1 }
+        }
+        return frames
     }
 
     /// The image placed into a frame, on black, scaled to 192 points across: four bytes a point.

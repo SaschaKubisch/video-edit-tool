@@ -291,4 +291,19 @@ struct ExportTests {
 
         #expect(try tree(clips.url) == before)
     }
+
+    /// The film the timeline builds, clip after clip, exports with every placed frame.
+    @Test func theFilmBuiltOnTheTimelineExportsWithTheFramesOfItsPlacements() async throws {
+        let clips = try TemporaryFolder(), out = try TemporaryFolder()
+        var film = try Film.adding(try await generated(clips, "a.mov", frames: 20), to: nil)
+        film = try Film.adding(try await generated(clips, "b.mov", height: 215, frames: 11), to: film)
+        let target = out.url.appendingPathComponent("film.mp4")
+
+        try await export(film, to: target)
+
+        let placed = try #require(film.placements.last.map { $0.start + $0.segment.count })
+        let written = try await Written(target)
+        #expect(placed == 31 && written.frames == placed)
+        #expect(written.width == 3840 && written.height == 2160)
+    }
 }

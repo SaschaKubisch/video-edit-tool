@@ -25,8 +25,9 @@ public enum TestClips {
 
     /// ProRes 422 in a .mov, H.264 in a .mp4, Rec.709 tags. `sound` gives one loudness
     /// (0 to 1) per channel: each channel holds a tone of 480 Hz at 48 kHz, linear PCM.
+    /// With `moving`, a white bar also moves across, so that no two frames look alike.
     public static func write(to url: URL, frames: Int, width: Int, height: Int, fps: Int,
-                             edges: Bool = false, sound: [Double] = []) async throws {
+                             edges: Bool = false, sound: [Double] = [], moving: Bool = false) async throws {
         try? FileManager.default.removeItem(at: url)
         let mp4 = url.pathExtension.lowercased() == "mp4"
         let writer = try AVAssetWriter(outputURL: url, fileType: mp4 ? .mp4 : .mov)
@@ -71,6 +72,10 @@ public enum TestClips {
                     let c = edges && (x < width / 16 || x >= width - width / 16) ? edge : rgb
                     p[0] = UInt8(c.z); p[1] = UInt8(c.y); p[2] = UInt8(c.x); p[3] = 255
                 }
+            }
+            if moving {
+                let left = frame * 16 % (width - 32)
+                for y in 0..<height { memset(base + y * row + left * 4, 255, 32 * 4) }
             }
             CVPixelBufferUnlockBaseAddress(buffer, [])
             CVBufferSetAttachment(buffer, kCVImageBufferColorPrimariesKey, kCVImageBufferColorPrimaries_ITU_R_709_2, .shouldPropagate)
