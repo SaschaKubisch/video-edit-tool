@@ -9,7 +9,7 @@ enum ViewerState: Equatable {
     case failed(String)
 }
 
-/// Plays the chosen clip: the composition of a film that shows that one clip.
+/// Plays the film, or the chosen clip as a film that shows that one clip.
 @MainActor @Observable
 final class Viewer {
     private(set) var state = ViewerState.empty
@@ -17,6 +17,8 @@ final class Viewer {
     private(set) var frameCount = 0
     private(set) var rate = FrameRate(24, 1)
     private(set) var playing = false
+    /// The film in the viewer, nil when the viewer shows a single clip or nothing.
+    private(set) var film: Film?
     @ObservationIgnored let player = AVPlayer()
     @ObservationIgnored private var opening: Task<Void, Never>?
     /// The frame the scrub bar asks for while the player is still seeking to an earlier one.
@@ -39,31 +41,48 @@ final class Viewer {
     }
 
     func show(_ clip: Clip?) {
+        reset()
+        guard let clip else { return }
+        load(at: 0) { try Film.preview(of: clip) }
+    }
+
+    func show(film: Film, at frame: Int) {
+        reset()
+        self.film = film
+        load(at: frame) { film }
+    }
+
+    private func reset() {
         opening?.cancel()
         player.pause()
         player.replaceCurrentItem(with: nil)
+        film = nil
         frame = 0
         frameCount = 0
         playing = false
         wanted = nil
         seeking = false
-        guard let clip else {
-            state = .empty
-            return
-        }
+        state = .empty
+    }
+
+    private func load(at start: Int, _ making: @escaping @MainActor () throws -> Film) {
         state = .opening
+        frame = start
         opening = Task {
             await beforeOpening?()
             do {
-                let composed = try await composition(for: try Film.preview(of: clip))
+                let shown = try making()
+                let composed = try await composition(for: shown)
                 if Task.isCancelled { return }
                 let item = composed.playerItem()
                 player.replaceCurrentItem(with: item)
                 while item.status == .unknown { try await Task.sleep(for: .milliseconds(10)) }
                 if item.status == .failed { throw item.error ?? Failure("The clip cannot be played.") }
-                rate = clip.rate
-                frameCount = clip.frameCount
+                let asked = frame
+                rate = shown.rate
+                frameCount = shown.frameCount
                 state = .ready
+                if asked > 0 { seek(toFrame: asked) }
             } catch {
                 if !Task.isCancelled { state = .failed(describe(error)) }
             }
@@ -83,6 +102,8 @@ final class Viewer {
     }
 
     func seek(toFrame target: Int) {
+        // While the film is still opening, the newest wish is kept for when it is ready.
+        if state == .opening { frame = max(target, 0) }
         guard state == .ready else { return }
         frame = min(max(target, 0), frameCount - 1)
         wanted = frame

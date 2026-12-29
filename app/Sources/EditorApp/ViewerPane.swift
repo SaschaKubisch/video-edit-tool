@@ -8,14 +8,22 @@ struct ViewerPane: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            PaneHeader(title: model.selected?.name ?? "Viewer", detail: detail)
+            PaneHeader(title: model.selected?.name ?? (viewer.film == nil ? "Viewer" : "Film"), detail: detail)
             picture.frame(maxWidth: .infinity, maxHeight: .infinity)
-            if viewer.state == .ready { Transport(viewer: viewer) }
+            if viewer.state == .ready {
+                Transport(viewer: viewer, add: add)
+            }
         }
         .background(Theme.viewer)
     }
 
+    private var add: (() -> Void)? {
+        guard model.canAddToTimeline else { return nil }
+        return { model.addToTimeline() }
+    }
+
     private var detail: String {
+        if let film = viewer.film { return "\(film.size.width)x\(film.size.height), \(framesPerSecond(film.rate))" }
         guard let clip = model.selected?.clip else { return "" }
         return "\(clip.width)x\(clip.height), \(framesPerSecond(clip.rate))"
     }
@@ -37,6 +45,8 @@ struct ViewerPane: View {
 /// Scrub bar, play or pause, and the time in minutes, seconds and frames.
 struct Transport: View {
     let viewer: Viewer
+    /// Puts the clip in the viewer on the timeline; nil when the viewer shows the film.
+    let add: (() -> Void)?
 
     var body: some View {
         VStack(spacing: Theme.space) {
@@ -55,6 +65,12 @@ struct Transport: View {
                 .help(viewer.playing ? "Pause (space)" : "Play (space)")
                 HStack {
                     Text(viewer.rate.timecode(ofFrame: viewer.frame))
+                    if let add {
+                        Button("Add to Timeline", action: add)
+                            .keyboardShortcut("e", modifiers: [])
+                            .help("Put the whole clip at the end of the timeline (E)")
+                            .padding(.leading, Theme.padding)
+                    }
                     Spacer()
                     Text(viewer.rate.timecode(ofFrame: viewer.frameCount)).foregroundStyle(Theme.secondary)
                 }
