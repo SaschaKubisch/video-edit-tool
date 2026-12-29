@@ -1,7 +1,12 @@
 import AppKit
 import TestClips
+import Testing
 @testable import Engine
 @testable import FilmDocuments
+
+/// The tests of the film's file, one at a time: each makes its own clips and saves on the main
+/// thread, and many at once starve the playback tests that run beside them.
+@Suite(.serialized) enum FilmFileTests {}
 
 /// A film that uses every field of the file: two clips of different shapes, one with sound,
 /// three pieces that do not start at the first frame, and a size that is not the new one.
