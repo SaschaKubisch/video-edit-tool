@@ -5,7 +5,9 @@ import TestClips
 @testable import FilmDocuments
 
 /// The film's file: what is in it, that nothing is lost, and what is refused.
-@MainActor
+// One at a time: each makes its own clips, and many at once starve the playback measurement
+// that runs beside them.
+@MainActor @Suite(.serialized)
 struct DocumentTests {
     init() { registerProfessionalFormats() }
 

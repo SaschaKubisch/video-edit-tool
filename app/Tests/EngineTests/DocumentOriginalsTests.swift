@@ -32,7 +32,7 @@ extension OriginalsTests {
         }
     }
 
-    @MainActor @Test(arguments: ["card", "Card", "CARD/Below", "card/below", "link", "link/below", "films/../card"])
+    @MainActor @Test(.serialized, arguments: ["card", "Card", "CARD/Below", "card/below", "link", "link/below", "films/../card"])
     func theFilmIsNotSavedNextToOriginals(place: String) async throws {
         let (root, card, _, film) = try await card()
         defer { withExtendedLifetime(root) {} }
@@ -73,7 +73,7 @@ extension OriginalsTests {
         try await save(film, to: films.appendingPathComponent("farm.videoedit"))
     }
 
-    @MainActor @Test(arguments: [NSDocument.SaveOperationType.saveOperation.rawValue,
+    @MainActor @Test(.serialized, arguments: [NSDocument.SaveOperationType.saveOperation.rawValue,
                                  NSDocument.SaveOperationType.saveAsOperation.rawValue,
                                  NSDocument.SaveOperationType.saveToOperation.rawValue,
                                  NSDocument.SaveOperationType.autosaveInPlaceOperation.rawValue,

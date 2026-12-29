@@ -5,7 +5,9 @@ import TestClips
 @testable import FilmDocuments
 
 /// Clips that moved are listed and found again; files that only share a name are refused.
-@MainActor
+// One at a time: each makes its own clips, and many at once starve the playback measurement
+// that runs beside them.
+@MainActor @Suite(.serialized)
 struct RelinkTests {
     init() { registerProfessionalFormats() }
 
