@@ -25,6 +25,10 @@ final class AppModel {
     private(set) var notice: String?
     var selection: URL? { didSet { if selection != oldValue { viewer.show(selected?.clip) } } }
     var chatVisible = true
+    /// The document: what the export sheet writes.
+    var film: Film?
+    /// Set while the export sheet is open.
+    var exporting: ExportModel?
     let viewer = Viewer()
     /// Where each area of the window is, for the smoke run's layout check.
     @ObservationIgnored var areas: [String: CGRect] = [:]

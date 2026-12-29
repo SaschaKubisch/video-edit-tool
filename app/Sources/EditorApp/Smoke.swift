@@ -24,8 +24,14 @@ enum Smoke {
             case "states":
                 guard let empty = environment["VE_EMPTY"] else { throw Failure("VE_EMPTY is not set") }
                 try await run.states(clips: URL(fileURLWithPath: folder), empty: URL(fileURLWithPath: empty))
+                guard let out = environment["VE_OUT"] else { throw Failure("VE_OUT is not set") }
+                try await run.exportStates(clips: URL(fileURLWithPath: folder), out: URL(fileURLWithPath: out))
             case "open":
                 try await run.open(folder: URL(fileURLWithPath: folder), limit: environment["VE_LIMIT"].flatMap(Int.init))
+            case "export":
+                guard let out = environment["VE_OUT"] else { throw Failure("VE_OUT is not set") }
+                try await run.exportReal(folder: URL(fileURLWithPath: folder),
+                                         limit: environment["VE_LIMIT"].flatMap(Int.init), out: URL(fileURLWithPath: out))
             default:
                 throw Failure("unknown VE_SMOKE mode \(mode)")
             }

@@ -30,6 +30,9 @@ struct MainView: View {
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 Button("Open Folder") { model.chooseFolder() }
+                if model.film?.segments.isEmpty == false {
+                    Button("Export") { model.exporting = ExportModel(model: model) }
+                }
                 Button {
                     model.chatVisible.toggle()
                 } label: {
@@ -37,6 +40,9 @@ struct MainView: View {
                 }
                 .help(model.chatVisible ? "Hide the chat area" : "Show the chat area")
             }
+        }
+        .sheet(item: $model.exporting) { export in
+            ExportSheet(export: export) { model.exporting = nil }
         }
         .dropDestination(for: URL.self) { urls, _ in
             guard let url = urls.first else { return false }

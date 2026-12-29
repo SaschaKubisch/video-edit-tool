@@ -1,4 +1,4 @@
-public struct FrameSize: Equatable, Sendable {
+public struct FrameSize: Hashable, Sendable {
     public let width: Int
     public let height: Int
 

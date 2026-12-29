@@ -9,22 +9,51 @@ public let exportSoundBitRate = 256_000
 /// size and rate. The picture and sound are those of `composition(for:)`, which the viewer
 /// plays too (invariant I2). The originals are only read.
 ///
-/// The film is written under a temporary name beside `target` and renamed when it is
-/// complete, so a stopped export leaves nothing that could be taken for the film.
+/// Nothing is written when the target is refused (`refusal(for:of:protecting:)`), exists
+/// without `replace`, or the volume has too little free space. The film is written to
+/// `partial`, a temporary name beside the target, and renamed when it is complete, so a
+/// stopped or failed export leaves nothing that could be taken for the film, and leaves an
+/// older file as it was. Cancelling the task stops it with `CancellationError`.
 public func export(
-    _ film: Film, to target: URL, progress: (@Sendable (Double) -> Void)? = nil
+    _ film: Film, to target: URL, protecting protected: [URL] = [], replace: Bool = false,
+    partial: URL? = nil, progress: (@Sendable (Double) -> Void)? = nil,
+    freeSpace: (URL) -> Int64 = { Engine.freeSpace(at: $0) }
 ) async throws {
+    let files = FileManager.default
+    if let reason = refusal(for: target, of: film, protecting: protected) { throw Failure(reason) }
+    let exists = files.fileExists(atPath: target.path)
+    guard replace || !exists else { throw Failure("\(target.lastPathComponent) exists already.") }
+    let folder = target.deletingLastPathComponent()
+    let needed = exportBytes(film), free = freeSpace(folder)
+    guard free >= needed + spaceLeftOver else {
+        func words(_ bytes: Int64) -> String { bytes.formatted(.byteCount(style: .file)) }
+        throw Failure("The film needs about \(words(needed + spaceLeftOver)) and only \(words(free)) are free.")
+    }
+
     let composed = try await composition(for: film)
-    let partial = target.deletingLastPathComponent()
-        .appendingPathComponent(".\(target.lastPathComponent).\(UUID().uuidString).partial.mp4")
+    let partial = partial ?? partialFile(for: target)
     do {
         try await write(composed, of: film, to: partial, progress: progress)
-        try FileManager.default.moveItem(at: partial, to: target)
+        try Task.checkCancellation()
+        if exists {
+            _ = try files.replaceItemAt(target, withItemAt: partial)
+        } else {
+            try files.moveItem(at: partial, to: target)
+        }
     } catch {
-        try? FileManager.default.removeItem(at: partial)
+        try? files.removeItem(at: partial)
         throw error
     }
 }
+
+/// A new temporary name for an export to `target`: hidden, and not ending like a film.
+public func partialFile(for target: URL) -> URL {
+    target.deletingLastPathComponent()
+        .appendingPathComponent(".\(target.lastPathComponent).\(UUID().uuidString).partial")
+}
+
+/// Kept free on the volume besides the film.
+private let spaceLeftOver: Int64 = 200_000_000
 
 private func write(_ composed: FilmComposition, of film: Film, to url: URL,
                    progress: (@Sendable (Double) -> Void)?) async throws {

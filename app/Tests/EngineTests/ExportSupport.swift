@@ -1,4 +1,5 @@
 import AVFoundation
+import CryptoKit
 import TestClips
 @testable import Engine
 
@@ -89,3 +90,16 @@ struct Heard {
 let blackmagicBenchmark = URL(fileURLWithPath:
     "/Applications/Blackmagic RAW/Blackmagic RAW Speed Test.app/Contents/Resources/profile.braw")
 let blackmagicSample = URL(fileURLWithPath: "/Applications/Blackmagic RAW/Blackmagic RAW SDK/Media/sample.braw")
+
+/// Every file and folder below `root`, with what a write would change.
+func tree(_ root: URL) throws -> [String] {
+    let files = FileManager.default
+    return try files.subpathsOfDirectory(atPath: root.path).sorted().map { name in
+        let path = root.appendingPathComponent(name).path
+        let attributes = try files.attributesOfItem(atPath: path)
+        let changed = (attributes[.modificationDate] as? Date)?.timeIntervalSinceReferenceDate ?? 0
+        let digest = (try? Data(contentsOf: URL(fileURLWithPath: path)))
+            .map { SHA256.hash(data: $0).map { String(format: "%02x", $0) }.joined() } ?? "-"
+        return "\(name) \(attributes[.size] ?? 0) \(changed) \(digest)"
+    }
+}

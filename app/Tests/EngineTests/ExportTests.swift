@@ -154,4 +154,141 @@ struct ExportTests {
         let written = try await Written(target)
         #expect(written.frames == 2 && written.width == size.width)
     }
+
+    // A stopped or refused export.
+
+    private func names(_ folder: TemporaryFolder) throws -> [String] {
+        try FileManager.default.contentsOfDirectory(atPath: folder.url.path).sorted()
+    }
+
+    private func shortFilm(_ clips: TemporaryFolder, frames: Int = 24) async throws -> Film {
+        let clip = try await generated(clips, "a.mov", frames: frames)
+        var film = Film(rate: clip.rate)
+        try film.apply(.append(clip, start: 0, count: frames))
+        return film
+    }
+
+    @Test(arguments: [false, true])
+    func aCancelledExportLeavesNothingAndKeepsTheOldFile(oldFile: Bool) async throws {
+        let clips = try TemporaryFolder(), out = try TemporaryFolder()
+        let film = try await shortFilm(clips, frames: 240)
+        let target = out.url.appendingPathComponent("film.mp4")
+        if oldFile { try Data("the old film".utf8).write(to: target) }
+
+        let (started, start) = AsyncStream.makeStream(of: Double.self)
+        let task = Task {
+            try await export(film, to: target, replace: oldFile) { start.yield($0) }
+        }
+        for await fraction in started {
+            #expect(fraction > 0 && fraction < 1)
+            break
+        }
+        task.cancel()
+
+        await #expect(throws: CancellationError.self) { try await task.value }
+        #expect(try names(out) == (oldFile ? ["film.mp4"] : []))
+        if oldFile { #expect(try Data(contentsOf: target) == Data("the old film".utf8)) }
+    }
+
+    @Test func progressRunsUpToTheWholeFilm() async throws {
+        let clips = try TemporaryFolder(), out = try TemporaryFolder()
+        let film = try await shortFilm(clips)
+        let (stream, continuation) = AsyncStream.makeStream(of: Double.self)
+
+        try await export(film, to: out.url.appendingPathComponent("film.mp4")) { continuation.yield($0) }
+        continuation.finish()
+
+        var fractions: [Double] = []
+        for await fraction in stream { fractions.append(fraction) }
+        #expect(fractions.count == 24 && fractions == fractions.sorted() && fractions.last == 1)
+    }
+
+    @Test func anExistingFileIsReplacedOnlyWhenAsked() async throws {
+        let clips = try TemporaryFolder(), out = try TemporaryFolder()
+        let film = try await shortFilm(clips)
+        let target = out.url.appendingPathComponent("film.mp4")
+        try Data("the old film".utf8).write(to: target)
+
+        await #expect(throws: Failure.self) { try await export(film, to: target) }
+        #expect(try Data(contentsOf: target) == Data("the old film".utf8))
+
+        try await export(film, to: target, replace: true)
+        #expect(try await Written(target).frames == 24)
+        #expect(try names(out) == ["film.mp4"])
+    }
+
+    @Test func tooLittleFreeSpaceIsRefusedBeforeAnythingIsWritten() async throws {
+        let clips = try TemporaryFolder(), out = try TemporaryFolder()
+        let film = try await shortFilm(clips)
+        let target = out.url.appendingPathComponent("film.mp4")
+        // One second of film at about 45 Mbit/s is about 6 MB.
+        #expect((6_000_000...10_000_000).contains(exportBytes(film)))
+
+        let error = await #expect(throws: Failure.self) {
+            try await export(film, to: target, freeSpace: { _ in 5_000_000 })
+        }
+
+        #expect(error?.description.contains("free") == true, "\(error?.description ?? "")")
+        #expect(try names(out) == [])
+        #expect(freeSpace(at: out.url) > 0)
+    }
+
+    /// Invariant I1. Each target lies in a folder with originals, so nothing may be written.
+    @Test func aTargetInAFolderWithOriginalsIsRefused() async throws {
+        let root = try TemporaryFolder()
+        let files = FileManager.default
+        func folder(_ name: String, holding file: String? = nil) throws -> URL {
+            let url = root.url.appendingPathComponent(name)
+            try files.createDirectory(at: url, withIntermediateDirectories: true)
+            if let file { try Data("an original".utf8).write(to: url.appendingPathComponent(file)) }
+            return url
+        }
+        let clipFolder = try folder("Clips")
+        try await TestClips.write(to: clipFolder.appendingPathComponent("a.mov"), frames: 24, width: 512, height: 270, fps: 24)
+        let clip = try await openClip(clipFolder.appendingPathComponent("a.mov"))
+        var film = Film(rate: clip.rate)
+        try film.apply(.append(clip, start: 0, count: 24))
+        let opened = try folder("Opened")
+        let camera = try folder("Camera", holding: "A001.braw")
+        let recorder = try folder("Recorder", holding: "ZOOM0001.WAV")
+        let link = root.url.appendingPathComponent("link")
+        try files.createSymbolicLink(at: link, withDestinationURL: clipFolder)
+        let targets = [
+            clipFolder.appendingPathComponent("film.mp4"),
+            clipFolder.appendingPathComponent("a.mov"),
+            try folder("Clips/sub").appendingPathComponent("film.mp4"),
+            link.appendingPathComponent("film.mp4"),
+            opened.appendingPathComponent("film.mp4"),
+            camera.appendingPathComponent("film.mp4"),
+            try folder("Camera/exports").appendingPathComponent("film.mp4"),
+            recorder.appendingPathComponent("film.mp4"),
+        ]
+        let before = try tree(root.url)
+
+        for target in targets {
+            #expect(refusal(for: target, of: film, protecting: [opened]) != nil, "\(target.path)")
+            await #expect(throws: Failure.self, "\(target.path)") {
+                try await export(film, to: target, protecting: [opened], replace: true)
+            }
+        }
+        #expect(try tree(root.url) == before)
+
+        let elsewhere = try folder("Films")
+        #expect(refusal(for: elsewhere.appendingPathComponent("film.mp4"), of: film, protecting: [opened]) == nil)
+        #expect(refusal(for: elsewhere.appendingPathComponent("film.mov"), of: film, protecting: []) != nil)
+        #expect(refusal(for: root.url.appendingPathComponent("none/film.mp4"), of: film, protecting: []) != nil)
+    }
+
+    /// Invariant I1: exporting changes nothing in the folder of the originals.
+    @Test func exportingChangesNoOriginal() async throws {
+        let clips = try TemporaryFolder(), out = try TemporaryFolder()
+        let clip = try await generated(clips, "a.mov", sound: [0.5, 0.5])
+        var film = Film(rate: clip.rate, size: FrameSize(width: 512, height: 270))
+        try film.apply(.append(clip, start: 0, count: 24))
+        let before = try tree(clips.url)
+
+        try await export(film, to: out.url.appendingPathComponent("film.mp4"), protecting: [clips.url])
+
+        #expect(try tree(clips.url) == before)
+    }
 }
