@@ -34,6 +34,10 @@ enum Smoke {
                 guard let out = environment["VE_OUT"] else { throw Failure("VE_OUT is not set") }
                 try await run.exportReal(folder: URL(fileURLWithPath: folder),
                                          limit: environment["VE_LIMIT"].flatMap(Int.init), out: URL(fileURLWithPath: out))
+            case "match":
+                guard let out = environment["VE_OUT"] else { throw Failure("VE_OUT is not set") }
+                try await run.matchReal(folder: URL(fileURLWithPath: folder),
+                                        limit: environment["VE_LIMIT"].flatMap(Int.init), out: URL(fileURLWithPath: out))
             case "playback":
                 try await run.playback(folder: URL(fileURLWithPath: folder))
             default:

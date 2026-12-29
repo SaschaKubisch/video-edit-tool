@@ -11,6 +11,7 @@ app/scripts/smoke.sh                         # the window on generated clips, wi
 BRAW_CLIPS=FOLDER app/scripts/check-real.sh open       # open and play real clips
 BRAW_CLIPS=FOLDER app/scripts/check-real.sh playback   # measure playback on real clips
 BRAW_CLIPS=FOLDER app/scripts/check-real.sh export     # export a few seconds of real clips
+BRAW_CLIPS=FOLDER app/scripts/check-real.sh match      # match the sound of real clips
 ```
 
 `.braw` clips need Blackmagic RAW 6.1 and its media extensions turned on in System Settings.
@@ -24,6 +25,29 @@ the film's frame rate; a clip of another rate is refused. A new film is 3840 x 2
 drag on the ruler to move the playhead. Clips cannot yet be trimmed, moved or removed, and the
 film is not saved: quitting the app discards it.
 
+## Sound
+
+After a folder is read, each clip is paired with a recording of the same folder (`.wav`,
+`.flac`, `.aif`) and the offset between the two is measured. The rule is that of the Python
+tool (`matcher.py`): the lengths and the order of the file names decide, and where several
+lengths are close the sound decides. A recording may carry the clip's name or a Zoom name; the
+name itself gives no preference. The offset is audio time minus video time.
+
+- Under each clip of the list: the recording, the offset and the certainty, or "No recording".
+  An offset that cannot be measured is shown as failed. Such a clip, and a clip without a
+  recording, keeps its camera sound.
+- The viewer and the export play the recording in place of the camera sound. Where the
+  recording starts later or ends earlier than the clip there is silence.
+- Under the viewer: choose another recording, or type an offset (-30 to 30 seconds). Both
+  stay when the folder is matched again. "Use the Match" drops them.
+- The matching reads the first 60 seconds of each file. Clock drift over long clips is not
+  corrected.
+- Nothing is saved yet: quitting the app discards the matches and what was set by hand.
+
+`check-real.sh match` opens every file of the folder, prints each clip's recording and offset,
+and exports 4 seconds of one matched clip to a temporary folder to check that the recording is
+at the measured place. It fails for a folder without recordings.
+
 ## Export
 
 - H.264 at about 45 Mbit/s and stereo AAC at 256 kbit/s in an MP4, at the film's size
@@ -35,7 +59,8 @@ film is not saved: quitting the app discards it.
 - The film is written under a temporary name and renamed when it is complete. A cancelled or
   failed export leaves no file, and an older file of the same name stays as it was.
 - Nothing is written into a folder that holds originals, or below one: the folder of a clip
-  of the film, the folder that is open, or a folder with a `.braw` or `.wav` file.
+  of the film or of a recording it uses, the folder that is open, or a folder with a `.braw`,
+  `.wav`, `.flac` or `.aif` file.
 
 The Export button is in the toolbar once the timeline has a clip. The size chosen in the sheet
 is the film's size, so the viewer shows the film in it too.
