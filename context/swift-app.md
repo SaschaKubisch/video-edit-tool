@@ -9,6 +9,8 @@ Recorded on 29 December 2026 from the user's answers. Where this file and `conte
 - The window follows wireframe option A: viewer on top, timeline below, chat on the right. From option C: suggestions of the agent appear as dashed clips on the timeline and are accepted or rejected there.
 - One document. Changes by hand and by the agent use the same edit operations. One accept per suggestion, and undo.
 - A new film is 3840 x 2160. The size can be changed per film.
+- A 4096x2160 clip fills the 3840x2160 frame with its sides cropped equally. 4096x1720 clips are shown whole, with bars.
+- The frame rate of a film follows its clips. The user's clips since 16 October 2026 and all finished films checked run at 25; clips of early October run at 29.97.
 - Voice input comes from system dictation or Superwhisper. The app has no speech code.
 - The order: test `.braw`, edit by hand, edit in words, automatic first cut, words on the film, more pictures.
 
@@ -28,5 +30,5 @@ Tickets 0001 to 0018 were written for the Python tool and are not worked as writ
 
 ## Open decisions
 
-- The questions under "Open decisions" in tickets 0021 and 0027.
+- The question under "Open decisions" in ticket 0027.
 - Whether OpenCode Go may be used from a video editor.

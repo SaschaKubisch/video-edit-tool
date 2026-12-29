@@ -6,7 +6,7 @@ Kind: feat
 
 ## Type
 
-AFK, after the open decision below is answered
+AFK
 
 ## What to build
 
@@ -45,10 +45,10 @@ NOT CHECKED
 HUMAN CHECK
 - Play an exported film to the end in QuickTime.
 
-## Open decisions
+## Settled by the user on 29 December 2026
 
-- How a 4096 pixel wide clip goes into a 3840x2160 film: the whole picture scaled down with thin black bars, or the sides cropped so that it fills the frame.
-- The frame rate of a new film. The camera clips tested are 29.97; three finished films checked are 25.
+- A 4096x2160 clip fills a 3840x2160 film: the full height is kept and the sides are cropped equally. The older 4096x1720 clips are shown whole, with black bars above and below.
+- The film's frame rate follows the clips. The first clip put on the timeline sets it.
 
 ## Blocked by
 
