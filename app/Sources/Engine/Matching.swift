@@ -171,7 +171,7 @@ private func filtered(_ sound: [Float]) -> [Float] {
 }
 
 /// The sound of a clip as it is compared.
-private struct Camera {
+private struct Camera: Sendable {
     let sound: [Float]
     /// High-passed, and that at half the rate for the search.
     let pieces: [Float], search: [Float]
@@ -183,12 +183,22 @@ private struct Camera {
     }
 }
 
+/// All that is searched of a recording, high-passed, and that at half the rate.
+private struct Whole: Sendable {
+    let pieces: [Float], search: [Float]
+}
+
+private func search(_ camera: Camera, _ all: Whole) -> Agreement {
+    pieceAgreement(camera: camera.pieces, recording: all.pieces,
+                   places: fittingPlaces(camera: camera.search, recording: all.search))
+}
+
 /// The sound of a recording as it is compared. All of it is read only when it is searched.
 private final class Take {
     let url: URL
     let start: [Float]
     let near: [Float]
-    private var whole: (pieces: [Float], search: [Float])?
+    private var whole: Whole?
 
     init?(_ url: URL) async {
         guard let sound = try? await monoSound(of: url, seconds: nearSeconds) else { return nil }
@@ -197,7 +207,7 @@ private final class Take {
         near = filtered(sound)
     }
 
-    func everything() async -> (pieces: [Float], search: [Float]) {
+    func everything() async -> Whole {
         if let whole { return whole }
         // Nothing more to read where all of it is already there.
         var pieces = near
@@ -205,7 +215,7 @@ private final class Take {
            let sound = try? await monoSound(of: url, seconds: searchedSeconds) {
             pieces = filtered(sound)
         }
-        let found = (pieces, halved(pieces))
+        let found = Whole(pieces: pieces, search: halved(pieces))
         whole = found
         return found
     }
@@ -222,60 +232,66 @@ private struct Measurement {
     }
 }
 
-/// One clip against one recording. `expected` says that its name, or its length and order, point
-/// to this recording: then two pieces can be enough, and a clip too short for two is judged by
-/// whether the offset of its whole sound stands out. A recording found by searching them all
-/// must agree as one of many.
-private func measure(_ camera: Camera?, _ take: Take?, expected: Bool) async -> Measurement {
-    func failed(_ why: MeasuredOffset) -> Measurement { Measurement(offset: why, agreement: .none, sure: false) }
-    guard let camera else { return failed(noSound) }
-    guard let take else { return failed(.failed("The recording cannot be read.")) }
+private let noCommonSound = MeasuredOffset.failed("No common sound was found: one of the two is silent or too short.")
+private let unreadableRecording = MeasuredOffset.failed("The recording cannot be read.")
 
-    var peak: FoundOffset?
-    var agreement = Agreement.none
-    var sure = false
-    if expected {
-        peak = offsetPeak(camera: camera.sound, recording: take.start)
-        if let peak {
-            agreement = pieceAgreement(camera: camera.pieces, recording: take.near, near: peak.seconds)
-            sure = agreement.pieces >= 2 ? agreesWithTheExpected(agreement) : peak.isClear
-        }
-    }
-    if !sure {
-        let all = await take.everything()
-        let found = pieceAgreement(camera: camera.pieces, recording: all.pieces,
-                                   places: fittingPlaces(camera: camera.search, recording: all.search))
-        if agreesAmongMany(found) {
-            agreement = found
-            sure = true
-        } else if !expected {
-            agreement = found
-        }
-    }
-    // A recording found by searching that does not agree enough is not taken: no offset is
-    // needed, and most are of this kind.
-    if !expected {
-        if !sure { return Measurement(offset: .failed("The recording does not hold the clip's sound."),
-                                      agreement: agreement, sure: false) }
-        peak = offsetPeak(camera: camera.sound, recording: take.start)
-    }
-    // The offset of the whole sounds, where the pieces do not point elsewhere: in a long
-    // recording the clip may begin after the part that the whole sounds are compared in.
+private func failed(_ why: MeasuredOffset) -> Measurement { Measurement(offset: why, agreement: .none, sure: false) }
+
+/// The offset of the whole sounds, where the pieces do not point elsewhere: in a long
+/// recording the clip may begin after the part that the whole sounds are compared in.
+private func measurement(peak: FoundOffset?, _ agreement: Agreement, sure: Bool) -> Measurement {
     if sure, agreement.pieces >= 2, let found = agreement.seconds,
        peak.map({ abs($0.seconds - found) > 0.05 }) ?? true {
         return Measurement(offset: .seconds(found), agreement: agreement, sure: true)
     }
-    guard let peak else {
-        return failed(.failed("No common sound was found: one of the two is silent or too short."))
-    }
+    guard let peak else { return failed(noCommonSound) }
     return Measurement(offset: .seconds(peak.seconds), agreement: agreement, sure: sure)
 }
+
+/// A clip against the recording that its name, or its length and order, point to. There two
+/// pieces can be enough, and a clip too short for two is judged by whether the offset of its
+/// whole sound stands out. Where that does not make it sure, all of the recording is searched.
+private func measure(_ camera: Camera?, _ take: Take?) async -> Measurement {
+    guard let camera else { return failed(noSound) }
+    guard let take else { return failed(unreadableRecording) }
+
+    let peak = offsetPeak(camera: camera.sound, recording: take.start)
+    var agreement = Agreement.none
+    var sure = false
+    if let peak {
+        agreement = pieceAgreement(camera: camera.pieces, recording: take.near, near: peak.seconds)
+        sure = agreement.pieces >= 2 ? agreesWithTheExpected(agreement) : peak.isClear
+    }
+    if !sure {
+        let found = search(camera, await take.everything())
+        if agreesAmongMany(found) {
+            agreement = found
+            sure = true
+        }
+    }
+    return measurement(peak: peak, agreement, sure: sure)
+}
+
+/// A clip against one of all the recordings: it must agree as one of many.
+private func measureAmongMany(_ camera: Camera, start: [Float], _ all: Whole) -> Measurement {
+    let agreement = search(camera, all)
+    // One that does not agree enough is not taken: no offset is needed, and most are of this kind.
+    guard agreesAmongMany(agreement) else {
+        return Measurement(offset: .failed("The recording does not hold the clip's sound."),
+                           agreement: agreement, sure: false)
+    }
+    return measurement(peak: offsetPeak(camera: camera.sound, recording: start), agreement, sure: true)
+}
+
+/// Recordings compared at the same time: the work is arithmetic on sound already read, and each
+/// comparison holds about 100 MB while it runs.
+private let atOnce = max(1, min(4, ProcessInfo.processInfo.activeProcessorCount / 2))
 
 /// Measures one clip against one recording, for a recording chosen by hand.
 public func measureOffset(of clip: Clip, in recording: URL) async -> MeasuredOffset {
     let camera = (try? await monoSound(of: clip.url)).map(Camera.init)
     let take = await Take(recording)
-    return await measure(camera, take, expected: true).offset
+    return await measure(camera, take).offset
 }
 
 /// The name a camera gives its clips, such as A002_01011542_C003.
@@ -326,12 +342,44 @@ public func matchSounds(
         return found
     }
     var compared: [Comparison] = []
-    func compare(_ row: Int, _ column: Int, expected: Bool) async throws -> Measurement {
-        try Task.checkCancellation()
-        let found = await measure(await camera(row), await recording(column), expected: expected)
+    func note(_ row: Int, _ column: Int, _ found: Measurement) {
         compared.append(Comparison(clip: clips[row].url, recording: files[column],
                                    agreement: found.agreement, sure: found.sure))
+    }
+    func compare(_ row: Int, _ column: Int) async throws -> Measurement {
+        try Task.checkCancellation()
+        let found = await measure(await camera(row), await recording(column))
+        note(row, column, found)
         return found
+    }
+    /// The clip against each of these recordings, several at a time.
+    func compareAmongMany(_ row: Int, _ columns: [Int]) async throws -> [(column: Int, found: Measurement)] {
+        guard let heard = await camera(row) else { return [] }
+        var sounds: [(column: Int, start: [Float], all: Whole)] = []
+        for column in columns {
+            try Task.checkCancellation()
+            guard let take = await recording(column) else { continue }
+            sounds.append((column, take.start, await take.everything()))
+        }
+        var results: [(column: Int, found: Measurement)] = []
+        await withTaskGroup(of: (Int, Measurement)?.self) { group in
+            var waiting = sounds.makeIterator()
+            func startNext() {
+                guard let next = waiting.next() else { return }
+                group.addTask {
+                    Task.isCancelled ? nil : (next.column, measureAmongMany(heard, start: next.start, next.all))
+                }
+            }
+            for _ in 0..<atOnce { startNext() }
+            for await result in group {
+                if let result { results.append(result) }
+                startNext()
+            }
+        }
+        try Task.checkCancellation()
+        results.sort { $0.column < $1.column }
+        for result in results { note(row, result.column, result.found) }
+        return results
     }
 
     // A recording with the clip's own name stays with that clip.
@@ -370,9 +418,9 @@ public func matchSounds(
     var tried: [Int: Measurement] = [:]
     for row in clips.indices {
         if let column = own[row] {
-            chosen[row] = (column, try await compare(row, column, expected: true))
+            chosen[row] = (column, try await compare(row, column))
         } else if let column = first[row] {
-            let found = try await compare(row, column, expected: true)
+            let found = try await compare(row, column)
             if found.sure { chosen[row] = (column, found) } else { tried[row] = found }
         }
         if chosen[row] != nil { await settled() } else { open.append(row) }
@@ -382,9 +430,9 @@ public func matchSounds(
     let taken = Set(own.values).union(chosen.values.map(\.column))
     var candidates: [(row: Int, column: Int, found: Measurement)] = []
     for row in open {
-        for column in files.indices where !taken.contains(column) && first[row] != column {
-            let found = try await compare(row, column, expected: false)
-            if found.sure { candidates.append((row, column, found)) }
+        let others = files.indices.filter { !taken.contains($0) && first[row] != $0 }
+        for (column, found) in try await compareAmongMany(row, others) where found.sure {
+            candidates.append((row, column, found))
         }
         await settled()
     }
