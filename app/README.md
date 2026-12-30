@@ -63,20 +63,24 @@ After a folder is read, each clip is paired with a recording of the same folder 
 `.flac`, `.aif`, `.aiff`) and the offset between the two is measured. The offset is audio time
 minus video time.
 
-- A recording with the clip's own name stays with that clip.
+- A recording with the clip's own name stays with that clip. A recording named after a clip,
+  also one that is not in the folder, is never guessed for another by length and order.
 - Otherwise the first choice follows the Python tool (`matcher.py`): the lengths and the order of
   the file names decide, and where several lengths are close the sound decides.
 - The camera sound is then cut into pieces of 4 seconds (the first 60 seconds of the clip, so at
-  most 15), and each piece is looked for in the recording on its own. Pieces within 50 ms of one
-  offset agree. A recording is sure when at least 2 pieces agree and they are at least half of the
-  pieces the recording reaches.
-- A clip that gives fewer than 2 pieces (shorter than about 8 seconds, or a recording that barely
-  meets it) is sure when the offset of its whole sound stands out: the best place is at least twice
-  as strong as the next. This holds only for the recording its name, or length and order, point to.
+  most 15), and each piece is looked for in the recording on its own, near a place where the
+  sound as a whole fits. Pieces within 50 ms of one offset agree.
+- The recording that the clip's name, or length and order, point to is sure when at least 2
+  pieces agree and they are at least half of the pieces the recording reaches. A clip that gives
+  fewer than 2 pieces (shorter than about 8 seconds, or a recording that barely meets it) is sure
+  when the offset of its whole sound stands out: the best place is at least twice as strong as
+  the next.
 - A clip that is not sure of its first choice is compared with every recording no other clip is
-  sure of, whatever its length. The one whose pieces agree is taken; each recording goes to one
-  clip. Where none agrees, the first choice stays, as uncertain. Up to 15 minutes of a recording
-  are searched.
+  sure of, whatever its length. One picked out of many must agree more: at least 4 pieces and
+  three quarters of them. So a clip shorter than about 16 seconds is never paired by searching.
+  The one whose pieces agree best is taken; each recording goes to one clip. Where none agrees,
+  the first choice stays, as uncertain. Up to 15 minutes of a recording are searched, at its
+  three best places.
 - **An uncertain recording is not played.** The clip keeps its camera sound until the user takes
   the recording with "Use This Recording". That is a setting by hand: it stays when the folder is
   matched again and is saved with the film. A typed offset or a recording chosen by hand counts

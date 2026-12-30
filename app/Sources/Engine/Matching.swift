@@ -252,9 +252,15 @@ private func measure(_ camera: Camera?, _ take: Take?, expected: Bool) async -> 
             agreement = found
         }
     }
+    // A recording found by searching that does not agree enough is not taken: no offset is
+    // needed, and most are of this kind.
+    if !expected {
+        if !sure { return Measurement(offset: .failed("The recording does not hold the clip's sound."),
+                                      agreement: agreement, sure: false) }
+        peak = offsetPeak(camera: camera.sound, recording: take.start)
+    }
     // The offset of the whole sounds, where the pieces do not point elsewhere: in a long
     // recording the clip may begin after the part that the whole sounds are compared in.
-    if peak == nil, !expected { peak = offsetPeak(camera: camera.sound, recording: take.start) }
     if sure, agreement.pieces >= 2, let found = agreement.seconds,
        peak.map({ abs($0.seconds - found) > 0.05 }) ?? true {
         return Measurement(offset: .seconds(found), agreement: agreement, sure: true)

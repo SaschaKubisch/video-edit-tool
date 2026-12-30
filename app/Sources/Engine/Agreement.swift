@@ -76,7 +76,10 @@ private func whitened(_ signal: [Float], _ piece: [Float]) -> [Float] {
     }
     var ar = signal + [Float](repeating: 0, count: size - signal.count)
     var ai = [Float](repeating: 0, count: size)
-    var br = Array(piece.reversed()) + [Float](repeating: 0, count: size - piece.count)
+    // Not `reversed()`: the unoptimised build goes through it element by element.
+    var br = piece
+    vDSP.reverse(&br)
+    br += [Float](repeating: 0, count: size - piece.count)
     var bi = [Float](repeating: 0, count: size)
     transform(&ar, &ai, kFFTDirection_Forward)
     transform(&br, &bi, kFFTDirection_Forward)
