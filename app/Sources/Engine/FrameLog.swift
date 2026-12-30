@@ -10,14 +10,10 @@ struct FrameLog {
     init(rate: FrameRate) { self.rate = rate }
 
     /// A sample with a picture, shown at `time`.
-    mutating func picture(at time: CMTime) { pictures[nearest(time) ?? -1, default: 0] += 1 }
+    mutating func picture(at time: CMTime) { pictures[rate.nearestFrame(to: time) ?? -1, default: 0] += 1 }
 
     /// A sample without a picture, which the export does not write.
-    mutating func noPicture(at time: CMTime, _ what: String) { bare.append((nearest(time), what)) }
-
-    private func nearest(_ time: CMTime) -> Int? {
-        time.isNumeric ? Int((time.seconds * rate.perSecond).rounded()) : nil
-    }
+    mutating func noPicture(at time: CMTime, _ what: String) { bare.append((rate.nearestFrame(to: time), what)) }
 
     /// The sentences after "The export has ... frames": the first few missing frames.
     func missing(of count: Int) -> String {

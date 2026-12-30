@@ -1,5 +1,6 @@
 import AVFoundation
 import VideoToolbox
+import os
 
 /// About the data rate of an exported picture, and of its sound, in bits per second.
 public let exportVideoBitRate = 45_000_000
@@ -19,6 +20,19 @@ public func export(
     partial: URL? = nil, progress: (@Sendable (Double) -> Void)? = nil,
     freeSpace: (URL) -> Int64 = { Engine.freeSpace(at: $0) }
 ) async throws {
+    try await export(film, to: target, protecting: protected, replace: replace, partial: partial,
+                     progress: progress, freeSpace: freeSpace, leavingOut: { _, _ in false })
+}
+
+/// Which samples of the picture to leave out, by frame and by whether it is the second read.
+/// Only the tests leave any out.
+typealias LeftOut = @Sendable (_ frame: Int, _ again: Bool) -> Bool
+
+func export(
+    _ film: Film, to target: URL, protecting protected: [URL] = [], replace: Bool = false,
+    partial: URL? = nil, progress: (@Sendable (Double) -> Void)? = nil,
+    freeSpace: (URL) -> Int64 = { Engine.freeSpace(at: $0) }, leavingOut: @escaping LeftOut
+) async throws {
     let files = FileManager.default
     if let reason = refusal(for: target, of: film, protecting: protected) { throw Failure(reason) }
     let exists = files.fileExists(atPath: target.path)
@@ -33,7 +47,7 @@ public func export(
     let composed = try await composition(for: film)
     let partial = partial ?? partialFile(for: target)
     do {
-        try await write(composed, of: film, to: partial, progress: progress)
+        try await write(composed, of: film, to: partial, progress: progress, leavingOut: leavingOut)
         try Task.checkCancellation()
         if exists {
             _ = try files.replaceItemAt(target, withItemAt: partial)
@@ -56,7 +70,7 @@ public func partialFile(for target: URL) -> URL {
 private let spaceLeftOver: Int64 = 200_000_000
 
 private func write(_ composed: FilmComposition, of film: Film, to url: URL,
-                   progress: (@Sendable (Double) -> Void)?) async throws {
+                   progress: (@Sendable (Double) -> Void)?, leavingOut: @escaping LeftOut) async throws {
     let size = film.size
     let reader = try AVAssetReader(asset: composed.composition)
     let writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
@@ -72,12 +86,37 @@ private func write(_ composed: FilmComposition, of film: Film, to url: URL,
     // as the piece before it gets no picture of its own: a cut of two copies of a one-frame
     // clip came out with one frame. Apple's export preset loses it the same way.
     let videoTracks = try await composed.composition.loadTracks(withMediaType: .video)
-    let pictures = AVAssetReaderVideoCompositionOutput(videoTracks: videoTracks, videoSettings: [
-        kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
-    ])
-    pictures.videoComposition = composed.videoComposition ?? unchanged(videoTracks[0], of: film, pieces)
-    pictures.alwaysCopiesSampleData = false
+    let shown = composed.videoComposition ?? unchanged(videoTracks[0], of: film, pieces)
+    func pictureOutput() -> AVAssetReaderVideoCompositionOutput {
+        let output = AVAssetReaderVideoCompositionOutput(videoTracks: videoTracks, videoSettings: [
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
+        ])
+        output.videoComposition = shown
+        output.alwaysCopiesSampleData = false
+        return output
+    }
+    let pictures = pictureOutput()
     reader.add(pictures)
+    // The same composition once more, for a stretch the first read left out.
+    let again: (Range<Int>) throws -> [CMSampleBuffer] = { frames in
+        let reader = try AVAssetReader(asset: composed.composition)
+        let output = pictureOutput()
+        reader.timeRange = CMTimeRange(start: film.rate.time(ofFrame: frames.lowerBound),
+                                       duration: film.rate.time(ofFrame: frames.count))
+        reader.add(output)
+        guard reader.startReading() else { throw reader.error ?? Failure("The film cannot be read.") }
+        var found: [CMSampleBuffer] = []
+        while let buffer = output.copyNextSampleBuffer() {
+            let frame = film.rate.nearestFrame(to: buffer.presentationTimeStamp)
+            // In order and each once: the writer takes nothing else.
+            guard buffer.imageBuffer != nil, let frame, frames.contains(frame), !leavingOut(frame, true),
+                  frame > found.last.flatMap({ film.rate.nearestFrame(to: $0.presentationTimeStamp) }) ?? -1
+            else { continue }
+            found.append(buffer)
+        }
+        guard reader.status == .completed else { throw reader.error ?? Failure("Reading the film stopped.") }
+        return found
+    }
     // A constant rate where the encoder takes one: asked for as an average, it gave 16 to 37
     // Mbit/s on real clips. Small pictures are encoded in software, which takes no constant
     // rate, and AVFoundation ends the app when given a setting it does not take.
@@ -115,7 +154,8 @@ private func write(_ composed: FilmComposition, of film: Film, to url: URL,
     guard reader.startReading() else { throw reader.error ?? Failure("The film cannot be read.") }
     guard writer.startWriting() else { throw writer.error ?? Failure("The file cannot be written.") }
     let pump = Pump(reader: reader, pictures: pictures, writer: writer, video: video, audio: audio,
-                    sound: sound, film: film, duration: composed.duration, progress: progress)
+                    sound: sound, film: film, duration: composed.duration, progress: progress,
+                    again: again, leavingOut: leavingOut)
     try await pump.run()
     await writer.finishWriting()
     guard writer.status == .completed else { throw writer.error ?? Failure("The film could not be finished.") }
@@ -133,12 +173,22 @@ private final class Pump: @unchecked Sendable {
     private let film: Film
     private let duration: CMTime
     private let progress: (@Sendable (Double) -> Void)?
+    /// Reads a stretch of frames of the picture a second time.
+    private let again: (Range<Int>) throws -> [CMSampleBuffer]
+    private let leavingOut: LeftOut
+    /// Pictures that wait for the writer, and the frame after the last one taken.
+    private var ready: [CMSampleBuffer] = []
+    private var next = 0
+    private var ended = false
     private let lock = NSLock()
     private var stopped = false
 
     init(reader: AVAssetReader, pictures: AVAssetReaderOutput, writer: AVAssetWriter, video: AVAssetWriterInput,
          audio: AVAssetWriterInput?, sound: Stereo?, film: Film, duration: CMTime,
-         progress: (@Sendable (Double) -> Void)?) {
+         progress: (@Sendable (Double) -> Void)?, again: @escaping (Range<Int>) throws -> [CMSampleBuffer],
+         leavingOut: @escaping LeftOut) {
+        self.again = again
+        self.leavingOut = leavingOut
         self.reader = reader
         self.pictures = pictures
         self.writer = writer
@@ -173,6 +223,39 @@ private final class Pump: @unchecked Sendable {
         }
     }
 
+    /// The next picture for the file, nil after the last. Where the reader left frames out,
+    /// they are read once more and come in their place; what does not come then stays
+    /// missing, and the count at the end stops the export.
+    private func picture(_ log: inout FrameLog) throws -> CMSampleBuffer? {
+        while ready.isEmpty, !ended {
+            guard let buffer = pictures.copyNextSampleBuffer() else {
+                ended = true
+                if reader.status == .completed { try readAgain(upTo: film.frameCount) }
+                break
+            }
+            guard buffer.imageBuffer != nil else {
+                log.noPicture(at: buffer.presentationTimeStamp, describeBare(buffer))
+                continue
+            }
+            let frame = film.rate.nearestFrame(to: buffer.presentationTimeStamp) ?? next
+            if leavingOut(frame, false) { continue }
+            try readAgain(upTo: min(frame, film.frameCount))
+            next = frame + 1
+            ready.append(buffer)
+        }
+        return ready.isEmpty ? nil : ready.removeFirst()
+    }
+
+    private func readAgain(upTo frame: Int) throws {
+        guard frame > next else { return }
+        let found = try again(next..<frame)
+        let line = "The reader left out frames \(next) to \(frame - 1); \(found.count) of \(frame - next) came on a second read."
+        Logger(subsystem: "local.video-edit", category: "export").notice("\(line, privacy: .public)")
+        FileHandle.standardError.write(Data((line + "\n").utf8))
+        ready += found
+        next = frame
+    }
+
     private func move() throws {
         writer.startSession(atSourceTime: .zero)
         var frames = 0
@@ -186,10 +269,7 @@ private final class Pump: @unchecked Sendable {
             try autoreleasepool {
                 if !videoDone, video.isReadyForMoreMediaData {
                     moved = true
-                    if let buffer = pictures.copyNextSampleBuffer() {
-                        guard buffer.imageBuffer != nil else {
-                            return log.noPicture(at: buffer.presentationTimeStamp, describeBare(buffer))
-                        }
+                    if let buffer = try picture(&log) {
                         log.picture(at: buffer.presentationTimeStamp)
                         guard video.append(buffer) else { throw writer.error ?? Failure("A frame cannot be written.") }
                         frames += 1
