@@ -15,7 +15,8 @@ private let leastOverlapSeconds = 10.0
 /// Peaks of the sound closer than this are one peak.
 private let samePeakSeconds = 0.05
 /// How many times the next peak the highest one must be for its offset to count as clear. On
-/// real clips chance peaks reached 1.6 times the next, and most true ones 2.4 to 17.
+/// real clips, offsets that nothing else confirmed reached 1.4 times the next; 60 of 66
+/// confirmed ones were above 2.
 private let clearPeak = 2.0
 
 /// Onset strength per 20 ms: the rises of the logarithm of the level, with the mean taken
@@ -141,12 +142,13 @@ func offsetPeak(camera: [Float], recording: [Float]) -> FoundOffset? {
     // The lags with that much overlap are one stretch of `full`.
     let low = max(1, zero + least - video.count), high = min(full.count - 2, zero + audio.count - least)
     guard high >= low else { return nil }
-    var peak = low
-    for index in low...high where full[index] > full[peak] { peak = index }
+    var within = Array(full[low...high])
+    let peak = low + Int(vDSP.indexOfMaximum(within).0)
     guard full[peak] > 0 else { return nil }
     let apart = Int(samePeakSeconds * matchRate)
-    var next = 0.0
-    for index in low...high where abs(index - peak) >= apart && full[index] > next { next = full[index] }
+    let same = max(0, peak - low - apart + 1)..<min(within.count, peak - low + apart)
+    within.replaceSubrange(same, with: repeatElement(0, count: same.count))
+    let next = max(vDSP.maximum(within), 0)
 
     let y0 = full[peak - 1], y1 = full[peak], y2 = full[peak + 1]
     let bend = y0 - 2 * y1 + y2
