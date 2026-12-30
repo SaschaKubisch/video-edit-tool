@@ -138,7 +138,7 @@ enum Smoke {
             model.selection = entry.url
             try await wait("\(entry.name) in the viewer") { viewer.state != .opening }
             guard viewer.state == .ready, let item = viewer.player.currentItem else {
-                check(false, "\(entry.name): opens in the viewer (\(viewer.state))")
+                check(false, "\(entry.name): opens in the viewer (\(viewer.state)) \(viewer.failureDetail ?? "no detail")")
                 return nil
             }
             let opened = (ContinuousClock.now - start) / .milliseconds(1)
@@ -208,7 +208,7 @@ enum Smoke {
                 if let clip = entry.clip {
                     print("smoke:        \(entry.name) \(clip.rate.timecode(ofFrame: clip.frameCount)) \(clip.width)x\(clip.height) \(framesPerSecond(clip.rate))")
                 } else {
-                    check(false, "\(entry.name) opens: \(entry.reason ?? "")")
+                    check(false, "\(entry.name) opens: \(entry.reason ?? "") \(entry.detail ?? "")")
                 }
             }
             check(model.extensionProblem == nil, "no extension warning")
@@ -296,7 +296,7 @@ enum Smoke {
                                    hasAudio: false))
             try await wait("the clip to fail") { model.viewer.state != .opening }
             if case .failed(let reason) = model.viewer.state {
-                check(true, "a clip that cannot be played shows why: \(reason)")
+                check(true, "a clip that cannot be played shows why: \(reason) \(model.viewer.failureDetail ?? "no detail")")
             } else {
                 check(false, "a clip that cannot be played shows why")
             }
