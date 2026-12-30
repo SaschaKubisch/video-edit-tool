@@ -33,6 +33,11 @@ tool (`matcher.py`): the lengths and the order of the file names decide, and whe
 lengths are close the sound decides. A recording may carry the clip's name or a Zoom name; the
 name itself gives no preference. The offset is audio time minus video time.
 
+The offset is found in two passes. The rhythm of the sounds gives the most likely places; then
+the sound itself is compared near the five best of them. Where one of them holds clearly the
+same sound, it wins. Otherwise the best rhythm stays. The Python tool looks only at the best
+rhythm, so the two can differ.
+
 - Under each clip of the list: the recording, the offset and the certainty, or "No recording".
   An offset that cannot be measured is shown as failed. Such a clip, and a clip without a
   recording, keeps its camera sound.
