@@ -4,16 +4,27 @@ Clips are named by the camera's clip number. Difference in frames of the clip.
 Recordings_261003, 29.97 fps
 clip   Swift     Python    difference (frames)
 C002   +0.2762   +0.2762    0.00
+C006   +0.2757   +0.2757    0.00
 C022   +0.2432   +0.2432    0.00
+C023   +0.2597   +0.2597    0.00
+C029   +0.1723   +0.1723    0.00
 C030   +0.1974   +0.1974    0.00
+C035   +0.2751   +0.2751    0.00
 C038   +0.2161   +0.2161    0.00
+C041   +0.2265   +0.2265    0.00
 C046   +0.2280   +0.2280    0.00
 C047   -5.0271   -5.0271    0.00
+C053   +0.1682   +0.1683    0.00
 C054   +0.1885   +0.1885    0.00
+C058   +0.7284   +0.3543  +11.21   not within one frame
+C059   +0.1815   +0.1815    0.00
 C063   +0.2385   +0.2385    0.00
+C067   +0.8937   +0.8937    0.00
 C073   +0.6316   +0.6316    0.00
+C074   +0.2194   +0.2194    0.00
+C076   +0.2640   +0.2640    0.00
 C082   -1.6972   -1.6965   -0.02
-C084   +8.7618   +0.3078   +253.37
+C084   +0.3078   +0.3078    0.00
 Pairing of all 63 pairs: the same in both.
 
 Recordings_261207, 25 fps
@@ -27,6 +38,10 @@ C027  +15.6702   +15.6703    0.00
 C029   -0.8008    -0.8008    0.00
 one mov file  +11.8982  +11.8982  0.00
 
-C084: the two strongest peaks of the onset correlation (lag in seconds, value)
-Swift:  8.88 (0.1792), 0.32 (0.1767)
-Python: 0.32 (0.1699), 8.88 (0.1679)
+C058, the two strongest places (normalised height of the sound's own correlation)
++0.3543 s: rhythm 0.29, sound 0.049 (Python takes this: it looks only at the best rhythm)
++0.7284 s: rhythm 0.12, sound 0.112 (the app takes this: clearly the same sound, from 0.05 on)
+Nobody has listened to the clip.
+
+Without the floor of 0.05, the highest fine peak gave on Recordings_261207:
+C026 -0.5377, C027 +16.0770, C029 -2.8487, mov file -17.8840 (fine peaks 0.005 to 0.013).
