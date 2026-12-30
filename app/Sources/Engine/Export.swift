@@ -176,6 +176,7 @@ private final class Pump: @unchecked Sendable {
     private func move() throws {
         writer.startSession(atSourceTime: .zero)
         var frames = 0
+        var log = FrameLog(rate: film.rate)
         var videoDone = false, audioDone = audio == nil
         // Each input takes data when it is ready, so that the file stays interleaved.
         while !(videoDone && audioDone) {
@@ -186,7 +187,10 @@ private final class Pump: @unchecked Sendable {
                 if !videoDone, video.isReadyForMoreMediaData {
                     moved = true
                     if let buffer = pictures.copyNextSampleBuffer() {
-                        guard buffer.imageBuffer != nil else { return }
+                        guard buffer.imageBuffer != nil else {
+                            return log.noPicture(at: buffer.presentationTimeStamp, describeBare(buffer))
+                        }
+                        log.picture(at: buffer.presentationTimeStamp)
                         guard video.append(buffer) else { throw writer.error ?? Failure("A frame cannot be written.") }
                         frames += 1
                         progress?(min(Double(frames) / Double(film.frameCount), 1))
@@ -209,7 +213,7 @@ private final class Pump: @unchecked Sendable {
         }
         guard reader.status == .completed else { throw reader.error ?? Failure("Reading the film stopped.") }
         guard frames == film.frameCount else {
-            throw Failure("The export has \(frames) frames, the film \(film.frameCount).")
+            throw Failure("The export has \(frames) frames, the film \(film.frameCount). \(log.missing(of: film.frameCount))")
         }
         writer.endSession(atSourceTime: duration)
     }
