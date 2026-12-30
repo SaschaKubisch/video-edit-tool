@@ -65,16 +65,18 @@ tool (`matcher.py`): the lengths and the order of the file names decide, and whe
 lengths are close the sound decides. A recording may carry the clip's name or a Zoom name; the
 name itself gives no preference. The offset is audio time minus video time.
 
-The offset is found in two passes. The rhythm of the sounds gives the most likely places; then
-the sound itself is compared near the five best of them. Where one of them holds clearly the
-same sound, it wins. Otherwise the best rhythm stays. The Python tool looks only at the best
-rhythm, so the two can differ.
+The offset is found from the sound itself, high-passed at 500 Hz, with every frequency given
+the same weight, so that one loud moment does not outweigh the rest. Only offsets that leave
+the clip and the recording an overlap of at least 10 seconds, or half of the shorter one, count.
+The Python tool instead looks where the rhythm of the two fits best, so the two can differ.
 
 - Under each clip of the list: the recording, the offset and the certainty, or "No recording".
   An offset that cannot be measured is shown as failed. Such a clip, and a clip without a
   recording, keeps its camera sound.
-- The certainty is how clear the choice of the recording was. It says nothing about the offset:
-  a wrong offset can show 100%. Listen, and type the offset where it is off.
+- The certainty is how clear the choice of the recording was. Where no offset stands out (the
+  best place is less than twice as strong as the next) it is at most 25% and the line says
+  "uncertain": listen, and type the offset where it is off. A high certainty is no proof, and a
+  recording chosen by hand shows none.
 - The viewer and the export play the recording in place of the camera sound. Where the
   recording starts later or ends earlier than the clip there is silence.
 - Under the viewer: choose another recording, or type an offset (-30 to 30 seconds). Both

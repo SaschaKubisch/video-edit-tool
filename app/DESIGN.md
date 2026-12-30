@@ -58,8 +58,9 @@ wide. It opens from the Export button, which is in the toolbar only when the fil
 | Recording of the film is gone | listed above the timeline with the missing clips; "Find Files..." takes a folder; no playing, no export |
 | Under the viewer, with a clip chosen | the same words, with the reason of a failure; the Recording menu (the folder's recordings, Other File); the offset field and Set Offset; Use the Match once something was set by hand |
 
-The certainty is that of the choice of the recording, not of the offset. A typed offset is
-marked "typed", a recording picked by hand "chosen by hand".
+The certainty is that of the choice of the recording, held at 25% or less where the offset has
+no clear peak. At 25% or less the words "uncertain" stand before it. A typed offset is marked
+"typed", a recording picked by hand "chosen by hand", which has no certainty.
 
 ## Colours, type, spacing
 

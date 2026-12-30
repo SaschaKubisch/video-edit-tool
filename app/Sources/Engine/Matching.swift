@@ -19,7 +19,8 @@ public enum MeasuredOffset: Equatable, Sendable {
 public struct SoundMatch: Equatable, Sendable {
     public let recording: URL
     public let measured: MeasuredOffset
-    /// How clear the choice of the recording was, from 0 to 1.
+    /// How clear the match is, from 0 to 1: the choice of the recording, and at most
+    /// `unclearOffset` where the offset has no clear peak.
     public let certainty: Double
 
     public init(recording: URL, measured: MeasuredOffset, certainty: Double) {
@@ -55,6 +56,9 @@ public func recordingFiles(in folder: URL) throws -> [URL] {
 }
 
 // MARK: - Pairing
+
+/// The highest certainty of a match whose offset has no clear peak.
+public let unclearOffset = 0.25
 
 private let mostApart = 10.0
 private let skipCost = 6.0
@@ -160,20 +164,21 @@ func certainties(_ cost: [[Double]], scores: [Int: [Int: Double]], pairs: [Int: 
 
 private let noSound = MeasuredOffset.failed("The clip has no camera sound to compare with.")
 
-private func measured(camera: [Float]?, recording: [Float]?) -> MeasuredOffset {
-    guard let camera else { return noSound }
-    guard let recording else { return .failed("The recording cannot be read.") }
-    guard let offset = findOffset(camera: camera, recording: recording) else {
-        return .failed("No common sound was found: one of the two is silent or too short.")
+/// `isClear` is false only for an offset without a clear peak.
+private func measured(camera: [Float]?, recording: [Float]?) -> (offset: MeasuredOffset, isClear: Bool) {
+    guard let camera else { return (noSound, true) }
+    guard let recording else { return (.failed("The recording cannot be read."), true) }
+    guard let found = offsetPeak(camera: camera, recording: recording) else {
+        return (.failed("No common sound was found: one of the two is silent or too short."), true)
     }
-    return .seconds(offset)
+    return (.seconds(found.seconds), found.isClear)
 }
 
 /// Measures one clip against one recording, for a recording chosen by hand.
 public func measureOffset(of clip: Clip, in recording: URL) async -> MeasuredOffset {
     let camera = try? await monoSound(of: clip.url)
     let sound = try? await monoSound(of: recording)
-    return measured(camera: camera, recording: sound)
+    return measured(camera: camera, recording: sound).offset
 }
 
 /// Pairs the clips with the recordings and measures each pair. The files are only read.
@@ -223,8 +228,11 @@ public func matchSounds(
         if let column = pairs[row] {
             let camera = await sound(clip.url)
             let recording = await sound(files[column])
-            matches.updateValue(SoundMatch(recording: files[column], measured: measured(camera: camera, recording: recording),
-                                           certainty: sure[row] ?? 0), forKey: clip.url)
+            let found = measured(camera: camera, recording: recording)
+            let certainty = sure[row] ?? 0
+            matches.updateValue(SoundMatch(recording: files[column], measured: found.offset,
+                                           certainty: found.isClear ? certainty : min(certainty, unclearOffset)),
+                                forKey: clip.url)
         } else {
             matches.updateValue(nil, forKey: clip.url)
         }

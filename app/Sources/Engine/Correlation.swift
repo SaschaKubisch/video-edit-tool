@@ -9,13 +9,14 @@ import Foundation
 
 let matchRate = 16000.0
 private let envelopeSeconds = 0.02
-private let refineSeconds = 0.1
-/// How many separate rough peaks the sound itself is asked about.
-private let roughPeaks = 5
-/// From this normalised height on, a peak of the sound itself is the same sound in both, and
-/// may overrule the rhythm. On real clips chance peaks stayed below 0.014 and true ones that
-/// decided were 0.11 and 0.23.
-private let commonSound = 0.05
+/// A recording and a clip that were taken together share at least this much, or half of the
+/// shorter of the two where that is less.
+private let leastOverlapSeconds = 10.0
+/// Peaks of the sound closer than this are one peak.
+private let samePeakSeconds = 0.05
+/// How many times the next peak the highest one must be for its offset to count as clear. On
+/// real clips chance peaks reached 1.6 times the next, and most true ones 2.4 to 17.
+private let clearPeak = 2.0
 
 /// Onset strength per 20 ms: the rises of the logarithm of the level, with the mean taken
 /// off. Steady noise gives about zero, claps and knocks stand out at any loudness.
@@ -37,8 +38,9 @@ func onsets(_ sound: [Float]) -> [Double] {
     return rises.map { $0 - mean }
 }
 
-/// The full convolution of `a` and `b`, through the Fourier transform.
-private func convolve(_ a: [Double], _ b: [Double]) -> [Double] {
+/// The full convolution of `a` and `b`, through the Fourier transform. `whitened` brings every
+/// frequency of the product to the same strength and keeps only its phase.
+private func convolve(_ a: [Double], _ b: [Double], whitened: Bool = false) -> [Double] {
     let count = a.count + b.count - 1
     var log2n = vDSP_Length(1)
     while 1 << log2n < count { log2n += 1 }
@@ -73,6 +75,11 @@ private func convolve(_ a: [Double], _ b: [Double]) -> [Double] {
                 }
             }
         }
+    }
+    if whitened {
+        let strength = vDSP.add(1e-12, vDSP.hypot(real, imaginary))
+        real = vDSP.divide(real, strength)
+        imaginary = vDSP.divide(imaginary, strength)
     }
     transform(&real, &imaginary, kFFTDirection_Inverse)
     return vDSP.divide(Array(real[0..<count]), Double(size))
@@ -109,54 +116,44 @@ private func highPassed(_ sound: [Float]) -> [Double] {
     return vDSP.add(-vDSP.mean(values), values)
 }
 
-/// The highest local maxima of `values`, highest first. A maximum within `apart` of a higher
-/// one counts as the same peak.
-private func peaks(of values: [Double], apart: Int, count: Int) -> [Int] {
-    let maxima = values.indices.filter { index in
-        (index == 0 || values[index] > values[index - 1]) && (index == values.count - 1 || values[index] >= values[index + 1])
-    }
-    var found: [Int] = []
-    for index in maxima.sorted(by: { values[$0] > values[$1] }) where found.allSatisfy({ abs($0 - index) > apart }) {
-        found.append(index)
-        if found.count == count { break }
-    }
-    return found
+/// An offset in seconds, and whether its peak stands out from all other places.
+struct FoundOffset {
+    let seconds: Double
+    let isClear: Bool
 }
 
 /// The offset between the camera's sound and a recording, in seconds: audio time minus video
 /// time. Positive: the same event is later in the recording. Nil when either side holds
 /// nothing to compare, where the Python tool gave 0.
 ///
-/// First the highest separate peaks of the onset tracks' correlation. Then the high-passed
-/// sound within 0.1 s of each. Its highest peak wins when it is `commonSound` high; else the
-/// peak near the highest rough one stays, as in the Python tool, which looks nowhere else.
-/// Placed between two samples by a parabola.
-func findOffset(camera: [Float], recording: [Float]) -> Double? {
-    guard let coarse = correlation(onsets(camera), onsets(recording)), coarse.values.count >= 2 else { return nil }
+/// The high-passed sounds are compared with every frequency given the same weight (GCC-PHAT),
+/// so that one loud moment does not outweigh the rest. The highest place wins, among those
+/// that leave enough of the two overlapping, placed between two samples by a parabola. The
+/// Python tool instead looks where the rhythm of the two fits best.
+func offsetPeak(camera: [Float], recording: [Float]) -> FoundOffset? {
+    guard camera.count >= 2, recording.count >= 2 else { return nil }
     let video = highPassed(camera), audio = highPassed(recording)
     let nv = norm(video), na = norm(audio)
     guard nv > 0, na > 0 else { return nil }
-    let full = convolve(vDSP.divide(audio, na), vDSP.divide(Array(video.reversed()), nv))
+    let full = convolve(vDSP.divide(audio, na), vDSP.divide(Array(video.reversed()), nv), whitened: true)
     let zero = video.count - 1
-    let half = Int(refineSeconds * matchRate) + Int(envelopeSeconds * matchRate)
-    let apart = Int((Double(half) / (envelopeSeconds * matchRate)).rounded())
+    let least = max(1, min(Int(leastOverlapSeconds * matchRate), min(video.count, audio.count) / 2))
+    // The lags with that much overlap are one stretch of `full`.
+    let low = max(1, zero + least - video.count), high = min(full.count - 2, zero + audio.count - least)
+    guard high >= low else { return nil }
+    var peak = low
+    for index in low...high where full[index] > full[peak] { peak = index }
+    guard full[peak] > 0 else { return nil }
+    let apart = Int(samePeakSeconds * matchRate)
+    var next = 0.0
+    for index in low...high where abs(index - peak) >= apart && full[index] > next { next = full[index] }
 
-    var first: Int?, best: Int?
-    var roughest = 0.0
-    for (rank, rough) in peaks(of: coarse.values, apart: apart, count: roughPeaks).enumerated() {
-        let lag = Int((Double(rough - coarse.zero) * envelopeSeconds * matchRate).rounded())
-        if rank == 0 { roughest = Double(lag) / matchRate }
-        let low = max(1, zero + lag - half), high = min(full.count - 2, zero + lag + half)
-        guard high > low else { continue }
-        var here = low
-        for index in low...high where full[index] > full[here] { here = index }
-        if rank == 0 { first = here }
-        if best.map({ full[here] > full[$0] }) ?? true { best = here }
-    }
-    if let found = best, let rhythm = first, full[found] < commonSound { best = rhythm }
-    guard let peak = best else { return roughest }
     let y0 = full[peak - 1], y1 = full[peak], y2 = full[peak + 1]
     let bend = y0 - 2 * y1 + y2
     let delta = bend != 0 ? min(max(0.5 * (y0 - y2) / bend, -1), 1) : 0
-    return (Double(peak - zero) + delta) / matchRate
+    return FoundOffset(seconds: (Double(peak - zero) + delta) / matchRate, isClear: y1 >= clearPeak * next)
+}
+
+func findOffset(camera: [Float], recording: [Float]) -> Double? {
+    offsetPeak(camera: camera, recording: recording)?.seconds
 }

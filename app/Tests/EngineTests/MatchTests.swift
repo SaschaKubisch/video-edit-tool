@@ -20,6 +20,20 @@ private func recording(_ folder: TemporaryFolder, _ name: String, seconds: Doubl
     return url
 }
 
+/// A sound as one of two microphones hears it: with a little noise of its own.
+private func heard(_ sound: [Float], seed: UInt64) -> [Float] {
+    let own = TestRecordings.claps(at: [], seconds: Double(sound.count) / 16000, rate: 16000, noise: 0.005, seed: seed)
+    return zip(sound, own).map { $0 + $1 }
+}
+
+/// A loud tone of 1 kHz that swells and fades within 0.4 s, at 16000 samples a second.
+private func ring(_ track: inout [Float], at time: Double) {
+    for index in 0..<6400 {
+        let swell = sin(Double(index) / 6400 * .pi)
+        track[Int(time * 16000) + index] += Float(0.8 * swell * swell * sin(Double(index) * 2 * .pi / 16))
+    }
+}
+
 private let first = [1.5, 2.7, 4.1, 5.4]
 private let second = [1.9, 2.4, 3.3, 5.0, 6.6]
 private let third = [1.2, 3.9, 4.6, 6.1]
@@ -56,19 +70,51 @@ struct MatchTests {
         #expect(abs(measured - 0.5) < 0.002, "\(measured)")
     }
 
-    @Test(arguments: [UInt64(2), 3, 4, 5, 6])
-    func aWeakFinePeakDoesNotOverruleTheRhythm(seed: UInt64) throws {
-        // Loud steady noise on both sides, and nowhere the same knocks: the sound itself can
-        // decide nothing, so the place where the rhythm fits best stays.
-        let camera = TestRecordings.claps(at: first, seconds: 8, rate: 16000, noise: 0.2, seed: 1)
-        let some = TestRecordings.claps(at: first.prefix(3).map { $0 + 0.5 }, seconds: 24, rate: 16000, noise: 0.2,
-                                        seed: seed, clap: 555)
-        let all = TestRecordings.claps(at: first.map { $0 + 12 }, seconds: 24, rate: 16000, noise: 0, clap: 999)
-        let recording = zip(some, all).map { $0 + $1 }
+    @Test func oneLoudMomentDoesNotOutweighTheRestThatAgrees() throws {
+        // Both sides hear the same quiet sound, 0.35 s later in the recording. One loud ringing
+        // moment of the camera comes again in the recording, but 0.73 s later.
+        let common = TestRecordings.claps(at: [], seconds: 10, rate: 16000, noise: 0.03, seed: 7)
+        var camera = heard(common, seed: 8)
+        var recording = heard([Float](repeating: 0, count: 5600) + common, seed: 9)
+        ring(&camera, at: 3)
+        ring(&recording, at: 3.73)
 
         let measured = try #require(findOffset(camera: camera, recording: recording))
 
-        #expect(abs(measured - 12) < 0.13, "\(measured)")
+        #expect(abs(measured - 0.35) < 0.002, "\(measured)")
+    }
+
+    @Test func aShortClipIsNotPlacedWhereItBarelyMeetsTheRecording() throws {
+        // The clip's last clap and the recording's first are the same sound: the offset that
+        // lays them on each other, -5 s, leaves 0.2 s of a clip of 5.2 s. Faintly, both hear
+        // the same all along, 0.2 s later in the recording.
+        let common = TestRecordings.claps(at: [], seconds: 6, rate: 16000, noise: 0.05, seed: 7)
+        let clap = TestRecordings.claps(at: [0], seconds: 0.04, rate: 16000, noise: 0)
+        var camera = heard(Array(common.prefix(83200)), seed: 8)
+        var recording = heard(Array(([Float](repeating: 0, count: 3200) + common).prefix(78400)), seed: 9)
+        for index in clap.indices {
+            camera[80800 + index] += clap[index]
+            recording[800 + index] += clap[index]
+        }
+
+        let measured = try #require(findOffset(camera: camera, recording: recording))
+
+        #expect(abs(measured - 0.2) < 0.002, "\(measured)")
+    }
+
+    @Test(arguments: [UInt64(2), 3, 4, 5, 6])
+    func withoutACommonSoundTheOffsetIsShownAsUncertain(seed: UInt64) async throws {
+        // The same rhythm of knocks 1 s later, and other knocks: nowhere the same sound.
+        let folder = try TemporaryFolder()
+        let clip = try await clapped(folder, "a.mov", seconds: 8, claps: first)
+        let url = folder.url.appendingPathComponent("ZOOM0001.WAV")
+        try TestRecordings.write(TestRecordings.claps(at: first.map { $0 + 1 }, seconds: 8, loudness: 0.4,
+                                                      noise: 0.2, seed: seed, clap: 999), to: url)
+
+        let matching = try await matchSounds([clip], with: [url])
+
+        let match = try #require(matching.matches[clip.url] ?? nil)
+        #expect(match.certainty <= 0.25, "\(match.measured) \(match.certainty)")
     }
 
     @Test func recordingsArePairedByLengthAndOrder() async throws {

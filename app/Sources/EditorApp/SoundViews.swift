@@ -16,7 +16,8 @@ func soundWords(_ model: AppModel, _ clip: Clip) -> (text: String, failed: Bool)
     var words = "\(name)  \(seconds(offset))"
     if sound.hand?.typed != nil { words += " typed" }
     if let match = sound.match, match.recording == recording {
-        words += "  \u{00B7}  certainty \(Int((match.certainty * 100).rounded()))%"
+        let doubt = match.certainty <= unclearOffset ? "uncertain, " : ""
+        words += "  \u{00B7}  \(doubt)certainty \(Int((match.certainty * 100).rounded()))%"
     } else {
         words += "  \u{00B7}  chosen by hand"
     }
