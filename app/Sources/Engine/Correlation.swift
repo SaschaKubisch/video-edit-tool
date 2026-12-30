@@ -11,7 +11,7 @@ let matchRate = 16000.0
 private let envelopeSeconds = 0.02
 /// A recording and a clip that were taken together share at least this much, or half of the
 /// shorter of the two where that is less.
-private let leastOverlapSeconds = 10.0
+let leastOverlapSeconds = 10.0
 /// Peaks of the sound closer than this are one peak.
 private let samePeakSeconds = 0.05
 /// How many times the next peak the highest one must be for its offset to count as clear. On
@@ -103,7 +103,7 @@ func similarity(_ camera: [Float], _ recording: [Float]) -> Double {
 }
 
 /// A Butterworth high-pass of order 4 at 500 Hz, run once from silence: wind and rumble go.
-private func highPassed(_ sound: [Float]) -> [Double] {
+func highPassed(_ sound: [Float]) -> [Double] {
     let w = 2 * Double.pi * 500 / matchRate
     var coefficients: [Double] = []
     for q in [1 / (2 * cos(Double.pi / 8)), 1 / (2 * cos(3 * Double.pi / 8))] {
