@@ -60,33 +60,51 @@ holds one film: opening another takes its place.
 ## Sound
 
 After a folder is read, each clip is paired with a recording of the same folder (`.wav`,
-`.flac`, `.aif`, `.aiff`) and the offset between the two is measured. The rule is that of the Python
-tool (`matcher.py`): the lengths and the order of the file names decide, and where several
-lengths are close the sound decides. A recording may carry the clip's name or a Zoom name; the
-name itself gives no preference. The offset is audio time minus video time.
+`.flac`, `.aif`, `.aiff`) and the offset between the two is measured. The offset is audio time
+minus video time.
 
-The offset is found from the sound itself, high-passed at 500 Hz, with every frequency given
-the same weight, so that one loud moment does not outweigh the rest. Only offsets that leave
-the clip and the recording an overlap of at least 10 seconds, or half of the shorter one, count.
-The Python tool instead looks where the rhythm of the two fits best, so the two can differ.
+- A recording with the clip's own name stays with that clip.
+- Otherwise the first choice follows the Python tool (`matcher.py`): the lengths and the order of
+  the file names decide, and where several lengths are close the sound decides.
+- The camera sound is then cut into pieces of 4 seconds (the first 60 seconds of the clip, so at
+  most 15), and each piece is looked for in the recording on its own. Pieces within 50 ms of one
+  offset agree. A recording is sure when at least 2 pieces agree and they are at least half of the
+  pieces the recording reaches.
+- A clip that gives fewer than 2 pieces (shorter than about 8 seconds, or a recording that barely
+  meets it) is sure when the offset of its whole sound stands out: the best place is at least twice
+  as strong as the next. This holds only for the recording its name, or length and order, point to.
+- A clip that is not sure of its first choice is compared with every recording no other clip is
+  sure of, whatever its length. The one whose pieces agree is taken; each recording goes to one
+  clip. Where none agrees, the first choice stays, as uncertain. Up to 15 minutes of a recording
+  are searched.
+- **An uncertain recording is not played.** The clip keeps its camera sound until the user takes
+  the recording with "Use This Recording". That is a setting by hand: it stays when the folder is
+  matched again and is saved with the film. A typed offset or a recording chosen by hand counts
+  the same. "Undo Confirmation" goes back.
+
+The offset itself is found from the sound, high-passed at 500 Hz, with every frequency given the
+same weight, so that one loud moment does not outweigh the rest. Where the pieces agree on a place
+more than 50 ms from that of the first 60 seconds, as in a recording that was running long before
+the clip, their offset is used. The Python tool instead looks where the rhythm of the two fits
+best, so the two can differ.
 
 - Under each clip of the list: the recording, the offset and the certainty, or "No recording".
-  An offset that cannot be measured is shown as failed. Such a clip, and a clip without a
-  recording, keeps its camera sound.
-- The certainty is how clear the choice of the recording was. Where no offset stands out (the
-  best place is less than twice as strong as the next) it is at most 25% and the line says
-  "uncertain": listen, and type the offset where it is off. A high certainty is no proof, and a
-  recording chosen by hand shows none.
+  An uncertain one says "uncertain: camera sound" and has the button, a confirmed one says
+  "confirmed by you". An offset that cannot be measured is shown as failed. Such a clip, and a
+  clip without a recording, keeps its camera sound.
+- The certainty is the share of the pieces that agree (100% for a short clip whose offset stands
+  out). It is no proof, and a recording chosen by hand shows none.
 - The viewer and the export play the recording in place of the camera sound. Where the
   recording starts later or ends earlier than the clip there is silence.
 - Under the viewer: choose another recording, or type an offset (-30 to 30 seconds). Both
   stay when the folder is matched again. "Use the Match" drops them.
-- The matching reads the first 60 seconds of each file. Clock drift over long clips is not
-  corrected.
+- Matching reads the first 60 seconds of each clip: a recording that starts later than that in
+  a longer clip is not found. Clock drift over long clips is not corrected.
 - The matches and what was set by hand are saved in the film's file, also when the film has no
   clips yet. A film that was not saved keeps them only as long as the app keeps the film.
 
-`check-real.sh match` opens every file of the folder, prints each clip's recording and offset,
+`check-real.sh match` opens every file of the folder, prints each clip's recording and offset and
+what the pieces found in every pair that was measured,
 and exports 4 seconds of one matched clip to a temporary folder to check that the recording is
 at the measured place. It fails for a folder without recordings.
 

@@ -52,6 +52,8 @@ final class AppModel {
     private(set) var looseSounds = SoundBook()
     var sounds: SoundBook { film?.sounds ?? looseSounds }
     var recordings: [URL] = []
+    /// What matching measured, pair by pair, for the run on real recordings.
+    var compared: [Comparison] = []
     var matching = SoundMatchingState.none
     var measuring: Set<URL> = []
     var soundNotice: String?

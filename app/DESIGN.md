@@ -53,14 +53,15 @@ wide. It opens from the Export button, which is in the toolbar only when the fil
 
 | Place | Holds |
 |---|---|
-| Clip row, third line | the recording, offset and certainty; "No recording: camera sound"; a failed offset in the error colour |
+| Clip row, third line | the recording, offset and certainty; "uncertain: camera sound" with the button "Use This Recording"; "confirmed by you"; "No recording: camera sound"; a failed offset in the error colour |
 | Clip list heading | "Matching sound 3 of 12" while matching runs |
 | Recording of the film is gone | listed above the timeline with the missing clips; "Find Files..." takes a folder; no playing, no export |
-| Under the viewer, with a clip chosen | the same words, with the reason of a failure; the Recording menu (the folder's recordings, Other File); the offset field and Set Offset; Use the Match once something was set by hand |
+| Under the viewer, with a clip chosen | the same words, with the reason of a failure; "Use This Recording" for an uncertain match; the Recording menu (the folder's recordings, Other File); the offset field and Set Offset; Use the Match once something was set by hand, named Undo Confirmation after a confirmation |
 
-The certainty is that of the choice of the recording, held at 25% or less where the offset has
-no clear peak. At 25% or less the words "uncertain" stand before it. A typed offset is marked
-"typed", a recording picked by hand "chosen by hand", which has no certainty.
+The certainty is the share of the clip's pieces that agree on the offset. A recording that is not
+sure is named, not played: the words "uncertain: camera sound" stand in place of a percentage. A
+typed offset is marked "typed", a recording picked by hand "chosen by hand", which has no
+certainty.
 
 ## Colours, type, spacing
 
