@@ -12,6 +12,10 @@ private let envelopeSeconds = 0.02
 private let refineSeconds = 0.1
 /// How many separate rough peaks the sound itself is asked about.
 private let roughPeaks = 5
+/// From this normalised height on, a peak of the sound itself is the same sound in both, and
+/// may overrule the rhythm. On real clips chance peaks stayed below 0.014 and true ones that
+/// decided were 0.11 and 0.23.
+private let commonSound = 0.05
 
 /// Onset strength per 20 ms: the rises of the logarithm of the level, with the mean taken
 /// off. Steady noise gives about zero, claps and knocks stand out at any loudness.
@@ -124,8 +128,9 @@ private func peaks(of values: [Double], apart: Int, count: Int) -> [Int] {
 /// nothing to compare, where the Python tool gave 0.
 ///
 /// First the highest separate peaks of the onset tracks' correlation. Then the high-passed
-/// sound within 0.1 s of each: its highest peak wins, placed between two samples by a
-/// parabola. The Python tool looks only near the highest rough peak.
+/// sound within 0.1 s of each. Its highest peak wins when it is `commonSound` high; else the
+/// peak near the highest rough one stays, as in the Python tool, which looks nowhere else.
+/// Placed between two samples by a parabola.
 func findOffset(camera: [Float], recording: [Float]) -> Double? {
     guard let coarse = correlation(onsets(camera), onsets(recording)), coarse.values.count >= 2 else { return nil }
     let video = highPassed(camera), audio = highPassed(recording)
@@ -136,15 +141,19 @@ func findOffset(camera: [Float], recording: [Float]) -> Double? {
     let half = Int(refineSeconds * matchRate) + Int(envelopeSeconds * matchRate)
     let apart = Int((Double(half) / (envelopeSeconds * matchRate)).rounded())
 
-    var best: Int?
+    var first: Int?, best: Int?
     var roughest = 0.0
     for (rank, rough) in peaks(of: coarse.values, apart: apart, count: roughPeaks).enumerated() {
         let lag = Int((Double(rough - coarse.zero) * envelopeSeconds * matchRate).rounded())
         if rank == 0 { roughest = Double(lag) / matchRate }
         let low = max(1, zero + lag - half), high = min(full.count - 2, zero + lag + half)
         guard high > low else { continue }
-        for index in low...high where best.map({ full[index] > full[$0] }) ?? true { best = index }
+        var here = low
+        for index in low...high where full[index] > full[here] { here = index }
+        if rank == 0 { first = here }
+        if best.map({ full[here] > full[$0] }) ?? true { best = here }
     }
+    if let found = best, let rhythm = first, full[found] < commonSound { best = rhythm }
     guard let peak = best else { return roughest }
     let y0 = full[peak - 1], y1 = full[peak], y2 = full[peak + 1]
     let bend = y0 - 2 * y1 + y2

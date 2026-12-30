@@ -56,6 +56,21 @@ private let third = [1.2, 3.9, 4.6, 6.1]
         #expect(abs(measured - 0.5) < 0.002, "\(measured)")
     }
 
+    @Test(arguments: [UInt64(2), 3, 4, 5, 6])
+    func aWeakFinePeakDoesNotOverruleTheRhythm(seed: UInt64) throws {
+        // Loud steady noise on both sides, and nowhere the same knocks: the sound itself can
+        // decide nothing, so the place where the rhythm fits best stays.
+        let camera = TestRecordings.claps(at: first, seconds: 8, rate: 16000, noise: 0.2, seed: 1)
+        let some = TestRecordings.claps(at: first.prefix(3).map { $0 + 0.5 }, seconds: 24, rate: 16000, noise: 0.2,
+                                        seed: seed, clap: 555)
+        let all = TestRecordings.claps(at: first.map { $0 + 12 }, seconds: 24, rate: 16000, noise: 0, clap: 999)
+        let recording = zip(some, all).map { $0 + $1 }
+
+        let measured = try #require(findOffset(camera: camera, recording: recording))
+
+        #expect(abs(measured - 12) < 0.13, "\(measured)")
+    }
+
     @Test func recordingsArePairedByLengthAndOrder() async throws {
         let folder = try TemporaryFolder()
         let a = try await clapped(folder, "C002.mov", seconds: 8, claps: first)
