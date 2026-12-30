@@ -43,6 +43,19 @@ private let third = [1.2, 3.9, 4.6, 6.1]
         #expect(match.certainty > 0.9)
     }
 
+    @Test func theFinePeakDecidesWhenTheHighestRoughPeakIsAtAWrongPlace() throws {
+        let camera = TestRecordings.claps(at: first, seconds: 8, rate: 16000, seed: 1)
+        // At 0.5 s the recording holds three of the four claps the camera heard. At 12 s it holds
+        // four other knocks in the same rhythm: more alike roughly, and not the same sound.
+        let same = TestRecordings.claps(at: first.prefix(3).map { $0 + 0.5 }, seconds: 24, rate: 16000, seed: 2)
+        let alike = TestRecordings.claps(at: first.map { $0 + 12 }, seconds: 24, rate: 16000, noise: 0, clap: 999)
+        let recording = zip(same, alike).map { $0 + $1 }
+
+        let measured = try #require(findOffset(camera: camera, recording: recording))
+
+        #expect(abs(measured - 0.5) < 0.002, "\(measured)")
+    }
+
     @Test func recordingsArePairedByLengthAndOrder() async throws {
         let folder = try TemporaryFolder()
         let a = try await clapped(folder, "C002.mov", seconds: 8, claps: first)

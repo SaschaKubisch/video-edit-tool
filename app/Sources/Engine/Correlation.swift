@@ -10,6 +10,8 @@ import Foundation
 let matchRate = 16000.0
 private let envelopeSeconds = 0.02
 private let refineSeconds = 0.1
+/// How many separate rough peaks the sound itself is asked about.
+private let roughPeaks = 5
 
 /// Onset strength per 20 ms: the rises of the logarithm of the level, with the mean taken
 /// off. Steady noise gives about zero, claps and knocks stand out at any loudness.
@@ -103,28 +105,47 @@ private func highPassed(_ sound: [Float]) -> [Double] {
     return vDSP.add(-vDSP.mean(values), values)
 }
 
+/// The highest local maxima of `values`, highest first. A maximum within `apart` of a higher
+/// one counts as the same peak.
+private func peaks(of values: [Double], apart: Int, count: Int) -> [Int] {
+    let maxima = values.indices.filter { index in
+        (index == 0 || values[index] > values[index - 1]) && (index == values.count - 1 || values[index] >= values[index + 1])
+    }
+    var found: [Int] = []
+    for index in maxima.sorted(by: { values[$0] > values[$1] }) where found.allSatisfy({ abs($0 - index) > apart }) {
+        found.append(index)
+        if found.count == count { break }
+    }
+    return found
+}
+
 /// The offset between the camera's sound and a recording, in seconds: audio time minus video
 /// time. Positive: the same event is later in the recording. Nil when either side holds
 /// nothing to compare, where the Python tool gave 0.
 ///
-/// First the lag between the onset tracks, then the peak of the high-passed sound within
-/// 0.1 s of it, placed between two samples by a parabola.
+/// First the highest separate peaks of the onset tracks' correlation. Then the high-passed
+/// sound within 0.1 s of each: its highest peak wins, placed between two samples by a
+/// parabola. The Python tool looks only near the highest rough peak.
 func findOffset(camera: [Float], recording: [Float]) -> Double? {
     guard let coarse = correlation(onsets(camera), onsets(recording)), coarse.values.count >= 2 else { return nil }
-    var best = 0
-    for index in coarse.values.indices where coarse.values[index] > coarse.values[best] { best = index }
-    let lag = Int((Double(best - coarse.zero) * envelopeSeconds * matchRate).rounded())
-
     let video = highPassed(camera), audio = highPassed(recording)
     let nv = norm(video), na = norm(audio)
     guard nv > 0, na > 0 else { return nil }
     let full = convolve(vDSP.divide(audio, na), vDSP.divide(Array(video.reversed()), nv))
     let zero = video.count - 1
     let half = Int(refineSeconds * matchRate) + Int(envelopeSeconds * matchRate)
-    let low = max(1, zero + lag - half), high = min(full.count - 2, zero + lag + half)
-    guard high > low else { return Double(lag) / matchRate }
-    var peak = low
-    for index in low...high where full[index] > full[peak] { peak = index }
+    let apart = Int((Double(half) / (envelopeSeconds * matchRate)).rounded())
+
+    var best: Int?
+    var roughest = 0.0
+    for (rank, rough) in peaks(of: coarse.values, apart: apart, count: roughPeaks).enumerated() {
+        let lag = Int((Double(rough - coarse.zero) * envelopeSeconds * matchRate).rounded())
+        if rank == 0 { roughest = Double(lag) / matchRate }
+        let low = max(1, zero + lag - half), high = min(full.count - 2, zero + lag + half)
+        guard high > low else { continue }
+        for index in low...high where best.map({ full[index] > full[$0] }) ?? true { best = index }
+    }
+    guard let peak = best else { return roughest }
     let y0 = full[peak - 1], y1 = full[peak], y2 = full[peak + 1]
     let bend = y0 - 2 * y1 + y2
     let delta = bend != 0 ? min(max(0.5 * (y0 - y2) / bend, -1), 1) : 0
