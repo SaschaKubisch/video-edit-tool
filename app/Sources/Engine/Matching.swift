@@ -24,7 +24,8 @@ public struct SoundMatch: Equatable, Sendable {
     public let measured: MeasuredOffset
     /// The share of the clip's pieces that find the offset in the recording, from 0 to 1; at
     /// most `unclearOffset` where that is not enough to be sure. A clip too short for two
-    /// pieces has 1 where the offset of its whole sound stands out.
+    /// pieces has 1 where the offset of its whole sound stands out. What is enough is in
+    /// Agreement.swift.
     public let certainty: Double
 
     /// An uncertain recording is played only after the user confirms it.
@@ -77,20 +78,11 @@ public func recordingFiles(in folder: URL) throws -> [URL] {
 /// The highest certainty of a match that is not sure.
 public let unclearOffset = 0.25
 
-/// Pieces that must agree, at the least, and the share of all pieces they must be.
-private let leastAgreeing = 2
-private let leastShare = 0.5
-/// How much of a recording is searched.
+/// How much of a recording is searched, and how much of it is read where the clip is expected
+/// near its start: the 60 s the whole sounds are compared in, and a minute more for pieces.
 private let searchedSeconds = 900.0
 private let comparedSeconds = 60.0
-
-/// Whether the recording holds the clip's sound. A clip that gives fewer than two pieces is
-/// judged by whether the offset of its whole sound stands out.
-func isSure(_ agreement: Agreement, clearPeak: Bool) -> Bool {
-    guard agreement.pieces >= 2 else { return clearPeak }
-    return agreement.agreeing >= leastAgreeing
-        && Double(agreement.agreeing) >= leastShare * Double(agreement.pieces)
-}
+private let nearSeconds = 125.0
 
 private let mostApart = 10.0
 private let skipCost = 6.0
@@ -174,20 +166,49 @@ func resolve(_ cost: [[Double]], scores: [Int: [Int: Double]]) -> [Int: Int] {
 
 private let noSound = MeasuredOffset.failed("The clip has no camera sound to compare with.")
 
-/// The sound of a recording as it is compared.
-private struct Take {
-    let start: [Float]
-    /// All that is searched, high-passed.
-    let filtered: [Float]
+private func filtered(_ sound: [Float]) -> [Float] {
+    sound.isEmpty ? [] : vDSP.doubleToFloat(highPassed(sound))
+}
+
+/// The sound of a clip as it is compared.
+private struct Camera {
+    let sound: [Float]
+    /// High-passed, and that at half the rate for the search.
+    let pieces: [Float], search: [Float]
 
     init(_ sound: [Float]) {
-        start = Array(sound.prefix(Int(comparedSeconds * matchRate)))
-        filtered = vDSP.doubleToFloat(highPassed(sound))
+        self.sound = sound
+        pieces = filtered(sound)
+        search = halved(pieces)
     }
 }
 
-private func take(of url: URL) async -> Take? {
-    (try? await monoSound(of: url, seconds: searchedSeconds)).map(Take.init)
+/// The sound of a recording as it is compared. All of it is read only when it is searched.
+private final class Take {
+    let url: URL
+    let start: [Float]
+    let near: [Float]
+    private var whole: (pieces: [Float], search: [Float])?
+
+    init?(_ url: URL) async {
+        guard let sound = try? await monoSound(of: url, seconds: nearSeconds) else { return nil }
+        self.url = url
+        start = Array(sound.prefix(Int(comparedSeconds * matchRate)))
+        near = filtered(sound)
+    }
+
+    func everything() async -> (pieces: [Float], search: [Float]) {
+        if let whole { return whole }
+        // Nothing more to read where all of it is already there.
+        var pieces = near
+        if Double(near.count) >= (nearSeconds - 1) * matchRate,
+           let sound = try? await monoSound(of: url, seconds: searchedSeconds) {
+            pieces = filtered(sound)
+        }
+        let found = (pieces, halved(pieces))
+        whole = found
+        return found
+    }
 }
 
 private struct Measurement {
@@ -196,25 +217,44 @@ private struct Measurement {
     let sure: Bool
 
     var certainty: Double {
-        let share = agreement.pieces > 0 ? Double(agreement.agreeing) / Double(agreement.pieces) : 0
-        if !sure { return min(share, unclearOffset) }
-        return agreement.pieces >= 2 ? share : 1
+        if !sure { return min(agreement.share, unclearOffset) }
+        return agreement.pieces >= 2 ? agreement.share : 1
     }
 }
 
-/// One clip against one recording. `byPeak` allows a clip too short for two pieces to be sure
-/// by its whole sound: that is for the recording its name, length and order point to, not for a
-/// search through all of them.
-private func measure(camera: [Float]?, recording: Take?, byPeak: Bool = true) -> Measurement {
+/// One clip against one recording. `expected` says that its name, or its length and order, point
+/// to this recording: then two pieces can be enough, and a clip too short for two is judged by
+/// whether the offset of its whole sound stands out. A recording found by searching them all
+/// must agree as one of many.
+private func measure(_ camera: Camera?, _ take: Take?, expected: Bool) async -> Measurement {
     func failed(_ why: MeasuredOffset) -> Measurement { Measurement(offset: why, agreement: .none, sure: false) }
     guard let camera else { return failed(noSound) }
-    guard let recording else { return failed(.failed("The recording cannot be read.")) }
-    let agreement = camera.isEmpty ? .none
-        : pieceAgreement(camera: vDSP.doubleToFloat(highPassed(camera)), recording: recording.filtered)
-    let peak = offsetPeak(camera: camera, recording: recording.start)
-    let sure = isSure(agreement, clearPeak: byPeak && peak?.isClear == true)
+    guard let take else { return failed(.failed("The recording cannot be read.")) }
+
+    var peak: FoundOffset?
+    var agreement = Agreement.none
+    var sure = false
+    if expected {
+        peak = offsetPeak(camera: camera.sound, recording: take.start)
+        if let peak {
+            agreement = pieceAgreement(camera: camera.pieces, recording: take.near, near: peak.seconds)
+            sure = agreement.pieces >= 2 ? agreesWithTheExpected(agreement) : peak.isClear
+        }
+    }
+    if !sure {
+        let all = await take.everything()
+        let found = pieceAgreement(camera: camera.pieces, recording: all.pieces,
+                                   places: fittingPlaces(camera: camera.search, recording: all.search))
+        if agreesAmongMany(found) {
+            agreement = found
+            sure = true
+        } else if !expected {
+            agreement = found
+        }
+    }
     // The offset of the whole sounds, where the pieces do not point elsewhere: in a long
     // recording the clip may begin after the part that the whole sounds are compared in.
+    if peak == nil, !expected { peak = offsetPeak(camera: camera.sound, recording: take.start) }
     if sure, agreement.pieces >= 2, let found = agreement.seconds,
        peak.map({ abs($0.seconds - found) > 0.05 }) ?? true {
         return Measurement(offset: .seconds(found), agreement: agreement, sure: true)
@@ -227,9 +267,18 @@ private func measure(camera: [Float]?, recording: Take?, byPeak: Bool = true) ->
 
 /// Measures one clip against one recording, for a recording chosen by hand.
 public func measureOffset(of clip: Clip, in recording: URL) async -> MeasuredOffset {
-    let camera = try? await monoSound(of: clip.url)
-    let sound = await take(of: recording)
-    return measure(camera: camera, recording: sound).offset
+    let camera = (try? await monoSound(of: clip.url)).map(Camera.init)
+    let take = await Take(recording)
+    return await measure(camera, take, expected: true).offset
+}
+
+/// The name a camera gives its clips, such as A002_01011542_C003.
+private let cameraName = #"^[A-Za-z]\d{3}_\d{8}_C\d{3}$"#
+
+/// Whether a recording is named after a clip, one of `clips` or one that is not there.
+private func namedAfterAClip(_ recording: URL, _ clips: [Clip]) -> Bool {
+    recording.deletingPathExtension().lastPathComponent.range(of: cameraName, options: .regularExpression) != nil
+        || clips.contains { named(recording, for: $0) }
 }
 
 /// Whether a recording carries the clip's own name.
@@ -256,24 +305,24 @@ public func matchSounds(
         }
     }
 
-    var cameras: [Int: [Float]] = [:]
-    func camera(_ row: Int) async -> [Float]? {
+    var cameras: [Int: Camera] = [:]
+    func camera(_ row: Int) async -> Camera? {
         if let found = cameras[row] { return found }
-        let found = try? await monoSound(of: clips[row].url)
+        let found = (try? await monoSound(of: clips[row].url)).map(Camera.init)
         cameras[row] = found
         return found
     }
     var takes: [Int: Take] = [:]
     func recording(_ column: Int) async -> Take? {
         if let found = takes[column] { return found }
-        let found = await take(of: files[column])
+        let found = await Take(files[column])
         takes[column] = found
         return found
     }
     var compared: [Comparison] = []
-    func compare(_ row: Int, _ column: Int, byPeak: Bool) async throws -> Measurement {
+    func compare(_ row: Int, _ column: Int, expected: Bool) async throws -> Measurement {
         try Task.checkCancellation()
-        let found = measure(camera: await camera(row), recording: await recording(column), byPeak: byPeak)
+        let found = await measure(await camera(row), await recording(column), expected: expected)
         compared.append(Comparison(clip: clips[row].url, recording: files[column],
                                    agreement: found.agreement, sure: found.sure))
         return found
@@ -286,9 +335,10 @@ public func matchSounds(
         own[row] = files.indices.first { !used.contains($0) && named(files[$0], for: clip) }
     }
 
-    // The others by length and order.
+    // The others by length and order. A recording named after a clip is that clip's, not a
+    // guess for another.
     let rows = clips.indices.filter { own[$0] == nil }
-    let columns = files.indices.filter { !own.values.contains($0) }
+    let columns = files.indices.filter { !own.values.contains($0) && !namedAfterAClip(files[$0], clips) }
     let cost = durationCost(videos: rows.map { clips[$0].seconds }, recordings: columns.map { lengths[$0] })
     var pairs = alignInOrder(cost, skipPenalty: skipCost)
     var scores: [Int: [Int: Double]] = [:]
@@ -297,7 +347,7 @@ public func matchSounds(
         guard let heard = await camera(rows[row]) else { continue }
         for column in close {
             guard let take = await recording(columns[column]) else { continue }
-            scores[row, default: [:]][column] = similarity(heard, take.start)
+            scores[row, default: [:]][column] = similarity(heard.sound, take.start)
         }
     }
     if !scores.isEmpty { pairs = resolve(cost, scores: scores) }
@@ -310,12 +360,14 @@ public func matchSounds(
         await progress?(done, clips.count)
     }
     var open: [Int] = []
+    /// What the first choice of a clip that is not sure of it was found to be.
+    var tried: [Int: Measurement] = [:]
     for row in clips.indices {
         if let column = own[row] {
-            chosen[row] = (column, try await compare(row, column, byPeak: true))
+            chosen[row] = (column, try await compare(row, column, expected: true))
         } else if let column = first[row] {
-            let found = try await compare(row, column, byPeak: true)
-            if found.sure { chosen[row] = (column, found) }
+            let found = try await compare(row, column, expected: true)
+            if found.sure { chosen[row] = (column, found) } else { tried[row] = found }
         }
         if chosen[row] != nil { await settled() } else { open.append(row) }
     }
@@ -323,15 +375,10 @@ public func matchSounds(
     // What is still open is searched for in every recording no clip is sure of.
     let taken = Set(own.values).union(chosen.values.map(\.column))
     var candidates: [(row: Int, column: Int, found: Measurement)] = []
-    var tried: [Int: Measurement] = [:]
     for row in open {
-        for column in files.indices where !taken.contains(column) {
-            if first[row] == column {
-                tried[row] = try await compare(row, column, byPeak: true)
-            } else {
-                let found = try await compare(row, column, byPeak: false)
-                if found.sure { candidates.append((row, column, found)) }
-            }
+        for column in files.indices where !taken.contains(column) && first[row] != column {
+            let found = try await compare(row, column, expected: false)
+            if found.sure { candidates.append((row, column, found)) }
         }
         await settled()
     }

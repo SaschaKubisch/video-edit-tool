@@ -30,9 +30,9 @@ extension OneAtATime.MatchTests {
     @Test func theSoundFindsARecordingWhateverItsLength() async throws {
         let folder = try TemporaryFolder()
         let scene = room(60, seed: 41)
-        let clip = try await filmed(folder, "C001.mov", part(scene, from: 25, seconds: 12))
+        let clip = try await filmed(folder, "C001.mov", part(scene, from: 25, seconds: 20))
         // By length the first belongs to the clip; it was running long before, the other.
-        let other = try wav(folder, "ZOOM0001.WAV", room(12, seed: 42))
+        let other = try wav(folder, "ZOOM0001.WAV", room(20, seed: 42))
         let own = try wav(folder, "ZOOM0002.WAV", part(scene, from: 0, seconds: 60))
 
         let matching = try await matchSounds([clip], with: [other, own])
@@ -41,6 +41,19 @@ extension OneAtATime.MatchTests {
         #expect(match.recording == own)
         #expect(!match.isUncertain)
         #expect(abs((match.measured.seconds ?? 99) - 25) < 0.002, "\(match.measured)")
+    }
+
+    /// Three pieces are too few to pick one recording out of many: the clip is not paired.
+    @Test func aClipOfThreePiecesIsNotFoundBySearching() async throws {
+        let folder = try TemporaryFolder()
+        let scene = room(60, seed: 41)
+        let clip = try await filmed(folder, "C001.mov", part(scene, from: 25, seconds: 12))
+        let long = try wav(folder, "ZOOM0002.WAV", part(scene, from: 0, seconds: 60))
+
+        let matching = try await matchSounds([clip], with: [long])
+
+        #expect(matching.compared.map(\.agreement.agreeing) == [3])
+        #expect(matching.matches.keys.contains(clip.url) && (matching.matches[clip.url] ?? nil) == nil)
     }
 
     @Test func aRecordingWithTheClipsNameStaysWithIt() async throws {
@@ -150,4 +163,70 @@ extension OneAtATime.MatchTests {
         #expect(try await sources() == ["a.wav"])
         #expect(abs(try await exported("confirmed.mp4") - 0.354) < 0.025)
     }
+}
+
+/// Room noise with a knock at each of the given seconds: the same knock in every track, as one
+/// loud sound of a kitchen is much like the next.
+private func knocked(_ seconds: Double, at times: [Double], seed: UInt64) -> [Float] {
+    TestRecordings.claps(at: times, seconds: seconds, noise: 0.002, seed: seed)
+}
+
+extension OneAtATime.MatchTests {
+    /// Two loud sounds 4 s apart are in two pieces of a short clip, and many recordings hold
+    /// two that far apart: both pieces then agree, by chance. Among many recordings that is
+    /// no proof.
+    @Test func aShortClipIsNeverSureOfOneOfManyUnrelatedRecordings() async throws {
+        let folder = try TemporaryFolder()
+        let clip = try await filmed(folder, "C001.mov", knocked(9, at: [2, 6], seed: 50))
+        // Far longer than the clip, so that none is its choice by length and order.
+        let others = try (1...12).map { index in
+            let at = Double(index) * 2.5
+            return try wav(folder, "ZOOM00\(10 + index).WAV", knocked(45, at: [at, at + 4], seed: UInt64(50 + index)))
+        }
+
+        let matching = try await matchSounds([clip], with: others)
+
+        let agreed = matching.compared.filter { $0.agreement.agreeing >= 2 }
+        #expect(!agreed.isEmpty, "two pieces do agree by chance here")
+        #expect(matching.compared.allSatisfy { !$0.sure }, "\(matching.compared.filter(\.sure).count) sure")
+        #expect(matching.matches.keys.contains(clip.url) && (matching.matches[clip.url] ?? nil) == nil)
+    }
+
+    /// A recording named after a clip is that clip's, also when the clip is not in the folder:
+    /// it is not a guess for another by length and order.
+    @Test func aRecordingNamedAfterAnotherClipIsNotGuessedForOne() async throws {
+        let folder = try TemporaryFolder()
+        let clip = try await filmed(folder, "A002_01060506_C070.mov", room(12, seed: 61))
+        let other = try wav(folder, "A002_01011542_C003.WAV", room(12, seed: 62))
+
+        let matching = try await matchSounds([clip], with: [other])
+
+        #expect(matching.matches.keys.contains(clip.url) && (matching.matches[clip.url] ?? nil) == nil)
+    }
+
+    /// The whole sound of a clip can fit best at a place its pieces do not: a loud sound that
+    /// comes again. The next best places are looked at too.
+    @Test func theRecordingIsFoundWhereTheWholeSoundFitsOnlySecondBest() {
+        let scene = TestRecordings.claps(at: [], seconds: 40, rate: 16000, noise: 0.02, seed: 70)
+        var camera = picked(Array(scene[0..<32 * 16000]), seed: 71)
+        var recording = picked(scene, seed: 72) + TestRecordings.claps(at: [], seconds: 60, rate: 16000,
+                                                                        noise: 0.02, seed: 73)
+        // A long loud noise in the clip that the recording holds again, 60 s later: stronger than
+        // all that the two share.
+        let burst = TestRecordings.claps(at: [], seconds: 3, rate: 16000, noise: 0.9, seed: 74)
+        for index in burst.indices {
+            camera[5 * 16000 + index] += burst[index]
+            recording[65 * 16000 + index] += burst[index]
+        }
+
+        let found = pieceAgreement(camera: camera, recording: recording)
+
+        #expect(found.agreeing >= 6 && abs(found.seconds ?? 99) < 0.002, "\(found)")
+    }
+}
+
+/// A sound as one of two microphones hears it, at 16000 samples a second.
+private func picked(_ sound: [Float], seed: UInt64) -> [Float] {
+    let own = TestRecordings.claps(at: [], seconds: Double(sound.count) / 16000, rate: 16000, noise: 0.01, seed: seed)
+    return zip(sound, own).map { $0 + $1 }
 }
