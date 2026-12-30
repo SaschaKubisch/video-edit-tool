@@ -9,6 +9,7 @@ struct TimelinePane: View {
         VStack(spacing: 0) {
             PaneHeader(title: "Timeline", detail: detail)
             if let notice = model.timelineNotice { Warning(text: notice) }
+            if !model.missing.isEmpty || !model.lostRecordings.isEmpty { MissingClipList(model: model) }
             if let film = model.film {
                 GeometryReader { area in
                     tracks(film, TimelineScale(frameCount: film.frameCount, width: area.size.width))
@@ -72,7 +73,8 @@ struct TimelinePane: View {
             .truncationMode(.middle)
             .padding(.horizontal, 6)
             .frame(width: max(width - 1, 1), height: 48, alignment: .leading)
-            .background(Theme.line, in: RoundedRectangle(cornerRadius: 4))
+            .background(model.missing.contains { $0.id == placement.segment.clip.url } ? Theme.warning : Theme.line,
+                        in: RoundedRectangle(cornerRadius: 4))
             .clipped()
             .help(placement.segment.clip.name)
     }

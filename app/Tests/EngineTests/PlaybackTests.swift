@@ -3,6 +3,7 @@ import Testing
 import TestClips
 @testable import Engine
 
+extension OneAtATime {
 struct PlaybackTests {
     init() { registerProfessionalFormats() }
 
@@ -158,4 +159,5 @@ struct PlaybackTests {
         let lower = TestClips.colour(3).x, upper = TestClips.colour(13).x
         #expect((lower + 8)...(upper - 8) ~= Int(pixel[0]), "\(pixel[0]), between \(lower) and \(upper)")
     }
+}
 }

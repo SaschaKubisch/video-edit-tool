@@ -9,14 +9,18 @@ public struct Clip: Equatable, Sendable {
     public let width: Int
     public let height: Int
     public let hasAudio: Bool
+    /// The size of the file, to know it again.
+    public let bytes: Int64
 
-    public init(url: URL, frameCount: Int, rate: FrameRate, width: Int, height: Int, hasAudio: Bool) {
+    public init(url: URL, frameCount: Int, rate: FrameRate, width: Int, height: Int, hasAudio: Bool,
+                bytes: Int64 = 0) {
         self.url = url
         self.frameCount = frameCount
         self.rate = rate
         self.width = width
         self.height = height
         self.hasAudio = hasAudio
+        self.bytes = bytes
     }
 
     public var name: String { url.lastPathComponent }
@@ -42,8 +46,10 @@ public struct Clip: Equatable, Sendable {
     }
     let frameCount = Int((range.duration.seconds * rate.perSecond).rounded())
     guard frameCount > 0, size.width > 0, size.height > 0 else { throw Failure("The video is empty.") }
+    // Through a link, the size is that of the file it leads to.
+    let bytes = try url.resolvingSymlinksInPath().resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
     return Clip(url: url, frameCount: frameCount, rate: rate, width: Int(size.width), height: Int(size.height),
-                hasAudio: !audio.isEmpty)
+                hasAudio: !audio.isEmpty, bytes: Int64(bytes))
 }
 
 private func decoderIsTurnedOff(_ format: CMFormatDescription) -> Bool {

@@ -15,9 +15,7 @@ struct EditorApp: App {
         }
         .defaultSize(width: 1280, height: 800)
         .commands {
-            CommandGroup(replacing: .newItem) {
-                Button("Open Folder...") { model.chooseFolder() }.keyboardShortcut("o")
-            }
+            FilmCommands(model: model)
             CommandGroup(after: .sidebar) {
                 Button(model.chatVisible ? "Hide Chat" : "Show Chat") { model.chatVisible.toggle() }
                     .keyboardShortcut("0", modifiers: [.command, .option])
@@ -30,6 +28,21 @@ final class Delegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
         NSApp.appearance = NSAppearance(named: .darkAqua)
+        // When macOS brings back an unsaved film at launch, AppKit asks for no first window
+        // and SwiftUI opens none. Ask SwiftUI for it.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+            if !NSApp.windows.contains(where: { $0.isVisible && $0.styleMask.contains(.titled) }) {
+                _ = NSApp.delegate?.applicationOpenUntitledFile?(NSApp)
+            }
+        }
+    }
+
+    /// The window makes the first document; AppKit need not.
+    func applicationShouldOpenUntitledFile(_ sender: NSApplication) -> Bool { false }
+
+    /// A film opened from the Finder or the Dock.
+    func application(_ application: NSApplication, open urls: [URL]) {
+        if let url = urls.last { AppModel.openFromOutside(url) }
     }
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }

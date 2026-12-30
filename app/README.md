@@ -8,9 +8,11 @@ settled decisions are in `context/swift-app.md`, the window in `DESIGN.md`.
 swift test --package-path app                # the tests, from the repository root
 app/scripts/build-app.sh                     # builds app/.build/VideoEdit.app, signed for this Mac only
 app/scripts/smoke.sh                         # the window on generated clips, with screenshots
+app/scripts/smoke.sh relink                  # save a film, move its clips, find them again
 BRAW_CLIPS=FOLDER app/scripts/check-real.sh open       # open and play real clips
 BRAW_CLIPS=FOLDER app/scripts/check-real.sh playback   # measure playback on real clips
 BRAW_CLIPS=FOLDER app/scripts/check-real.sh export     # export a few seconds of real clips
+BRAW_CLIPS=FOLDER app/scripts/check-real.sh match      # match the sound of real clips
 ```
 
 `.braw` clips need Blackmagic RAW 6.1 and its media extensions turned on in System Settings.
@@ -21,8 +23,72 @@ installed.
 
 "Add to Timeline" (or E) puts the whole chosen clip at the end of the film. The first clip sets
 the film's frame rate; a clip of another rate is refused. A new film is 3840 x 2160. Click or
-drag on the ruler to move the playhead. Clips cannot yet be trimmed, moved or removed, and the
-film is not saved: quitting the app discards it.
+drag on the ruler to move the playhead. Clips cannot yet be trimmed, moved or removed.
+
+`smoke.sh` and `check-real.sh` build their own copy of the app, `app/.build/smoke/VideoEdit.app`,
+with the identity `local.video-edit.smoke`. Their runs add nothing to the recent films or the
+autosaved films of the real app.
+
+## The film's file
+
+A film is a document, `NAME.videoedit`, with the File menu of a Mac app: New, Open, Open
+Recent, Save, Duplicate, Save As, Rename, Move To and Revert To. It is saved by itself as you
+work, and macOS keeps its versions. A film that was never saved is asked about when you close
+it or quit; until then macOS keeps its copy in `~/Library/Autosave Information`. The window
+holds one film: opening another takes its place.
+
+- The file (JSON) holds what was chosen: the size, the frame rate, the segments and, of each
+  clip, its path, length, picture size, file size and whether it has sound. Of the sound it
+  holds, per clip, the recording's path and size in bytes, what matching found (the offset, or
+  why the measurement failed, and the certainty) and what was set by hand. It holds a format
+  version. A file of a newer version, or with a field this version does not know, is refused
+  and left as it is. A ticket that adds something to the film adds it to the file
+  (`FilmFile.swift`); `everyStoredPropertyOfAFilmIsOneTheFileKnows` fails until it does.
+- The film is never saved into a folder that holds originals, or below one: the rule is the
+  export's (below). This holds for autosave too, and for a folder that receives a recording
+  after the film was saved there.
+- Clips that are gone are listed above the timeline. The film can still be changed and saved,
+  but not played or exported. "Find Clips" takes a folder; a file in it is accepted when its
+  name, length, picture size and file size fit. Subfolders are not searched.
+- A recording the film plays from is listed the same way when it is gone or when another file
+  is in its place. A file of the chosen folder is taken when its name and size in bytes fit.
+  Until then the film is not played or exported: the camera sound never takes its place
+  unasked.
+- A film that is opened again plays and exports the sound it was saved with, without matching.
+  Opening a folder afterwards matches its clips again.
+
+## Sound
+
+After a folder is read, each clip is paired with a recording of the same folder (`.wav`,
+`.flac`, `.aif`, `.aiff`) and the offset between the two is measured. The rule is that of the Python
+tool (`matcher.py`): the lengths and the order of the file names decide, and where several
+lengths are close the sound decides. A recording may carry the clip's name or a Zoom name; the
+name itself gives no preference. The offset is audio time minus video time.
+
+The offset is found from the sound itself, high-passed at 500 Hz, with every frequency given
+the same weight, so that one loud moment does not outweigh the rest. Only offsets that leave
+the clip and the recording an overlap of at least 10 seconds, or half of the shorter one, count.
+The Python tool instead looks where the rhythm of the two fits best, so the two can differ.
+
+- Under each clip of the list: the recording, the offset and the certainty, or "No recording".
+  An offset that cannot be measured is shown as failed. Such a clip, and a clip without a
+  recording, keeps its camera sound.
+- The certainty is how clear the choice of the recording was. Where no offset stands out (the
+  best place is less than twice as strong as the next) it is at most 25% and the line says
+  "uncertain": listen, and type the offset where it is off. A high certainty is no proof, and a
+  recording chosen by hand shows none.
+- The viewer and the export play the recording in place of the camera sound. Where the
+  recording starts later or ends earlier than the clip there is silence.
+- Under the viewer: choose another recording, or type an offset (-30 to 30 seconds). Both
+  stay when the folder is matched again. "Use the Match" drops them.
+- The matching reads the first 60 seconds of each file. Clock drift over long clips is not
+  corrected.
+- The matches and what was set by hand are saved in the film's file, also when the film has no
+  clips yet. A film that was not saved keeps them only as long as the app keeps the film.
+
+`check-real.sh match` opens every file of the folder, prints each clip's recording and offset,
+and exports 4 seconds of one matched clip to a temporary folder to check that the recording is
+at the measured place. It fails for a folder without recordings.
 
 ## Export
 
@@ -35,7 +101,8 @@ film is not saved: quitting the app discards it.
 - The film is written under a temporary name and renamed when it is complete. A cancelled or
   failed export leaves no file, and an older file of the same name stays as it was.
 - Nothing is written into a folder that holds originals, or below one: the folder of a clip
-  of the film, the folder that is open, or a folder with a `.braw` or `.wav` file.
+  of the film or of a recording it names, the folder that is open, or a folder with a `.braw`,
+  `.wav`, `.flac`, `.aif` or `.aiff` file.
 
 The Export button is in the toolbar once the timeline has a clip. The size chosen in the sheet
 is the film's size, so the viewer shows the film in it too.

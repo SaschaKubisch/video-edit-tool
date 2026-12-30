@@ -1,0 +1,228 @@
+import Foundation
+
+/// The film as one file (JSON). It holds what was chosen: the film's size and rate, the clips
+/// it uses and the segments in order. Nothing that can be worked out from these is stored.
+/// Of each clip it holds what is needed to know the file again and to show the film while the
+/// file is missing.
+public enum FilmFile {
+    /// The format version this app writes. A file with a higher one is refused.
+    public static let version = 1
+    static let format = "video-edit-film"
+
+    private struct Header: Codable {
+        let format: String
+        let version: Int
+    }
+
+    private struct Content: Codable {
+        let format: String
+        let version: Int
+        let size: Size
+        /// Missing in a film without clips: the first clip sets the rate.
+        let rate: Rate?
+        let clips: [Source]
+        let segments: [Piece]
+        /// The sound of the clips; missing when nothing is known about any.
+        let sounds: [ClipEntry]?
+    }
+
+    private struct ClipEntry: Codable {
+        /// The clip's file.
+        let clip: String
+        /// What matching found, missing when the clip has no recording.
+        let match: Match?
+        /// What was set by hand.
+        let hand: Hand?
+    }
+
+    private struct Recording: Codable {
+        let path: String
+        let bytes: Int64?
+    }
+
+    /// Of `offset` and `failed` exactly one is there: a failed measurement is never 0.
+    private struct Match: Codable {
+        let recording: Recording
+        let offset: Double?
+        let failed: String?
+        let certainty: Double
+    }
+
+    private struct Hand: Codable {
+        let recording: Recording
+        let offset: Double?
+        let failed: String?
+        let typed: Double?
+    }
+
+    private struct Size: Codable {
+        let width: Int
+        let height: Int
+    }
+
+    private struct Rate: Codable {
+        let frames: Int
+        let seconds: Int
+    }
+
+    private struct Source: Codable {
+        let path: String
+        let bytes: Int64
+        let frames: Int
+        let width: Int
+        let height: Int
+        let sound: Bool
+    }
+
+    private struct Piece: Codable {
+        /// Index into `clips`.
+        let clip: Int
+        let start: Int
+        let count: Int
+    }
+
+    /// `loose` is the sound set before the first clip, saved with a film that has no clips.
+    public static func data(for film: Film?, loose: SoundBook = SoundBook()) throws -> Data {
+        var clips: [Clip] = []
+        let segments = (film?.segments ?? []).map { segment in
+            let index = clips.firstIndex(of: segment.clip) ?? {
+                clips.append(segment.clip)
+                return clips.count - 1
+            }()
+            return Piece(clip: index, start: segment.start, count: segment.count)
+        }
+        let size = film?.size ?? .new
+        let content = Content(
+            format: format, version: version, size: Size(width: size.width, height: size.height),
+            rate: film.map { Rate(frames: $0.rate.frames, seconds: $0.rate.seconds) },
+            clips: clips.map {
+                Source(path: $0.url.path, bytes: $0.bytes, frames: $0.frameCount, width: $0.width,
+                       height: $0.height, sound: $0.hasAudio)
+            },
+            segments: segments, sounds: entries(film?.sounds ?? loose))
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
+        return try encoder.encode(content)
+    }
+
+    /// The film in the data, nil for a film without clips. The clips are not looked for here:
+    /// see `missingClips`. The film is built with the engine's edit operations.
+    public static func film(from data: Data) throws -> Film? {
+        try content(of: data).film
+    }
+
+    /// The sound a film without clips was saved with.
+    public static func looseSounds(from data: Data) throws -> SoundBook {
+        try content(of: data).loose
+    }
+
+    static func content(of data: Data) throws -> (film: Film?, loose: SoundBook) {
+        let decoder = JSONDecoder()
+        guard let header = try? decoder.decode(Header.self, from: data), header.format == format,
+              header.version >= 1
+        else { throw Failure("This is not a film of this app, or it is damaged.") }
+        guard header.version <= version else {
+            throw Failure("This film was saved by a newer version of the app. It was left as it is.")
+        }
+        let content: Content
+        do {
+            content = try decoder.decode(Content.self, from: data)
+        } catch {
+            throw Failure("The film file is damaged and cannot be read.")
+        }
+        // Saving writes only what this version knows, so anything else would be lost.
+        let written = try JSONSerialization.jsonObject(with: JSONEncoder().encode(content))
+        if let field = unknownField(in: try JSONSerialization.jsonObject(with: data), known: written) {
+            throw Failure("This film holds \"\(field)\", which this version of the app does not know. "
+                + "It was left as it is.")
+        }
+
+        let sounds = try book(content.sounds ?? [])
+        guard let rate = content.rate else {
+            guard content.segments.isEmpty else { throw Failure("The film file is damaged and cannot be read.") }
+            return (nil, sounds)
+        }
+        guard rate.frames > 0, rate.seconds > 0 else { throw Failure("The film file names no frame rate.") }
+        var film = Film(rate: FrameRate(rate.frames, rate.seconds))
+        try film.apply(.setSize(FrameSize(width: content.size.width, height: content.size.height)))
+        for piece in content.segments {
+            guard content.clips.indices.contains(piece.clip) else {
+                throw Failure("The film file is damaged and cannot be read.")
+            }
+            let source = content.clips[piece.clip]
+            let clip = Clip(url: URL(fileURLWithPath: source.path), frameCount: source.frames, rate: film.rate,
+                            width: source.width, height: source.height, hasAudio: source.sound, bytes: source.bytes)
+            try film.apply(.append(clip, start: piece.start, count: piece.count))
+        }
+        try film.apply(.sounds(sounds))
+        return (film, SoundBook())
+    }
+
+    private static func entries(_ book: SoundBook) -> [ClipEntry]? {
+        func recording(_ url: URL) -> Recording { Recording(path: url.path, bytes: book.bytes[url]) }
+        func offset(_ measured: MeasuredOffset) -> (Double?, String?) {
+            switch measured {
+            case .seconds(let seconds): (seconds, nil)
+            case .failed(let reason): (nil, reason)
+            }
+        }
+        let entries = book.clips.sorted { $0.key.path < $1.key.path }.map { clip, sound in
+            ClipEntry(
+                clip: clip.path,
+                match: sound.match.map {
+                    Match(recording: recording($0.recording), offset: offset($0.measured).0,
+                          failed: offset($0.measured).1, certainty: $0.certainty)
+                },
+                hand: sound.hand.map {
+                    Hand(recording: recording($0.recording), offset: offset($0.measured).0,
+                         failed: offset($0.measured).1, typed: $0.typed)
+                })
+        }
+        return entries.isEmpty ? nil : entries
+    }
+
+    private static func book(_ entries: [ClipEntry]) throws -> SoundBook {
+        var clips: [URL: ClipSound] = [:], bytes: [URL: Int64] = [:]
+        func url(_ recording: Recording) -> URL {
+            let url = URL(fileURLWithPath: recording.path)
+            bytes[url] = recording.bytes
+            return url
+        }
+        func measured(_ offset: Double?, _ failed: String?) throws -> MeasuredOffset {
+            switch (offset, failed) {
+            case (let seconds?, nil): .seconds(seconds)
+            case (nil, let reason?): .failed(reason)
+            default: throw Failure("The film file is damaged and cannot be read.")
+            }
+        }
+        for entry in entries {
+            clips[URL(fileURLWithPath: entry.clip)] = ClipSound(
+                match: try entry.match.map {
+                    SoundMatch(recording: url($0.recording), measured: try measured($0.offset, $0.failed),
+                               certainty: $0.certainty)
+                },
+                hand: try entry.hand.map {
+                    HandSound(recording: url($0.recording), measured: try measured($0.offset, $0.failed),
+                              typed: $0.typed)
+                })
+        }
+        return SoundBook(clips: clips, bytes: bytes)
+    }
+
+    /// The first field of `file` that `known` does not have, at any depth.
+    private static func unknownField(in file: Any, known: Any) -> String? {
+        if let file = file as? [String: Any], let known = known as? [String: Any] {
+            for key in file.keys.sorted() {
+                guard let value = file[key], !(value is NSNull) else { continue }
+                guard let match = known[key] else { return key }
+                if let field = unknownField(in: value, known: match) { return field }
+            }
+        }
+        if let file = file as? [Any], let known = known as? [Any] {
+            for (value, match) in zip(file, known) {
+                if let field = unknownField(in: value, known: match) { return field }
+            }
+        }
+        return nil
+    }
+}

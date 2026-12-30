@@ -23,17 +23,28 @@ struct Written {
         codec = String((0..<4).map { Character(UnicodeScalar(UInt8(type >> (24 - 8 * $0) & 0xff))) })
         seconds = range.duration.seconds
         // Decoded pictures, not packets: a frame that cannot be shown does not count.
-        let reader = try AVAssetReader(asset: asset)
-        let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
-            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
-        ])
-        reader.add(output)
-        reader.startReading()
-        var count = 0
-        while let sample = output.copyNextSampleBuffer() {
-            if sample.imageBuffer != nil { count += 1 }
+        nonisolated(unsafe) let pictures = track  // only read, and only on the thread below
+        frames = try await onOwnThread {
+            let reader = try AVAssetReader(asset: asset)
+            let output = AVAssetReaderTrackOutput(track: pictures, outputSettings: [
+                kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
+            ])
+            reader.add(output)
+            reader.startReading()
+            var count = 0
+            while let sample = output.copyNextSampleBuffer() {
+                if sample.imageBuffer != nil { count += 1 }
+            }
+            return count
         }
-        frames = count
+    }
+}
+
+/// Runs `work` on a thread of its own. Reading a file with `copyNextSampleBuffer` blocks its
+/// thread; on the threads of Swift's tasks that can stop every test.
+func onOwnThread<Value: Sendable>(_ work: @escaping @Sendable () throws -> Value) async throws -> Value {
+    try await withCheckedThrowingContinuation { done in
+        Thread.detachNewThread { done.resume(with: Result { try work() }) }
     }
 }
 
@@ -62,21 +73,24 @@ struct Heard {
         codec = stream.mFormatID
         channels = Int(stream.mChannelsPerFrame)
         seconds = range.duration.seconds
-        let reader = try AVAssetReader(asset: asset)
-        let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
-            AVFormatIDKey: kAudioFormatLinearPCM, AVLinearPCMIsFloatKey: true, AVLinearPCMBitDepthKey: 32,
-            AVLinearPCMIsNonInterleaved: false, AVLinearPCMIsBigEndianKey: false,
-        ])
-        reader.add(output)
-        reader.startReading()
-        var all: [Float] = []
-        while let buffer = output.copyNextSampleBuffer() {
-            guard let block = buffer.dataBuffer else { continue }
-            var values = [Float](repeating: 0, count: block.dataLength / 4)
-            try values.withUnsafeMutableBytes { try block.copyDataBytes(to: $0) }
-            all += values
+        nonisolated(unsafe) let sound = track  // only read, and only on the thread below
+        samples = try await onOwnThread {
+            let reader = try AVAssetReader(asset: asset)
+            let output = AVAssetReaderTrackOutput(track: sound, outputSettings: [
+                AVFormatIDKey: kAudioFormatLinearPCM, AVLinearPCMIsFloatKey: true, AVLinearPCMBitDepthKey: 32,
+                AVLinearPCMIsNonInterleaved: false, AVLinearPCMIsBigEndianKey: false,
+            ])
+            reader.add(output)
+            reader.startReading()
+            var all: [Float] = []
+            while let buffer = output.copyNextSampleBuffer() {
+                guard let block = buffer.dataBuffer else { continue }
+                var values = [Float](repeating: 0, count: block.dataLength / 4)
+                try values.withUnsafeMutableBytes { try block.copyDataBytes(to: $0) }
+                all += values
+            }
+            return all
         }
-        samples = all
     }
 
     func loudness(channel: Int, from: Double, to: Double) -> Double {

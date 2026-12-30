@@ -1,0 +1,894 @@
+{
+ "ticket": "0022-app-match-sound",
+ "title": "Match the sound",
+ "spec": "context/swift-app.md",
+ "branch": "feat/0022-app-match-sound",
+ "started": "2026-12-29T19:39:50Z",
+ "ended": "2026-12-30T01:55:23Z",
+ "ended_by": "completion conditions passed",
+ "verdict": {
+  "builder": "not_ready",
+  "reasons": [
+   "C047 and four pairs of Recordings_261207 differ from Python; none is confirmed",
+   "Some clips of Recordings_261207 get a recording that does not hold their sound",
+   "Sound not checked by ear"
+  ],
+  "judge": null
+ },
+ "summary": "The app pairs clips with recordings, measures offsets from the whitened correlation, marks unclear ones, and plays, exports and saves the sound. On Recordings_261003 62 of 63 offsets are within one frame of Python.",
+ "steps": [
+  {
+   "n": 1,
+   "summary": "Baseline at 40bf96e: build and 42 tests passed"
+  },
+  {
+   "n": 2,
+   "summary": "Pairing ported; offset from the whitened correlation, unclear ones marked"
+  },
+  {
+   "n": 3,
+   "summary": "Offset shown per clip; viewer and export play the recording"
+  },
+  {
+   "n": 4,
+   "summary": "Typed offset and picked recording survive a second matching"
+  },
+  {
+   "n": 5,
+   "summary": "72 real pairs compared: 67 within one frame, 5 differ"
+  },
+  {
+   "n": 6,
+   "summary": "Combined with 0023; 91 tests three times; all scripts passed"
+  }
+ ],
+ "tests": [
+  {
+   "kind": "unit",
+   "name": "anOffsetIsAudioTimeMinusVideoTime",
+   "proves": "sign and value, positive and negative",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": true,
+   "bug_fix": false
+  },
+  {
+   "kind": "unit",
+   "name": "theFinePeakDecidesWhenTheHighestRoughPeakIsAtAWrongPlace",
+   "proves": "the sound, not the rhythm, chooses the place",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": true,
+   "bug_fix": true
+  },
+  {
+   "kind": "unit",
+   "name": "oneLoudMomentDoesNotOutweighTheRestThatAgrees",
+   "proves": "the shape of the C058 error",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": true,
+   "bug_fix": true
+  },
+  {
+   "kind": "unit",
+   "name": "aShortClipIsNotPlacedWhereItBarelyMeetsTheRecording",
+   "proves": "least overlap, the shape of C047",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": true,
+   "bug_fix": true
+  },
+  {
+   "kind": "unit",
+   "name": "withoutACommonSoundTheOffsetIsShownAsUncertain",
+   "proves": "certainty held at 25 percent",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": true,
+   "bug_fix": true
+  },
+  {
+   "kind": "unit",
+   "name": "recordingsArePairedByLengthAndOrder",
+   "proves": "pairing rule",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": false,
+   "bug_fix": false
+  },
+  {
+   "kind": "unit",
+   "name": "aMeasurementThatCannotBeMadeIsFailedAndNeverZero",
+   "proves": "failed is not 0",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": true,
+   "bug_fix": false
+  },
+  {
+   "kind": "unit",
+   "name": "theFilmCarriesTheRecordingAtItsOffset",
+   "proves": "composition and exported film, offsets +0.5 and -0.5",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": true,
+   "bug_fix": false
+  },
+  {
+   "kind": "unit",
+   "name": "whereTheRecordingDoesNotReachThereIsSilence",
+   "proves": "WAV starts later or ends earlier",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": true,
+   "bug_fix": false
+  },
+  {
+   "kind": "unit",
+   "name": "aCorrectionByHandSurvivesMatchingAgain",
+   "proves": "invariant I3",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": true,
+   "bug_fix": false
+  },
+  {
+   "kind": "unit",
+   "name": "matchingTheSoundChangesNothingInTheFolder",
+   "proves": "invariant I1",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": false,
+   "bug_fix": false
+  },
+  {
+   "kind": "unit",
+   "name": "everySoundChoiceIsSavedAndOpenedAgain",
+   "proves": "the file keeps every choice",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": true,
+   "bug_fix": false
+  },
+  {
+   "kind": "unit",
+   "name": "aFailedMeasurementIsSavedAsFailedAndNeverAsZero",
+   "proves": "failed stays failed in the file",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": true,
+   "bug_fix": false
+  },
+  {
+   "kind": "unit",
+   "name": "whatIsSetBeforeTheFirstClipIsSaved",
+   "proves": "settings without clips are kept",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": true,
+   "bug_fix": false
+  },
+  {
+   "kind": "unit",
+   "name": "aRelinkedClipKeepsItsSound",
+   "proves": "sound moves with the clip",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": true,
+   "bug_fix": false
+  },
+  {
+   "kind": "unit",
+   "name": "aRecordingThatMovedIsListedAndFoundAgain",
+   "proves": "missing recording, never camera sound instead",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": true,
+   "bug_fix": false
+  },
+  {
+   "kind": "unit",
+   "name": "anotherFileAtTheRecordingsPlaceIsNotPlayed",
+   "proves": "size tells the recording apart",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": true,
+   "bug_fix": false
+  },
+  {
+   "kind": "unit",
+   "name": "theFilmIsNotSavedBesideARecordingOfAnyKind",
+   "proves": "flac, aiff and aif folders are refused",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": false,
+   "bug_fix": false
+  },
+  {
+   "kind": "end to end",
+   "name": "smoke run: match, correct, save, reopen, move a recording, find it",
+   "proves": "the window does each step",
+   "result": "pass",
+   "evidence": "walkthrough-38-recording-missing-1280x800.png",
+   "proved_failing": false,
+   "bug_fix": false
+  },
+  {
+   "kind": "end to end",
+   "name": "smoke run relink, with kill and restore",
+   "proves": "save and relink of 0023 still work",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": false,
+   "bug_fix": false
+  },
+  {
+   "kind": "end to end",
+   "name": "check-real match, Recordings_261003",
+   "proves": "63 offsets, 0 failed; export carries the recording",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": false,
+   "bug_fix": false
+  },
+  {
+   "kind": "end to end",
+   "name": "check-real export and open, Recordings_261219",
+   "proves": "the merged app still opens and exports",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": false,
+   "bug_fix": false
+  },
+  {
+   "kind": "manual",
+   "name": "Python comparison, Recordings_261003, 63 pairs",
+   "proves": "62 within one frame; C047 -5.03 Python, +0.04 app, uncertain",
+   "result": "fail",
+   "evidence": null,
+   "proved_failing": false,
+   "bug_fix": false
+  },
+  {
+   "kind": "manual",
+   "name": "Python comparison, Recordings_261207, 9 pairs",
+   "proves": "5 within one frame; 4 unconfirmed pairs differ, shown uncertain",
+   "result": "fail",
+   "evidence": null,
+   "proved_failing": false,
+   "bug_fix": false
+  }
+ ],
+ "not_tested": [
+  {
+   "what": "Listening to real clips, C058 among them",
+   "reason": "human check"
+  },
+  {
+   "what": "Clock drift over long clips",
+   "reason": "the ticket lists it as not checked"
+  },
+  {
+   "what": "Menu, offset field, file panels and Find Files by mouse",
+   "reason": "the smoke run calls the same functions"
+  },
+  {
+   "what": "Matching a 16-channel camera sound",
+   "reason": "no such clip in the folders used for matching"
+  },
+  {
+   "what": "Matching 25 fps clips of Recordings_261219",
+   "reason": "the folder has no WAV files"
+  },
+  {
+   "what": "Settings before the first clip, saved through the window",
+   "reason": "tested on the document only"
+  }
+ ],
+ "commands": [
+  {
+   "command": "swift build --package-path app",
+   "exit_code": 0,
+   "commit": "df6af83",
+   "whole_suite": false
+  },
+  {
+   "command": "swift test --package-path app",
+   "exit_code": 0,
+   "commit": "df6af83",
+   "whole_suite": false
+  },
+  {
+   "command": "swift test --package-path app",
+   "exit_code": 0,
+   "commit": "df6af83",
+   "whole_suite": false
+  },
+  {
+   "command": "swift test --package-path app",
+   "exit_code": 0,
+   "commit": "df6af83",
+   "whole_suite": false
+  },
+  {
+   "command": "swift test --package-path app --filter MatchTests",
+   "exit_code": 0,
+   "commit": "df6af83",
+   "whole_suite": false
+  },
+  {
+   "command": "swift test --package-path app --filter OriginalsTests",
+   "exit_code": 0,
+   "commit": "df6af83",
+   "whole_suite": false
+  },
+  {
+   "command": "swift test --package-path app --filter ExportTests",
+   "exit_code": 0,
+   "commit": "df6af83",
+   "whole_suite": false
+  },
+  {
+   "command": "swift test --package-path app --filter SameFrameTests",
+   "exit_code": 0,
+   "commit": "df6af83",
+   "whole_suite": false
+  },
+  {
+   "command": "swift test --package-path app --filter DocumentTests",
+   "exit_code": 0,
+   "commit": "df6af83",
+   "whole_suite": false
+  },
+  {
+   "command": "swift test --package-path app --filter RelinkTests",
+   "exit_code": 0,
+   "commit": "df6af83",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/smoke.sh",
+   "exit_code": 0,
+   "commit": "df6af83",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/smoke.sh relink",
+   "exit_code": 0,
+   "commit": "df6af83",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/check-real.sh match",
+   "exit_code": 0,
+   "commit": "df6af83",
+   "whole_suite": false
+  },
+  {
+   "command": "BRAW_CLIPS=/Volumes/Untitled/Recordings_261219 app/scripts/check-real.sh export",
+   "exit_code": 0,
+   "commit": "df6af83",
+   "whole_suite": false
+  },
+  {
+   "command": "BRAW_CLIPS=/Volumes/Untitled/Recordings_261219 app/scripts/check-real.sh open",
+   "exit_code": 0,
+   "commit": "df6af83",
+   "whole_suite": false
+  },
+  {
+   "command": ".venv/bin/python -m unittest discover -s tests",
+   "exit_code": 0,
+   "commit": "df6af83",
+   "whole_suite": false
+  }
+ ],
+ "screenshots": [
+  {
+   "file": "walkthrough-15-timeline",
+   "claim": "Timeline with clips, before the sound checks",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-26-sound-matched",
+   "claim": "Each clip shows recording, offset and certainty",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-27-sound-failed",
+   "claim": "A failed measurement is named and keeps camera sound",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-28-sound-none",
+   "claim": "A clip without a recording is named",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-29-sound-corrected",
+   "claim": "Typed offset and picked recording are marked",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-30-sound-matched-again",
+   "claim": "After matching again the corrections are still there",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-37-sound-saved",
+   "claim": "A saved film opened again has the same sound",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-38-recording-missing",
+   "claim": "A moved recording is listed; the film is not played",
+   "sizes": [
+    "1280x800"
+   ]
+  }
+ ],
+ "journeys": [
+  {
+   "role": "owner",
+   "steps": [
+    {
+     "n": 1,
+     "caption": "Open a folder; clips show their recordings",
+     "screenshot": "walkthrough-26-sound-matched",
+     "before": null
+    },
+    {
+     "n": 2,
+     "caption": "A failed offset is shown in red",
+     "screenshot": "walkthrough-27-sound-failed",
+     "before": null
+    },
+    {
+     "n": 3,
+     "caption": "Type an offset or pick another recording",
+     "screenshot": "walkthrough-29-sound-corrected",
+     "before": null
+    },
+    {
+     "n": 4,
+     "caption": "Save the film and open it again",
+     "screenshot": "walkthrough-37-sound-saved",
+     "before": null
+    },
+    {
+     "n": 5,
+     "caption": "Find a recording that has moved",
+     "screenshot": "walkthrough-38-recording-missing",
+     "before": null
+    }
+   ]
+  }
+ ],
+ "changes": [
+  {
+   "file": "app/DESIGN.md",
+   "module": "docs",
+   "added": 13,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "text"
+  },
+  {
+   "file": "app/README.md",
+   "module": "docs",
+   "added": 45,
+   "removed": 2,
+   "risk": "low",
+   "risk_reason": "text"
+  },
+  {
+   "file": "app/Sources/EditorApp/AppDocument.swift",
+   "module": "app",
+   "added": 9,
+   "removed": 3,
+   "risk": "low",
+   "risk_reason": "small addition"
+  },
+  {
+   "file": "app/Sources/EditorApp/AppModel+Sound.swift",
+   "module": "app",
+   "added": 107,
+   "removed": 0,
+   "risk": "medium",
+   "risk_reason": "matching runs beside the window"
+  },
+  {
+   "file": "app/Sources/EditorApp/AppModel.swift",
+   "module": "app",
+   "added": 47,
+   "removed": 3,
+   "risk": "medium",
+   "risk_reason": "shared with ticket 0023"
+  },
+  {
+   "file": "app/Sources/EditorApp/ClipList.swift",
+   "module": "app",
+   "added": 6,
+   "removed": 2,
+   "risk": "low",
+   "risk_reason": "small addition"
+  },
+  {
+   "file": "app/Sources/EditorApp/DocumentViews.swift",
+   "module": "app",
+   "added": 13,
+   "removed": 3,
+   "risk": "low",
+   "risk_reason": "small addition"
+  },
+  {
+   "file": "app/Sources/EditorApp/ExportModel.swift",
+   "module": "app",
+   "added": 1,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "small addition"
+  },
+  {
+   "file": "app/Sources/EditorApp/Smoke.swift",
+   "module": "app",
+   "added": 6,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "small addition"
+  },
+  {
+   "file": "app/Sources/EditorApp/SmokeMatch.swift",
+   "module": "app",
+   "added": 75,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "small addition"
+  },
+  {
+   "file": "app/Sources/EditorApp/SmokeSound.swift",
+   "module": "app",
+   "added": 182,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "small addition"
+  },
+  {
+   "file": "app/Sources/EditorApp/SoundViews.swift",
+   "module": "app",
+   "added": 95,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "small addition"
+  },
+  {
+   "file": "app/Sources/EditorApp/TimelinePane.swift",
+   "module": "app",
+   "added": 1,
+   "removed": 1,
+   "risk": "low",
+   "risk_reason": "small addition"
+  },
+  {
+   "file": "app/Sources/EditorApp/Viewer.swift",
+   "module": "app",
+   "added": 6,
+   "removed": 2,
+   "risk": "low",
+   "risk_reason": "small addition"
+  },
+  {
+   "file": "app/Sources/EditorApp/ViewerPane.swift",
+   "module": "app",
+   "added": 1,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "small addition"
+  },
+  {
+   "file": "app/Sources/Engine/Composition.swift",
+   "module": "engine",
+   "added": 13,
+   "removed": 5,
+   "risk": "high",
+   "risk_reason": "the viewer and the export both take their sound from here"
+  },
+  {
+   "file": "app/Sources/Engine/Correlation.swift",
+   "module": "engine",
+   "added": 161,
+   "removed": 0,
+   "risk": "high",
+   "risk_reason": "the offset value; five real pairs differ from the Python tool"
+  },
+  {
+   "file": "app/Sources/Engine/Film.swift",
+   "module": "engine",
+   "added": 12,
+   "removed": 1,
+   "risk": "medium",
+   "risk_reason": "shared with ticket 0023"
+  },
+  {
+   "file": "app/Sources/Engine/FilmFile.swift",
+   "module": "engine",
+   "added": 98,
+   "removed": 4,
+   "risk": "low",
+   "risk_reason": "small addition"
+  },
+  {
+   "file": "app/Sources/Engine/MatchSound.swift",
+   "module": "engine",
+   "added": 55,
+   "removed": 0,
+   "risk": "medium",
+   "risk_reason": "reads sound on its own thread"
+  },
+  {
+   "file": "app/Sources/Engine/Matching.swift",
+   "module": "engine",
+   "added": 243,
+   "removed": 0,
+   "risk": "high",
+   "risk_reason": "port of the pairing rule; a wrong pair gives wrong sound"
+  },
+  {
+   "file": "app/Sources/Engine/Sound.swift",
+   "module": "engine",
+   "added": 257,
+   "removed": 0,
+   "risk": "medium",
+   "risk_reason": "where each recording is placed on the film"
+  },
+  {
+   "file": "app/Sources/Engine/SoundCheck.swift",
+   "module": "engine",
+   "added": 36,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "small addition"
+  },
+  {
+   "file": "app/Sources/Engine/Target.swift",
+   "module": "engine",
+   "added": 4,
+   "removed": 4,
+   "risk": "medium",
+   "risk_reason": "what an export may overwrite"
+  },
+  {
+   "file": "app/Sources/FilmDocuments/FilmDocument.swift",
+   "module": "docs",
+   "added": 13,
+   "removed": 6,
+   "risk": "low",
+   "risk_reason": "text"
+  },
+  {
+   "file": "app/Sources/TestClips/Recordings.swift",
+   "module": "tests",
+   "added": 59,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "test support"
+  },
+  {
+   "file": "app/Sources/TestClips/TestClips.swift",
+   "module": "tests",
+   "added": 12,
+   "removed": 5,
+   "risk": "low",
+   "risk_reason": "test support"
+  },
+  {
+   "file": "app/Sources/make-clips/SoundClips.swift",
+   "module": "tests",
+   "added": 22,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "test support"
+  },
+  {
+   "file": "app/Sources/make-clips/main.swift",
+   "module": "tests",
+   "added": 1,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "test support"
+  },
+  {
+   "file": "app/Tests/EngineTests/DocumentTests.swift",
+   "module": "tests",
+   "added": 1,
+   "removed": 1,
+   "risk": "low",
+   "risk_reason": "test support"
+  },
+  {
+   "file": "app/Tests/EngineTests/ExportSupport.swift",
+   "module": "tests",
+   "added": 38,
+   "removed": 24,
+   "risk": "low",
+   "risk_reason": "test support"
+  },
+  {
+   "file": "app/Tests/EngineTests/ExportTests.swift",
+   "module": "tests",
+   "added": 2,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "test support"
+  },
+  {
+   "file": "app/Tests/EngineTests/MatchTests.swift",
+   "module": "tests",
+   "added": 365,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "test support"
+  },
+  {
+   "file": "app/Tests/EngineTests/OneAtATime.swift",
+   "module": "tests",
+   "added": 6,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "test support"
+  },
+  {
+   "file": "app/Tests/EngineTests/OriginalsSoundTests.swift",
+   "module": "tests",
+   "added": 26,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "test support"
+  },
+  {
+   "file": "app/Tests/EngineTests/OriginalsTests.swift",
+   "module": "tests",
+   "added": 6,
+   "removed": 2,
+   "risk": "low",
+   "risk_reason": "test support"
+  },
+  {
+   "file": "app/Tests/EngineTests/PlaybackTests.swift",
+   "module": "tests",
+   "added": 2,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "test support"
+  },
+  {
+   "file": "app/Tests/EngineTests/SameFrameTests.swift",
+   "module": "tests",
+   "added": 2,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "test support"
+  },
+  {
+   "file": "app/Tests/EngineTests/SoundDocumentTests.swift",
+   "module": "tests",
+   "added": 196,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "test support"
+  },
+  {
+   "file": "app/scripts/check-real.sh",
+   "module": "scripts",
+   "added": 9,
+   "removed": 3,
+   "risk": "low",
+   "risk_reason": "new mode and a launch argument"
+  },
+  {
+   "file": "app/scripts/smoke.sh",
+   "module": "scripts",
+   "added": 6,
+   "removed": 3,
+   "risk": "low",
+   "risk_reason": "launch argument and five screenshot names"
+  }
+ ],
+ "problems": [
+  {
+   "problem": "C058 was 11 frames off; C084 earlier 8 s off",
+   "cause": "Rhythm and one loud moment outweighed the rest",
+   "fix": "Whitened correlation over all offsets with enough overlap",
+   "commit": "47793a8"
+  },
+  {
+   "problem": "C047 was placed where 0.2 s overlap",
+   "cause": "No least overlap",
+   "fix": "At least 10 s or half the shorter; still uncertain",
+   "commit": "47793a8"
+  },
+  {
+   "problem": "Wrong offsets showed certainty 100 percent",
+   "cause": "Certainty described the pairing only",
+   "fix": "Held at 25 where the peak is under twice the next",
+   "commit": "47793a8"
+  },
+  {
+   "problem": "Six confirmed offsets show as uncertain",
+   "cause": "Their peak is 1.2 to 1.9 times the next",
+   "fix": "Kept: a needless warning costs a listen",
+   "commit": "4934aa7"
+  },
+  {
+   "problem": "Matching 261003 once took 230 s",
+   "cause": "Unoptimised loops over every lag, load above 40",
+   "fix": "Accelerate",
+   "commit": "4934aa7"
+  },
+  {
+   "problem": "Recordings_261207: wrong or missing recordings for some clips",
+   "cause": "Pairing goes by length and order",
+   "fix": "Not changed; reported for a decision",
+   "commit": "4934aa7"
+  },
+  {
+   "problem": "Tests could hang for minutes",
+   "cause": "Test helpers blocked the threads of Swift tasks",
+   "fix": "Reads on their own thread; heavy and real-time tests one at a time",
+   "commit": "81e9846"
+  },
+  {
+   "problem": "The app hung at launch in smoke and check-real",
+   "cause": "Probably the macOS question to reopen windows",
+   "fix": "Launch argument, except in the crash and restore runs",
+   "commit": "97be303"
+  },
+  {
+   "problem": "Own export check once read likeness 0.875",
+   "cause": "Not explained; the check then compared one lag only",
+   "fix": "Best lag, compared with camera; 0.99 since",
+   "commit": "8e01e47"
+  }
+ ],
+ "videos": [],
+ "traces": [
+  {
+   "test": "Python comparison, Recordings_261003, 63 pairs",
+   "file": "traces/python-comparison.txt",
+   "retried": false
+  },
+  {
+   "test": "Python comparison, Recordings_261207, 9 pairs",
+   "file": "traces/python-comparison.txt",
+   "retried": false
+  }
+ ],
+ "coverage": null,
+ "pdf": null,
+ "rounds": [],
+ "diagrams": [
+  {
+   "title": "Modules",
+   "text": "flowchart LR\n  Doc[FilmDocuments: the file] --> File[Engine: film file]\n  App[EditorApp: model and views] --> Doc\n  App --> Match[Engine: matching]\n  Match --> Corr[Engine: correlation]\n  App --> Film[Engine: film edits]\n  Film --> Sound[Engine: sound settings]\n  Comp[Engine: composition] --> Sound\n  Viewer[EditorApp: viewer] --> Comp\n  Export[Engine: export] --> Comp\n  classDef changed fill:#fff3bf,stroke:#b38600\n  class App,Match,Corr,Film,Sound,Comp,Viewer,Doc,File changed\n  subgraph Legend\n    L[changed]:::changed\n  end"
+  },
+  {
+   "title": "From folder to sound",
+   "text": "sequenceDiagram\n  participant A as App\n  participant M as Matching\n  participant F as Film\n  participant C as Composition\n  A->>M: clips and recordings\n  M-->>A: recording and offset, or failed\n  A->>F: sound edit\n  A->>C: build\n  C->>F: used sound per clip"
+  }
+ ]
+}

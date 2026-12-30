@@ -57,13 +57,21 @@ public func composition(for film: Film) async throws -> FilmComposition {
                                  duration: film.rate.time(ofFrame: segment.count))
         try video.insertTimeRange(source, of: picture, at: at)
 
-        if let sound = try await asset.loadTracks(withMediaType: .audio).first {
+        func soundTrack() -> AVMutableCompositionTrack? {
+            audio = audio ?? composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)
+            return audio
+        }
+        if let used = film.sounds.used(for: segment.clip.url) {
+            // The recording takes the place of the camera sound.
+            let wanted = CMTimeRange(start: film.rate.time(ofFrame: segment.start), duration: source.duration)
+            if let piece = try await recordingPiece(used, for: wanted, of: segment.clip, bytes: film.sounds.bytes[used.recording]) {
+                try soundTrack()?.insertTimeRange(piece.range, of: piece.track, at: at + piece.delay)
+                withExtendedLifetime(piece.asset) {}
+            }
+        } else if let sound = try await asset.loadTracks(withMediaType: .audio).first {
             let available = CMTimeRangeGetIntersection(source, otherRange: try await sound.load(.timeRange))
             if available.duration.seconds > 0 {
-                if audio == nil {
-                    audio = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)
-                }
-                try audio?.insertTimeRange(available, of: sound, at: at + (available.start - source.start))
+                try soundTrack()?.insertTimeRange(available, of: sound, at: at + (available.start - source.start))
             }
         }
 

@@ -57,8 +57,12 @@ struct OriginalsTests {
             let output = AVAssetReaderTrackOutput(track: track, outputSettings: nil)
             reader.add(output)
             #expect(reader.startReading())
-            var samples = 0
-            while output.copyNextSampleBuffer() != nil { samples += 1 }
+            nonisolated(unsafe) let reading = (reader, output)  // used by one thread at a time
+            let samples = try await onOwnThread {
+                var samples = 0
+                while reading.1.copyNextSampleBuffer() != nil { samples += 1 }
+                return samples
+            }
             #expect(samples > 0 && reader.status == .completed)
         }
 

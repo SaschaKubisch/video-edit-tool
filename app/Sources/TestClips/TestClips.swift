@@ -26,8 +26,9 @@ public enum TestClips {
     /// ProRes 422 in a .mov, H.264 in a .mp4, Rec.709 tags. `sound` gives one loudness
     /// (0 to 1) per channel: each channel holds a tone of 480 Hz at 48 kHz, linear PCM.
     /// With `moving`, a white bar also moves across, so that no two frames look alike.
+    /// `track` gives the samples of one channel at 48 kHz instead of the tones.
     public static func write(to url: URL, frames: Int, width: Int, height: Int, fps: Int,
-                             edges: Bool = false, sound: [Double] = [], moving: Bool = false) async throws {
+                             edges: Bool = false, sound: [Double] = [], moving: Bool = false, track: [Float]? = nil) async throws {
         try? FileManager.default.removeItem(at: url)
         let mp4 = url.pathExtension.lowercased() == "mp4"
         let writer = try AVAssetWriter(outputURL: url, fileType: mp4 ? .mp4 : .mov)
@@ -47,13 +48,14 @@ public enum TestClips {
             kCVPixelBufferHeightKey as String: height,
         ])
         writer.add(input)
-        let samples = sound.isEmpty ? nil : try soundInput(channels: sound.count)
+        let channels = track == nil ? sound.count : 1
+        let samples = channels == 0 ? nil : try soundInput(channels: channels)
         if let samples { writer.add(samples.0) }
         guard writer.startWriting() else { throw writer.error ?? Failed(what: "cannot write \(url.path)") }
         writer.startSession(atSourceTime: .zero)
         // The sound goes in first, whole: the clips are a few seconds long.
         if let samples {
-            let buffer = try tone(sound, count: frames * 48000 / fps, format: samples.1)
+            let buffer = try tone(sound, track: track, count: frames * 48000 / fps, format: samples.1)
             guard samples.0.append(buffer) else { throw writer.error ?? Failed(what: "cannot append sound") }
             samples.0.markAsFinished()
         }
@@ -109,10 +111,15 @@ public enum TestClips {
         return (input, format)
     }
 
-    private static func tone(_ sound: [Double], count: Int, format: CMAudioFormatDescription) throws -> CMSampleBuffer {
+    private static func tone(_ sound: [Double], track: [Float]?, count: Int,
+                             format: CMAudioFormatDescription) throws -> CMSampleBuffer {
         var values = [Int16]()
-        values.reserveCapacity(count * sound.count)
+        values.reserveCapacity(count * max(sound.count, 1))
         for index in 0..<count {
+            if let track {
+                values.append(Int16(max(-1, min(1, index < track.count ? track[index] : 0)) * 32767))
+                continue
+            }
             let wave = sin(Double(index) * 2 * .pi * 480 / 48000)
             for loudness in sound { values.append(Int16(wave * loudness * 32767)) }
         }

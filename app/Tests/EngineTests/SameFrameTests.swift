@@ -36,6 +36,7 @@ private func atBorder(_ grid: [SIMD3<Int>], _ index: Int) -> Bool {
     }
 }
 
+extension OneAtATime {
 /// Invariant I2: a frame from the export is the same frame as in the viewer's composition.
 struct SameFrameTests {
     init() { registerProfessionalFormats() }
@@ -107,4 +108,5 @@ struct SameFrameTests {
         #expect(!fills(width: 4096, height: 2160, in: FrameSize(width: 1080, height: 1920)))
         #expect(!fills(width: 3840, height: 2160, in: FrameSize(width: 4096, height: 2160)))
     }
+}
 }
