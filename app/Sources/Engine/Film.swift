@@ -69,6 +69,7 @@ public struct Film: Equatable, Sendable {
             sounds = book
         case .relink(let missing, let file):
             segments = try relinked(segments, missing, to: file)
+            sounds.moveClip(missing, to: file.url)
         }
     }
 

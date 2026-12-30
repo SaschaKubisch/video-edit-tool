@@ -22,6 +22,37 @@ public enum FilmFile {
         let rate: Rate?
         let clips: [Source]
         let segments: [Piece]
+        /// The sound of the clips; missing when nothing is known about any.
+        let sounds: [ClipEntry]?
+    }
+
+    private struct ClipEntry: Codable {
+        /// The clip's file.
+        let clip: String
+        /// What matching found, missing when the clip has no recording.
+        let match: Match?
+        /// What was set by hand.
+        let hand: Hand?
+    }
+
+    private struct Recording: Codable {
+        let path: String
+        let bytes: Int64?
+    }
+
+    /// Of `offset` and `failed` exactly one is there: a failed measurement is never 0.
+    private struct Match: Codable {
+        let recording: Recording
+        let offset: Double?
+        let failed: String?
+        let certainty: Double
+    }
+
+    private struct Hand: Codable {
+        let recording: Recording
+        let offset: Double?
+        let failed: String?
+        let typed: Double?
     }
 
     private struct Size: Codable {
@@ -50,7 +81,8 @@ public enum FilmFile {
         let count: Int
     }
 
-    public static func data(for film: Film?) throws -> Data {
+    /// `loose` is the sound set before the first clip, saved with a film that has no clips.
+    public static func data(for film: Film?, loose: SoundBook = SoundBook()) throws -> Data {
         var clips: [Clip] = []
         let segments = (film?.segments ?? []).map { segment in
             let index = clips.firstIndex(of: segment.clip) ?? {
@@ -67,7 +99,7 @@ public enum FilmFile {
                 Source(path: $0.url.path, bytes: $0.bytes, frames: $0.frameCount, width: $0.width,
                        height: $0.height, sound: $0.hasAudio)
             },
-            segments: segments)
+            segments: segments, sounds: entries(film?.sounds ?? loose))
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         return try encoder.encode(content)
@@ -76,6 +108,15 @@ public enum FilmFile {
     /// The film in the data, nil for a film without clips. The clips are not looked for here:
     /// see `missingClips`. The film is built with the engine's edit operations.
     public static func film(from data: Data) throws -> Film? {
+        try content(of: data).film
+    }
+
+    /// The sound a film without clips was saved with.
+    public static func looseSounds(from data: Data) throws -> SoundBook {
+        try content(of: data).loose
+    }
+
+    static func content(of data: Data) throws -> (film: Film?, loose: SoundBook) {
         let decoder = JSONDecoder()
         guard let header = try? decoder.decode(Header.self, from: data), header.format == format,
               header.version >= 1
@@ -96,9 +137,10 @@ public enum FilmFile {
                 + "It was left as it is.")
         }
 
+        let sounds = try book(content.sounds ?? [])
         guard let rate = content.rate else {
             guard content.segments.isEmpty else { throw Failure("The film file is damaged and cannot be read.") }
-            return nil
+            return (nil, sounds)
         }
         guard rate.frames > 0, rate.seconds > 0 else { throw Failure("The film file names no frame rate.") }
         var film = Film(rate: FrameRate(rate.frames, rate.seconds))
@@ -112,7 +154,59 @@ public enum FilmFile {
                             width: source.width, height: source.height, hasAudio: source.sound, bytes: source.bytes)
             try film.apply(.append(clip, start: piece.start, count: piece.count))
         }
-        return film
+        try film.apply(.sounds(sounds))
+        return (film, SoundBook())
+    }
+
+    private static func entries(_ book: SoundBook) -> [ClipEntry]? {
+        func recording(_ url: URL) -> Recording { Recording(path: url.path, bytes: book.bytes[url]) }
+        func offset(_ measured: MeasuredOffset) -> (Double?, String?) {
+            switch measured {
+            case .seconds(let seconds): (seconds, nil)
+            case .failed(let reason): (nil, reason)
+            }
+        }
+        let entries = book.clips.sorted { $0.key.path < $1.key.path }.map { clip, sound in
+            ClipEntry(
+                clip: clip.path,
+                match: sound.match.map {
+                    Match(recording: recording($0.recording), offset: offset($0.measured).0,
+                          failed: offset($0.measured).1, certainty: $0.certainty)
+                },
+                hand: sound.hand.map {
+                    Hand(recording: recording($0.recording), offset: offset($0.measured).0,
+                         failed: offset($0.measured).1, typed: $0.typed)
+                })
+        }
+        return entries.isEmpty ? nil : entries
+    }
+
+    private static func book(_ entries: [ClipEntry]) throws -> SoundBook {
+        var clips: [URL: ClipSound] = [:], bytes: [URL: Int64] = [:]
+        func url(_ recording: Recording) -> URL {
+            let url = URL(fileURLWithPath: recording.path)
+            bytes[url] = recording.bytes
+            return url
+        }
+        func measured(_ offset: Double?, _ failed: String?) throws -> MeasuredOffset {
+            switch (offset, failed) {
+            case (let seconds?, nil): .seconds(seconds)
+            case (nil, let reason?): .failed(reason)
+            default: throw Failure("The film file is damaged and cannot be read.")
+            }
+        }
+        for entry in entries {
+            clips[URL(fileURLWithPath: entry.clip)] = ClipSound(
+                match: try entry.match.map {
+                    SoundMatch(recording: url($0.recording), measured: try measured($0.offset, $0.failed),
+                               certainty: $0.certainty)
+                },
+                hand: try entry.hand.map {
+                    HandSound(recording: url($0.recording), measured: try measured($0.offset, $0.failed),
+                              typed: $0.typed)
+                })
+        }
+        return SoundBook(clips: clips, bytes: bytes)
     }
 
     /// The first field of `file` that `known` does not have, at any depth.

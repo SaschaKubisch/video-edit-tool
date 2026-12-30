@@ -21,6 +21,11 @@ public struct ClipSound: Equatable, Sendable {
     public fileprivate(set) var match: SoundMatch?
     public fileprivate(set) var hand: HandSound?
 
+    init(match: SoundMatch? = nil, hand: HandSound? = nil) {
+        self.match = match
+        self.hand = hand
+    }
+
     public var recording: URL? { hand?.recording ?? match?.recording }
     public var measured: MeasuredOffset? { hand?.measured ?? match?.measured }
     /// The offset in use: nil when there is no recording or no measurement and nothing typed.
@@ -46,13 +51,24 @@ public enum SoundEdit: Sendable {
     case type(clip: URL, offset: Double)
     /// Drops what was set by hand.
     case backToMatch(clip: URL)
+    /// A recording that moved: every clip that used the file at `missing` uses `file`, which
+    /// must have the recording's name and size.
+    case relink(missing: URL, file: URL)
 }
 
 /// The sound of every clip that was looked at, by the clip's file.
 public struct SoundBook: Equatable, Sendable {
     public private(set) var clips: [URL: ClipSound] = [:]
+    /// The size in bytes of each recording a clip refers to, to know the file again.
+    public private(set) var bytes: [URL: Int64] = [:]
 
     public init() {}
+
+    /// A book as a film's file holds it.
+    init(clips: [URL: ClipSound], bytes: [URL: Int64]) {
+        self.clips = clips
+        self.bytes = bytes
+    }
 
     public subscript(clip: URL) -> ClipSound? { clips[clip] }
 
@@ -65,7 +81,57 @@ public struct SoundBook: Equatable, Sendable {
     /// The recordings the film takes sound from.
     public var recordings: [URL] { clips.keys.compactMap { used(for: $0)?.recording } }
 
+    /// Every recording that is named, whether the film takes sound from it or not.
+    public var referenced: [URL] {
+        clips.values.flatMap { [$0.match?.recording, $0.hand?.recording] }.compactMap { $0 }
+    }
+
+    public var hasHandSettings: Bool { clips.values.contains { $0.hand != nil } }
+
     public mutating func apply(_ edit: SoundEdit) throws {
+        try change(edit)
+        // Each size is that of the file when it was last chosen or matched.
+        switch edit {
+        case .matched(let found): found.values.forEach { $0.map { note($0.recording) } }
+        case .choose(_, let recording, _): note(recording)
+        case .relink(_, let file): note(file)
+        case .type, .backToMatch: break
+        }
+        let kept = Set(referenced)
+        bytes = bytes.filter { kept.contains($0.key) }
+    }
+
+    private mutating func note(_ recording: URL) {
+        if let size = fileBytes(recording) { bytes[recording] = size }
+    }
+
+    /// The sound of a clip goes with it to its new place.
+    mutating func moveClip(_ old: URL, to new: URL) {
+        guard old != new, let sound = clips.removeValue(forKey: old) else { return }
+        clips[new] = sound
+    }
+
+    private mutating func relinkRecording(_ missing: URL, to file: URL) throws {
+        guard referenced.contains(missing) else {
+            throw Failure("No clip has the recording \(missing.lastPathComponent).")
+        }
+        if let reason = misfit(file, name: missing.lastPathComponent, bytes: bytes[missing]) {
+            throw Failure("\(file.lastPathComponent) \(reason).")
+        }
+        func moved(_ url: URL) -> URL { url == missing ? file : url }
+        for (clip, sound) in clips {
+            if let match = sound.match {
+                clips[clip]?.match = SoundMatch(recording: moved(match.recording), measured: match.measured,
+                                                certainty: match.certainty)
+            }
+            if let hand = sound.hand {
+                clips[clip]?.hand = HandSound(recording: moved(hand.recording), measured: hand.measured,
+                                              typed: hand.typed)
+            }
+        }
+    }
+
+    private mutating func change(_ edit: SoundEdit) throws {
         switch edit {
         case .matched(let found):
             for (clip, match) in found { clips[clip, default: ClipSound()].match = match }
@@ -81,6 +147,8 @@ public struct SoundBook: Equatable, Sendable {
             clips[clip]?.hand = HandSound(recording: recording, measured: measured, typed: offset)
         case .backToMatch(let clip):
             clips[clip]?.hand = nil
+        case .relink(let missing, let file):
+            try relinkRecording(missing, to: file)
         }
     }
 }
@@ -99,7 +167,12 @@ struct RecordingPiece {
 /// Video time t sounds as recording time t + offset. Where the recording starts later or
 /// ends earlier than the piece there is silence, as in the Python tool; nil when it does
 /// not reach the piece at all.
-func recordingPiece(_ used: UsedSound, for source: CMTimeRange, of clip: Clip) async throws -> RecordingPiece? {
+func recordingPiece(_ used: UsedSound, for source: CMTimeRange, of clip: Clip,
+                    bytes: Int64? = nil) async throws -> RecordingPiece? {
+    // Another file at the recording's place must not be heard in its stead.
+    if let bytes, let size = fileBytes(used.recording), size != bytes {
+        throw Failure("\(used.recording.lastPathComponent) is not the recording of \(clip.name): another file size.")
+    }
     let asset = AVURLAsset(url: used.recording, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
     guard let track = try? await asset.loadTracks(withMediaType: .audio).first else {
         throw Failure("\(used.recording.lastPathComponent) cannot be read. It holds the sound of \(clip.name).")
@@ -110,4 +183,75 @@ func recordingPiece(_ used: UsedSound, for source: CMTimeRange, of clip: Clip) a
     let range = CMTimeRangeGetIntersection(wanted, otherRange: whole)
     guard range.duration.seconds > 0 else { return nil }
     return RecordingPiece(asset: asset, track: track, range: range, delay: range.start - wanted.start)
+}
+
+private func fileBytes(_ url: URL) -> Int64? {
+    // A fresh URL: a URL remembers what it once read about its file.
+    let fresh = URL(fileURLWithPath: url.path).resolvingSymlinksInPath()
+    return (try? fresh.resourceValues(forKeys: [.fileSizeKey]))?.fileSize.map(Int64.init)
+}
+
+/// Why `file` is not the recording with that name and size, or nil when it is. Names are
+/// compared without regard to upper and lower case, as macOS does.
+private func misfit(_ file: URL, name: String, bytes: Int64?) -> String? {
+    if file.lastPathComponent.compare(name, options: .caseInsensitive) != .orderedSame { return "has another name" }
+    guard let size = fileBytes(file) else { return "cannot be read" }
+    if let bytes, size != bytes {
+        return "has another file size: \(size) bytes, the film's recording has \(bytes)"
+    }
+    return nil
+}
+
+/// A recording the film plays from whose file is not where the film expects it, and why.
+public struct MissingRecording: Equatable, Identifiable, Sendable {
+    public let url: URL
+    public let bytes: Int64?
+    public let reason: String
+
+    public var id: URL { url }
+    public var name: String { url.lastPathComponent }
+}
+
+/// The recordings of the film's clips whose files are gone or are not the recorded ones.
+public func missingRecordings(of film: Film) -> [MissingRecording] {
+    var seen: Set<URL> = []
+    return film.clips.compactMap { clip in
+        guard let used = film.sounds.used(for: clip.url), seen.insert(used.recording).inserted else { return nil }
+        let url = used.recording, bytes = film.sounds.bytes[url]
+        let folder = url.deletingLastPathComponent().path
+        if fileBytes(url) == nil {
+            return MissingRecording(url: url, bytes: bytes, reason: "Not found in \(folder).")
+        }
+        return misfit(url, name: url.lastPathComponent, bytes: bytes).map {
+            MissingRecording(url: url, bytes: bytes, reason: "The file in \(folder) \($0).")
+        }
+    }
+}
+
+/// What a search of a folder gave for missing recordings.
+public struct RecordingSearch: Sendable {
+    public struct Found: Sendable {
+        public let missing: URL
+        public let file: URL
+    }
+
+    public var found: [Found] = []
+    public var refused: [MissingRecording] = []
+}
+
+/// Looks for the recordings by name directly in `folder`, which may be a link. Only reads.
+public func findRecordings(_ missing: [MissingRecording], in folder: URL) throws -> RecordingSearch {
+    let files = try recordingFiles(in: folder.resolvingSymlinksInPath())
+    var search = RecordingSearch()
+    for recording in missing {
+        let named = files.filter { $0.lastPathComponent.compare(recording.name, options: .caseInsensitive) == .orderedSame }
+        guard let file = named.first(where: { $0.lastPathComponent == recording.name }) ?? named.first else { continue }
+        if let reason = misfit(file, name: recording.name, bytes: recording.bytes) {
+            search.refused.append(MissingRecording(url: recording.url, bytes: recording.bytes,
+                reason: "\(file.lastPathComponent) in \(folder.lastPathComponent) \(reason)."))
+        } else {
+            search.found.append(RecordingSearch.Found(missing: recording.url, file: file))
+        }
+    }
+    return search
 }

@@ -64,7 +64,7 @@ public func composition(for film: Film) async throws -> FilmComposition {
         if let used = film.sounds.used(for: segment.clip.url) {
             // The recording takes the place of the camera sound.
             let wanted = CMTimeRange(start: film.rate.time(ofFrame: segment.start), duration: source.duration)
-            if let piece = try await recordingPiece(used, for: wanted, of: segment.clip) {
+            if let piece = try await recordingPiece(used, for: wanted, of: segment.clip, bytes: film.sounds.bytes[used.recording]) {
                 try soundTrack()?.insertTimeRange(piece.range, of: piece.track, at: at + piece.delay)
                 withExtendedLifetime(piece.asset) {}
             }

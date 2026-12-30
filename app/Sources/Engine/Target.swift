@@ -30,7 +30,7 @@ public func refusal(for target: URL, of film: Film, protecting protected: [URL] 
     guard files.fileExists(atPath: folder.path, isDirectory: &isFolder), isFolder.boolValue else {
         return "The folder \(folder.path) does not exist."
     }
-    return originalsRefusal(for: target, clips: film.clips.map(\.url) + film.sounds.recordings, protecting: protected)
+    return originalsRefusal(for: target, clips: film.clips.map(\.url) + film.sounds.referenced, protecting: protected)
 }
 
 /// The part of the rule that holds for every file the app writes, the export and the film

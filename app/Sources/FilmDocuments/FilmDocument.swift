@@ -11,6 +11,8 @@ public final class FilmDocument: NSDocument {
     public nonisolated static let fileExtension = "videoedit"
 
     public var film: Film?
+    /// The sound set before the film's first clip; after that the film holds it.
+    public var looseSounds = SoundBook()
     /// Folders that hold originals besides those the rule finds: the app gives the open one.
     public var protected: () -> [URL] = { [] }
     /// The window asks for these; the app gives them.
@@ -41,20 +43,23 @@ public final class FilmDocument: NSDocument {
     // NSDocument reads and writes on the main thread unless asked otherwise, which this
     // class does not ask for.
     public nonisolated override func data(ofType typeName: String) throws -> Data {
-        try MainActor.assumeIsolated { try FilmFile.data(for: film) }
+        try MainActor.assumeIsolated { try FilmFile.data(for: film, loose: looseSounds) }
     }
 
     public nonisolated override func read(from data: Data, ofType typeName: String) throws {
-        let read: Film?
+        let read: (film: Film?, loose: SoundBook)
         do {
-            read = try FilmFile.film(from: data)
+            read = (try FilmFile.film(from: data), try FilmFile.looseSounds(from: data))
         } catch {
             // AppKit words its own alert; the reason is what it keeps of ours.
             throw NSError(domain: "local.video-edit", code: 2, userInfo: [
                 NSLocalizedDescriptionKey: describe(error), NSLocalizedFailureReasonErrorKey: describe(error),
             ])
         }
-        MainActor.assumeIsolated { film = read }
+        MainActor.assumeIsolated {
+            film = read.film
+            looseSounds = read.loose
+        }
     }
 
     private var answer: ((Bool) -> Void)?
@@ -93,6 +98,7 @@ public final class FilmDocument: NSDocument {
         let copy = FilmDocument()
         copy.fileType = Self.type
         copy.film = film
+        copy.looseSounds = looseSounds
         copy.displayName = "\(displayName ?? "Untitled") copy"
         NSDocumentController.shared.addDocument(copy)
         copy.makeWindowControllers()
@@ -101,7 +107,7 @@ public final class FilmDocument: NSDocument {
     }
 
     /// No clips and no file: nothing in it that could be lost.
-    public var isBlank: Bool { film == nil && fileURL == nil }
+    public var isBlank: Bool { film == nil && fileURL == nil && !looseSounds.hasHandSettings }
 
     public override func makeWindowControllers() {
         Self.makeWindows?(self)
@@ -110,7 +116,8 @@ public final class FilmDocument: NSDocument {
     /// Why the film may not be written to `url`, or nil when it may. A link is followed: the
     /// folder it is in and the folder it leads into both count.
     public func refusal(for url: URL) -> String? {
-        let clips = film?.clips.map(\.url) ?? []
+        // The folders of the clips and of the recordings.
+        let clips = (film?.clips.map(\.url) ?? []) + (film?.sounds.referenced ?? []) + looseSounds.referenced
         let protected = protected()
         return originalsRefusal(for: url, clips: clips, protecting: protected)
             ?? originalsRefusal(for: url.resolvingSymlinksInPath(), clips: clips, protecting: protected)
