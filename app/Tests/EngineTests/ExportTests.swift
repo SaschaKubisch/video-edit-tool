@@ -3,6 +3,7 @@ import Testing
 import TestClips
 @testable import Engine
 
+extension OneAtATime {
 struct ExportTests {
     init() { registerProfessionalFormats() }
 
@@ -306,4 +307,5 @@ struct ExportTests {
         #expect(placed == 31 && written.frames == placed)
         #expect(written.width == 3840 && written.height == 2160)
     }
+}
 }

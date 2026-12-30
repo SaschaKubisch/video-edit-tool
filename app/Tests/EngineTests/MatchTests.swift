@@ -24,8 +24,8 @@ private let first = [1.5, 2.7, 4.1, 5.4]
 private let second = [1.9, 2.4, 3.3, 5.0, 6.6]
 private let third = [1.2, 3.9, 4.6, 6.1]
 
-/// One test at a time: the helpers that read a file back block their thread.
-@Suite(.serialized) struct MatchTests {
+extension OneAtATime {
+struct MatchTests {
     init() { registerProfessionalFormats() }
 
     @Test(arguments: [1.237, -0.8])
@@ -131,6 +131,7 @@ private let third = [1.2, 3.9, 4.6, 6.1]
         #expect(alignInOrder(durationCost(videos: [10, 30], recordings: [30, 10]), skipPenalty: 6).count == 1)
     }
 }
+}
 
 /// A clip of 2 s whose camera sound is a steady tone, so that it cannot be taken for the
 /// recording.
@@ -170,7 +171,7 @@ private func expectSound(_ film: Film, _ stretches: [(Double, Double, Double)],
     }
 }
 
-extension MatchTests {
+extension OneAtATime.MatchTests {
     /// The tone is at 1.0 to 1.5 s of the recording: at 1.0 - offset of the clip.
     @Test(arguments: [(0.5, 0.5), (-0.5, 1.5)])
     func theFilmCarriesTheRecordingAtItsOffset(offset: Double, at: Double) async throws {
@@ -252,7 +253,7 @@ extension MatchTests {
     }
 }
 
-extension MatchTests {
+extension OneAtATime.MatchTests {
     /// Invariant I3: the sound changes through edit operations of the film, and what was set
     /// by hand is there after a second matching run.
     @Test func aCorrectionByHandSurvivesMatchingAgain() async throws {
