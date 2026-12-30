@@ -15,7 +15,7 @@ private let leastOverlapSeconds = 10.0
 /// Peaks of the sound closer than this are one peak.
 private let samePeakSeconds = 0.05
 /// How many times the next peak the highest one must be for its offset to count as clear. On
-/// real clips, offsets that nothing else confirmed reached 1.4 times the next; 60 of 66
+/// real clips, offsets that nothing else confirmed reached 1.4 times the next; 61 of 67
 /// confirmed ones were above 2.
 private let clearPeak = 2.0
 
