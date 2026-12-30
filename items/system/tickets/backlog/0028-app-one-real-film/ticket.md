@@ -50,6 +50,8 @@ HUMAN CHECK
 - 0025-app-colour-per-clip — Colours per clip (needs the look)
 - 0026-app-sound-levels — Sound levels and fades (needs even loudness)
 - 0027-app-screen-recordings — Screen recordings (needs mixed clips)
+- 0029-app-rare-failures — Find two rare failures (needs a dependable export)
+- 0030-app-pair-by-sound — Pair by sound (needs the right recordings)
 
 ## Out of scope for this slice
 

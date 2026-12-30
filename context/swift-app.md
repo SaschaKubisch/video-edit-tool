@@ -11,6 +11,7 @@ Recorded on 29 December 2026 from the user's answers. Where this file and `conte
 - A new film is 3840 x 2160. The size can be changed per film.
 - A 4096x2160 clip fills the 3840x2160 frame with its sides cropped equally. 4096x1720 clips are shown whole, with bars.
 - The frame rate of a film follows its clips. The user's clips since 16 October 2026 and all finished films checked run at 25; clips of early October run at 29.97.
+- A clip with an uncertain sound match plays its camera sound until the user confirms the recording. Settled on 30 December 2026, ticket 0030.
 - Voice input comes from system dictation or Superwhisper. The app has no speech code.
 - The order: test `.braw`, edit by hand, edit in words, automatic first cut, words on the film, more pictures.
 
