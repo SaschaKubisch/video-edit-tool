@@ -19,6 +19,13 @@ BRAW_CLIPS=FOLDER app/scripts/check-real.sh match      # match the sound of real
 Some tests use Blackmagic's sample clips and are shown as skipped where those are not
 installed.
 
+Blackmagic's format reader runs in a process of its own. A `.braw` opened just as the last one
+is closed is sometimes turned away by it (error -16504, "Peer connection was rejected by the
+listener" in the system log), in 8 of 3164 opens measured in ticket 0029. The viewer and the
+export then open the clip once more, for that error only, and say so in the log
+(`subsystem == "local.video-edit"`). A file that was read before and still does not open is not
+called damaged; the reason's second line holds the system's error codes.
+
 ## The timeline
 
 "Add to Timeline" (or E) puts the whole chosen clip at the end of the film. The first clip sets
