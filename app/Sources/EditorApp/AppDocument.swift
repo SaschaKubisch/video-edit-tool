@@ -122,6 +122,7 @@ extension AppModel {
     func checkClips() {
         guard let film, let document else { return }
         missing = film.clips.map { MissingClip(clip: $0, reason: "Looking for the file.") }
+        lostRecordings = missingRecordings(of: film)
         Task {
             let found = await missingClips(of: film)
             guard self.document === document else { return }
@@ -135,7 +136,7 @@ extension AppModel {
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
         panel.prompt = "Find"
-        panel.message = "Choose the folder that holds the missing clips. Nothing in it is changed."
+        panel.message = "Choose the folder that holds the missing files. Nothing in it is changed."
         if panel.runModal() == .OK, let url = panel.url { Task { await findMissing(in: url) } }
     }
 
@@ -150,8 +151,13 @@ extension AppModel {
                 missing.removeAll { $0.id == found.missing.url }
             }
             missing = missing.map { clip in search.refused.first { $0.id == clip.id } ?? clip }
-            searchNotice = search.found.isEmpty && search.refused.isEmpty
-                ? "No file with the name of a missing clip is in \(folder.lastPathComponent)." : nil
+            // Then the recordings: those of the clips just found are the film's now.
+            let recordings = try findRecordings(lostRecordings, in: folder)
+            for found in recordings.found { try editSound(.relink(missing: found.missing, file: found.file)) }
+            lostRecordings = lostRecordings.map { lost in recordings.refused.first { $0.id == lost.id } ?? lost }
+            let nothing = search.found.isEmpty && search.refused.isEmpty && recordings.found.isEmpty
+                && recordings.refused.isEmpty
+            searchNotice = nothing ? "No file with a missing name is in \(folder.lastPathComponent)." : nil
         } catch {
             searchNotice = describe(error)
         }

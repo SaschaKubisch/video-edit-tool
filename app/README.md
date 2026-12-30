@@ -38,7 +38,9 @@ it or quit; until then macOS keeps its copy in `~/Library/Autosave Information`.
 holds one film: opening another takes its place.
 
 - The file (JSON) holds what was chosen: the size, the frame rate, the segments and, of each
-  clip, its path, length, picture size, file size and whether it has sound. It holds a format
+  clip, its path, length, picture size, file size and whether it has sound. Of the sound it
+  holds, per clip, the recording's path and size in bytes, what matching found (the offset, or
+  why the measurement failed, and the certainty) and what was set by hand. It holds a format
   version. A file of a newer version, or with a field this version does not know, is refused
   and left as it is. A ticket that adds something to the film adds it to the file
   (`FilmFile.swift`); `everyStoredPropertyOfAFilmIsOneTheFileKnows` fails until it does.
@@ -48,11 +50,17 @@ holds one film: opening another takes its place.
 - Clips that are gone are listed above the timeline. The film can still be changed and saved,
   but not played or exported. "Find Clips" takes a folder; a file in it is accepted when its
   name, length, picture size and file size fit. Subfolders are not searched.
+- A recording the film plays from is listed the same way when it is gone or when another file
+  is in its place. A file of the chosen folder is taken when its name and size in bytes fit.
+  Until then the film is not played or exported: the camera sound never takes its place
+  unasked.
+- A film that is opened again plays and exports the sound it was saved with, without matching.
+  Opening a folder afterwards matches its clips again.
 
 ## Sound
 
 After a folder is read, each clip is paired with a recording of the same folder (`.wav`,
-`.flac`, `.aif`) and the offset between the two is measured. The rule is that of the Python
+`.flac`, `.aif`, `.aiff`) and the offset between the two is measured. The rule is that of the Python
 tool (`matcher.py`): the lengths and the order of the file names decide, and where several
 lengths are close the sound decides. A recording may carry the clip's name or a Zoom name; the
 name itself gives no preference. The offset is audio time minus video time.
@@ -73,7 +81,8 @@ rhythm, so the two can differ.
   stay when the folder is matched again. "Use the Match" drops them.
 - The matching reads the first 60 seconds of each file. Clock drift over long clips is not
   corrected.
-- Nothing is saved yet: quitting the app discards the matches and what was set by hand.
+- The matches and what was set by hand are saved in the film's file, also when the film has no
+  clips yet. A film that was not saved keeps them only as long as the app keeps the film.
 
 `check-real.sh match` opens every file of the folder, prints each clip's recording and offset,
 and exports 4 seconds of one matched clip to a temporary folder to check that the recording is
@@ -90,8 +99,8 @@ at the measured place. It fails for a folder without recordings.
 - The film is written under a temporary name and renamed when it is complete. A cancelled or
   failed export leaves no file, and an older file of the same name stays as it was.
 - Nothing is written into a folder that holds originals, or below one: the folder of a clip
-  of the film or of a recording it uses, the folder that is open, or a folder with a `.braw`,
-  `.wav`, `.flac` or `.aif` file.
+  of the film or of a recording it names, the folder that is open, or a folder with a `.braw`,
+  `.wav`, `.flac`, `.aif` or `.aiff` file.
 
 The Export button is in the toolbar once the timeline has a clip. The size chosen in the sheet
 is the film's size, so the viewer shows the film in it too.

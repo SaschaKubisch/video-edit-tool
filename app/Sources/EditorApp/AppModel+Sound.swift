@@ -26,7 +26,11 @@ extension AppModel {
                     await self.matched(done, of: total)
                 }
                 try Task.checkCancellation()
-                try editSound(.matched(found.matches))
+                // A folder without it does not make the film forget a recording it cannot find.
+                let lost = Set(lostRecordings.map(\.url))
+                try editSound(.matched(found.matches.filter { clip, match in
+                    match != nil || !lost.contains(sounds[clip]?.match?.recording ?? clip)
+                }))
                 if !found.unreadable.isEmpty {
                     let names = found.unreadable.map(\.lastPathComponent).joined(separator: ", ")
                     soundNotice = "These recordings cannot be read: \(names)."

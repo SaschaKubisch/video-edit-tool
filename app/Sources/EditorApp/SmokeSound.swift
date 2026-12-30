@@ -1,6 +1,7 @@
 import AVFoundation
 import AppKit
 import Engine
+import FilmDocuments
 
 /// The sound part of the smoke run, on the generated clips with claps.
 extension Smoke.Run {
@@ -35,7 +36,7 @@ extension Smoke.Run {
         try await wait("\(name) in the viewer") { model.viewer.state == .ready }
     }
 
-    mutating func soundStates(folder: URL) async throws {
+    mutating func soundStates(folder: URL, out: URL) async throws {
         model.selection = nil
         model.open(folder)
         try await wait("the sound folder", seconds: 60) { if case .read = model.folder { true } else { false } }
@@ -107,6 +108,64 @@ extension Smoke.Run {
         try await shot("walkthrough-30-sound-matched-again")
         model.backToMatch(one)
         check(used(one) == "C001.WAV +0.500", "sound: back to the match: \(used(one))")
+        try await savedSound(folder: folder, out: out)
+    }
+
+    /// The sound in the film's file: saved, opened again, and a recording that moved.
+    private mutating func savedSound(folder: URL, out: URL) async throws {
+        let film = out.appendingPathComponent("sound.videoedit")
+        let one = try clip("C001.mov")
+        let manager = FileManager.default
+        defer { NSDocumentController.shared.clearRecentDocuments(nil) }
+        try await model.document?.save(to: film, ofType: FilmDocument.type, for: .saveAsOperation)
+        model.typeOffset("1.25", for: one)
+        check(model.document?.isDocumentEdited == true, "saved sound: a change of the sound marks the film")
+        try await model.document?.autosave(withImplicitCancellability: false)
+        let text = try String(contentsOf: film, encoding: .utf8)
+        check(text.contains("\"typed\" : 1.25"), "saved sound: autosave writes the typed offset into the file")
+
+        let kept = model.sounds
+        model.newFilm()
+        try await wait("a new film") { model.film == nil }
+        try await waitForMatching()
+        model.openFilm(film)
+        try await wait("the film") { model.film != nil }
+        try await wait("the search") { model.missing.isEmpty }
+        check(model.sounds == kept && model.matching == .none,
+              "saved sound: opened again with the same sound, nothing is matched again")
+        let playhead = (model.film?.frameCount ?? 0) - one.frameCount + 24
+        model.movePlayhead(to: playhead)
+        try await wait("the film in the viewer", seconds: 30) { model.viewer.state == .ready && !model.viewer.seeking }
+        check(heard().contains("C001.WAV"), "saved sound: the opened film plays the recording (\(heard()))")
+        try await shot("walkthrough-37-sound-saved")
+
+        model.newFilm()
+        try await wait("a new film") { model.film == nil }
+        try await waitForMatching()
+        let elsewhere = folder.deletingLastPathComponent().appendingPathComponent("moved-sound")
+        try manager.createDirectory(at: elsewhere, withIntermediateDirectories: true)
+        let wav = folder.appendingPathComponent("C001.WAV"), moved = elsewhere.appendingPathComponent("C001.WAV")
+        try manager.moveItem(at: wav, to: moved)
+        defer { try? manager.moveItem(at: moved, to: wav) }
+        model.openFilm(film)
+        try await wait("the film") { model.film != nil }
+        try await wait("the search") { model.missing.isEmpty }
+        check(model.lostRecordings.map(\.name) == ["C001.WAV"], "moved recording: it is listed as missing")
+        model.movePlayhead(to: playhead)
+        try await Task.sleep(for: .milliseconds(300))
+        check(model.viewer.film == nil, "moved recording: the film is not played with the camera sound instead")
+        check(ExportModel(model: model).refused == "Find the missing recordings before exporting.",
+              "moved recording: no export")
+        try await shot("walkthrough-38-recording-missing")
+
+        await model.findMissing(in: elsewhere)
+        check(model.lostRecordings.isEmpty && model.document?.isDocumentEdited == true
+              && model.sounds.used(for: one.url)?.recording.lastPathComponent == "C001.WAV",
+              "moved recording: found in the chosen folder")
+        model.movePlayhead(to: playhead)
+        try await wait("the film in the viewer", seconds: 30) { model.viewer.state == .ready && !model.viewer.seeking }
+        check(heard().contains("C001.WAV"), "moved recording: the film plays it from there")
+        try await model.document?.autosave(withImplicitCancellability: false)
     }
 
     private func press(_ key: String, code: UInt16) {

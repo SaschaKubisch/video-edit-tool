@@ -9,7 +9,7 @@ struct TimelinePane: View {
         VStack(spacing: 0) {
             PaneHeader(title: "Timeline", detail: detail)
             if let notice = model.timelineNotice { Warning(text: notice) }
-            if !model.missing.isEmpty { MissingClipList(model: model) }
+            if !model.missing.isEmpty || !model.lostRecordings.isEmpty { MissingClipList(model: model) }
             if let film = model.film {
                 GeometryReader { area in
                     tracks(film, TimelineScale(frameCount: film.frameCount, width: area.size.width))

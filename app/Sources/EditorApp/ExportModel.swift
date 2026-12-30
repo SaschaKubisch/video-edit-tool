@@ -57,6 +57,7 @@ final class ExportModel: Identifiable {
         if typed.isEmpty || typed.hasPrefix(".") || typed.contains("/") { return "Give the film a file name." }
         guard let film else { return "The film has no clips." }
         if !model.missing.isEmpty { return "Find the missing clips before exporting." }
+        if !model.lostRecordings.isEmpty { return "Find the missing recordings before exporting." }
         return refusal(for: target, of: film, protecting: protected)
     }
 

@@ -58,7 +58,14 @@ final class AppModel {
     @ObservationIgnored var matchingTask: Task<Void, Never>?
 
     func editSound(_ edit: SoundEdit) throws {
-        if film == nil { try looseSounds.apply(edit) } else { try film?.apply(.sound(edit)) }
+        if film == nil {
+            try looseSounds.apply(edit)
+            document?.looseSounds = looseSounds
+            // What matching found can be found again; what was set by hand would be lost.
+            if case .matched = edit {} else { document?.updateChangeCount(.changeDone) }
+        } else {
+            try film?.apply(.sound(edit))
+        }
         soundChanged()
     }
 
@@ -71,6 +78,8 @@ final class AppModel {
     /// The clips of the film whose files are gone, and what the last search said.
     var missing: [MissingClip] = []
     var searchNotice: String?
+    /// The recordings the film plays from whose files are gone.
+    var lostRecordings: [MissingRecording] = []
 
     /// Shows the film of a document that was opened or newly made. That is no change to it.
     func load(_ film: Film?) {
@@ -82,10 +91,19 @@ final class AppModel {
         timelineNotice = nil
         missing = []
         searchNotice = nil
+        // A matching that runs was for what was there before.
+        matchingTask?.cancel()
+        matching = .none
+        soundNotice = nil
+        looseSounds = film == nil ? document?.looseSounds ?? SoundBook() : SoundBook()
         self.film = film
+        lostRecordings = film.map(missingRecordings(of:)) ?? []
+        // A new film has no sound of its own yet: the open folder is matched for it.
+        if film == nil, case .read(let folder) = folder { matchSound(in: folder) }
     }
 
     private func filmChanged() {
+        lostRecordings = film.map(missingRecordings(of:)) ?? []
         document?.film = film
         if !loading { document?.updateChangeCount(.changeDone) }
     }
@@ -105,7 +123,10 @@ final class AppModel {
         do {
             let first = film == nil
             var changed = try Film.adding(clip, to: film)
-            if first { try changed.apply(.sounds(looseSounds)) }
+            if first {
+                try changed.apply(.sounds(looseSounds))
+                document?.looseSounds = SoundBook()
+            }
             film = changed
             timelineNotice = nil
         } catch {
@@ -131,7 +152,7 @@ final class AppModel {
     func movePlayhead(to frame: Int) {
         guard let film, film.frameCount > 0 else { return }
         // Without the files there is no picture; the playhead still moves.
-        guard missing.isEmpty else { return keptPlayhead = frame }
+        guard missing.isEmpty, lostRecordings.isEmpty else { return keptPlayhead = frame }
         if viewer.film == film {
             viewer.seek(toFrame: frame)
         } else {

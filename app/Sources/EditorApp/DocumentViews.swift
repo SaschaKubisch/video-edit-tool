@@ -27,22 +27,24 @@ struct WindowReader: NSViewRepresentable {
     func updateNSView(_ view: Probe, context: Context) {}
 }
 
-/// The clips of the film whose files are gone, above the timeline.
+/// The clips and recordings of the film whose files are gone, above the timeline.
 struct MissingClipList: View {
     let model: AppModel
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text(model.missing.count == 1 ? "1 clip cannot be found." : "\(model.missing.count) clips cannot be found.")
+                Text(heading)
                     .font(.system(size: 12, weight: .semibold))
                 Spacer()
-                Button("Find Clips...") { model.chooseClipFolder() }.controlSize(.small)
+                Button(model.lostRecordings.isEmpty ? "Find Clips..." : "Find Files...") { model.chooseClipFolder() }
+                    .controlSize(.small)
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 2) {
                     if let notice = model.searchNotice { Text(notice) }
                     ForEach(model.missing) { Text("\($0.clip.name): \($0.reason)").help("\($0.clip.url.path)") }
+                    ForEach(model.lostRecordings) { Text("\($0.name): \($0.reason)").help("\($0.url.path)") }
                 }
                 .font(.system(size: 11))
                 .textSelection(.enabled)
@@ -53,6 +55,14 @@ struct MissingClipList: View {
         .padding(.horizontal, Theme.padding)
         .padding(.vertical, Theme.space / 2)
         .background(Theme.warning)
+    }
+
+    private var heading: String {
+        func counted(_ count: Int, _ word: String) -> String? {
+            count == 0 ? nil : "\(count) \(word)\(count == 1 ? "" : "s")"
+        }
+        let parts = [counted(model.missing.count, "clip"), counted(model.lostRecordings.count, "recording")]
+        return parts.compactMap { $0 }.joined(separator: " and ") + " cannot be found."
     }
 }
 
