@@ -26,17 +26,24 @@ public func refusal(for target: URL, of film: Film, protecting protected: [URL] 
     guard target.pathExtension.lowercased() == "mp4" else { return "The file name must end in .mp4." }
     let files = FileManager.default
     var isFolder: ObjCBool = false
-    var folder = target.deletingLastPathComponent().resolvingSymlinksInPath()
+    let folder = target.deletingLastPathComponent().resolvingSymlinksInPath()
     guard files.fileExists(atPath: folder.path, isDirectory: &isFolder), isFolder.boolValue else {
         return "The folder \(folder.path) does not exist."
     }
+    return originalsRefusal(for: target, clips: film.clips.map(\.url) + film.sounds.recordings, protecting: protected)
+}
+
+/// The part of the rule that holds for every file the app writes, the export and the film
+/// file alike: nil unless `target` lies in or below a folder that holds originals.
+public func originalsRefusal(for target: URL, clips: [URL], protecting protected: [URL] = []) -> String? {
+    let files = FileManager.default
+    var folder = target.deletingLastPathComponent().resolvingSymlinksInPath()
     // Compared by identity: another spelling of the same folder is the same folder.
     func identity(_ url: URL) -> NSObject? {
         let fresh = URL(fileURLWithPath: url.resolvingSymlinksInPath().path)
         return (try? fresh.resourceValues(forKeys: [.fileResourceIdentifierKey]))?.fileResourceIdentifier as? NSObject
     }
-    let used = film.clips.map(\.url) + film.sounds.recordings
-    let originals = (protected + used.map { $0.resolvingSymlinksInPath().deletingLastPathComponent() })
+    let originals = (protected + clips.map { $0.resolvingSymlinksInPath().deletingLastPathComponent() })
         .compactMap(identity)
     while true {
         let holds = originals.contains { $0.isEqual(identity(folder)) }

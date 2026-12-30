@@ -8,6 +8,7 @@ settled decisions are in `context/swift-app.md`, the window in `DESIGN.md`.
 swift test --package-path app                # the tests, from the repository root
 app/scripts/build-app.sh                     # builds app/.build/VideoEdit.app, signed for this Mac only
 app/scripts/smoke.sh                         # the window on generated clips, with screenshots
+app/scripts/smoke.sh relink                  # save a film, move its clips, find them again
 BRAW_CLIPS=FOLDER app/scripts/check-real.sh open       # open and play real clips
 BRAW_CLIPS=FOLDER app/scripts/check-real.sh playback   # measure playback on real clips
 BRAW_CLIPS=FOLDER app/scripts/check-real.sh export     # export a few seconds of real clips
@@ -22,8 +23,31 @@ installed.
 
 "Add to Timeline" (or E) puts the whole chosen clip at the end of the film. The first clip sets
 the film's frame rate; a clip of another rate is refused. A new film is 3840 x 2160. Click or
-drag on the ruler to move the playhead. Clips cannot yet be trimmed, moved or removed, and the
-film is not saved: quitting the app discards it.
+drag on the ruler to move the playhead. Clips cannot yet be trimmed, moved or removed.
+
+`smoke.sh` and `check-real.sh` build their own copy of the app, `app/.build/smoke/VideoEdit.app`,
+with the identity `local.video-edit.smoke`. Their runs add nothing to the recent films or the
+autosaved films of the real app.
+
+## The film's file
+
+A film is a document, `NAME.videoedit`, with the File menu of a Mac app: New, Open, Open
+Recent, Save, Duplicate, Save As, Rename, Move To and Revert To. It is saved by itself as you
+work, and macOS keeps its versions. A film that was never saved is asked about when you close
+it or quit; until then macOS keeps its copy in `~/Library/Autosave Information`. The window
+holds one film: opening another takes its place.
+
+- The file (JSON) holds what was chosen: the size, the frame rate, the segments and, of each
+  clip, its path, length, picture size, file size and whether it has sound. It holds a format
+  version. A file of a newer version, or with a field this version does not know, is refused
+  and left as it is. A ticket that adds something to the film adds it to the file
+  (`FilmFile.swift`); `everyStoredPropertyOfAFilmIsOneTheFileKnows` fails until it does.
+- The film is never saved into a folder that holds originals, or below one: the rule is the
+  export's (below). This holds for autosave too, and for a folder that receives a recording
+  after the film was saved there.
+- Clips that are gone are listed above the timeline. The film can still be changed and saved,
+  but not played or exported. "Find Clips" takes a folder; a file in it is accepted when its
+  name, length, picture size and file size fit. Subfolders are not searched.
 
 ## Sound
 

@@ -1,5 +1,6 @@
 import AppKit
 import Engine
+import FilmDocuments
 import Observation
 
 enum FolderState: Equatable {
@@ -31,7 +32,7 @@ final class AppModel {
         }
     }
     /// The film on the timeline, nil until the first clip is added.
-    private(set) var film: Film?
+    private(set) var film: Film? { didSet { if film != oldValue { filmChanged() } } }
     /// Why the last clip was not added to the timeline.
     private(set) var timelineNotice: String?
     private var keptPlayhead = 0
@@ -60,6 +61,37 @@ final class AppModel {
         if film == nil { try looseSounds.apply(edit) } else { try film?.apply(.sound(edit)) }
         soundChanged()
     }
+
+    /// The film's file (AppDocument.swift).
+    @ObservationIgnored var document: FilmDocument?
+    @ObservationIgnored weak var window: NSWindow?
+    @ObservationIgnored private var loading = false
+    var documentName = "Video Edit"
+    var recentFilms: [URL] = []
+    /// The clips of the film whose files are gone, and what the last search said.
+    var missing: [MissingClip] = []
+    var searchNotice: String?
+
+    /// Shows the film of a document that was opened or newly made. That is no change to it.
+    func load(_ film: Film?) {
+        loading = true
+        defer { loading = false }
+        selection = nil
+        viewer.show(nil)
+        keptPlayhead = 0
+        timelineNotice = nil
+        missing = []
+        searchNotice = nil
+        self.film = film
+    }
+
+    private func filmChanged() {
+        document?.film = film
+        if !loading { document?.updateChangeCount(.changeDone) }
+    }
+
+    /// The same clip in another place, by the engine's edit operation (invariant I3).
+    func relink(_ missing: URL, to file: Clip) throws { try film?.apply(.relink(missing: missing, file: file)) }
 
     var selected: ClipEntry? { entries.first { $0.url == selection } }
 
@@ -98,6 +130,8 @@ final class AppModel {
     /// A click or a drag on the ruler: the viewer shows the film at that frame.
     func movePlayhead(to frame: Int) {
         guard let film, film.frameCount > 0 else { return }
+        // Without the files there is no picture; the playhead still moves.
+        guard missing.isEmpty else { return keptPlayhead = frame }
         if viewer.film == film {
             viewer.seek(toFrame: frame)
         } else {

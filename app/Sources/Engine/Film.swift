@@ -1,3 +1,5 @@
+import Foundation
+
 public struct FrameSize: Hashable, Sendable {
     public let width: Int
     public let height: Int
@@ -25,6 +27,8 @@ public enum FilmEdit: Sendable {
     case sound(SoundEdit)
     /// The sound known before the film's first clip.
     case sounds(SoundBook)
+    /// The same clip in another place: every segment of the file at `missing` uses `file`.
+    case relink(missing: URL, file: Clip)
 }
 
 /// The document: the clips it uses, the segments in order, and the film's size and rate.
@@ -63,6 +67,8 @@ public struct Film: Equatable, Sendable {
             try sounds.apply(edit)
         case .sounds(let book):
             sounds = book
+        case .relink(let missing, let file):
+            segments = try relinked(segments, missing, to: file)
         }
     }
 

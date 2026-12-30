@@ -3,20 +3,59 @@
 # window, checks it and takes a screenshot of it. Exit 0 means every check passed.
 # Screenshots go to SMOKE_SHOTS (default app/.build/smoke-shots); taking them needs the
 # screen recording permission for the terminal.
+# smoke.sh relink checks saving a film and finding moved clips instead.
 set -eu
+mode=${1:-states}
+case "$mode" in states | relink) ;; *) echo "usage: smoke.sh [relink]"; exit 64 ;; esac
 cd "$(dirname "$0")/.."
+export APP=.build/smoke/VideoEdit.app BUNDLE_ID=local.video-edit.smoke
 ./scripts/build-app.sh
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 swift run make-clips "$work"
 shots=${SMOKE_SHOTS:-$PWD/.build/smoke-shots}
 mkdir -p "$shots"
+if [ "$mode" = relink ]; then
+    names='26-unsaved 27-close-asks 28-saved 29-save-refused 30-missing 31-wrong-file 32-found 33-film-again
+        34-newer-version 35-leaving-unsaved'
+    # A file with a clip's name and another length, for the refusal.
+    mkdir "$work/wrong"
+    cp "$work/clips/b.mov" "$work/wrong/a.mov"
+    for name in $names; do rm -f "$shots/walkthrough-$name-1280x800.png"; done
+    mkdir "$work/out"
+    # An unsaved film, the app killed, and started again. A start that opens no window
+    # says nothing, so it is given two minutes.
+    rm -f "$shots/walkthrough-36-restored-1280x800.png"
+    run() {
+        VE_SMOKE=$1 VE_FOLDER="$work/clips" VE_SHOTS="$shots" \
+            perl -e 'alarm 120; exec @ARGV' "$APP/Contents/MacOS/VideoEdit"
+    }
+    status=0
+    run crash || status=$?
+    [ "$status" -eq 137 ] || { echo "smoke: FAILED, the run to be killed ended with $status"; exit 1; }
+    run restored || { echo "smoke: FAILED after the kill (exit $?)"; exit 1; }
+    [ -s "$shots/walkthrough-36-restored-1280x800.png" ] || { echo "smoke: FAILED, no screenshot 36-restored"; exit 1; }
+    sips -z 800 1280 "$shots/walkthrough-36-restored-1280x800.png" >/dev/null
+    # Not the two runs above: they need macOS to bring the unsaved film back.
+    VE_SMOKE=relink VE_TIMEOUT=300 VE_OUT="$work/out" VE_FOLDER="$work/clips" VE_SHOTS="$shots" \
+        "$APP/Contents/MacOS/VideoEdit" -ApplePersistenceIgnoreState YES || { echo "smoke: FAILED (exit $?)"; exit 1; }
+    # The run ends by quitting with a change in the saved film: it must be in the file.
+    grep -q '"width" : 4096' "$work/out/farm day.videoedit" ||
+        { echo "smoke: FAILED, the change was lost on quitting"; exit 1; }
+    echo "smoke: ok     quit: the change to the saved film is in its file"
+    for name in $names; do
+        [ -s "$shots/walkthrough-$name-1280x800.png" ] || { echo "smoke: FAILED, no screenshot $name"; exit 1; }
+        sips -z 800 1280 "$shots/walkthrough-$name-1280x800.png" >/dev/null
+    done
+    echo "smoke: OK, screenshots in $shots"
+    exit 0
+fi
 rm -f "$shots"/walkthrough-*.png
 mkdir "$work/out"
 status=0
 # macOS may offer to reopen windows after a stopped run, and the app then waits for an answer.
 VE_SMOKE=states VE_OUT="$work/out" VE_FOLDER="$work/clips" VE_EMPTY="$work/empty" VE_SHOTS="$shots" \
-    .build/VideoEdit.app/Contents/MacOS/VideoEdit -ApplePersistenceIgnoreState YES || status=$?
+    "$APP/Contents/MacOS/VideoEdit" -ApplePersistenceIgnoreState YES || status=$?
 [ "$status" -eq 0 ] || { echo "smoke: FAILED (exit $status)"; exit 1; }
 # One screenshot of each state of the design brief.
 for name in 01-start 02-folder-error 03-empty-folder 04-reading 05-clips 06-opening 07-playing \

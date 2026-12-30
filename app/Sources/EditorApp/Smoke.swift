@@ -14,6 +14,10 @@ enum Smoke {
         let patience = environment["VE_TIMEOUT"].flatMap(Int.init) ?? 120
         DispatchQueue.global().asyncAfter(deadline: .now() + .seconds(patience)) {
             print("smoke: FAILED, no result after \(patience) s")
+            fflush(stdout)
+            // Not to leave an unsaved film behind, if the app can still answer.
+            DispatchQueue.main.async { model.discardDraft() }
+            Thread.sleep(forTimeInterval: 2)
             exit(1)
         }
         var run = Run(model: model, shots: environment["VE_SHOTS"].map { URL(fileURLWithPath: $0) })
@@ -38,6 +42,13 @@ enum Smoke {
                 guard let out = environment["VE_OUT"] else { throw Failure("VE_OUT is not set") }
                 try await run.matchReal(folder: URL(fileURLWithPath: folder),
                                         limit: environment["VE_LIMIT"].flatMap(Int.init), out: URL(fileURLWithPath: out))
+            case "relink":
+                guard let out = environment["VE_OUT"] else { throw Failure("VE_OUT is not set") }
+                try await run.relinking(work: URL(fileURLWithPath: out).deletingLastPathComponent())
+            case "crash":
+                try await run.crash(clips: URL(fileURLWithPath: folder))
+            case "restored":
+                try await run.restored()
             case "playback":
                 try await run.playback(folder: URL(fileURLWithPath: folder))
             default:
@@ -46,6 +57,8 @@ enum Smoke {
         } catch {
             run.failures.append(describe(error))
         }
+        // No run leaves a film in the recent list or an autosaved one behind.
+        model.discardDraft()
         for failure in run.failures { print("smoke: FAILED: \(failure)") }
         fflush(stdout)
         exit(run.failures.isEmpty ? 0 : 1)
