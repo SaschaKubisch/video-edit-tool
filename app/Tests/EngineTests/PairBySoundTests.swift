@@ -56,6 +56,27 @@ extension OneAtATime.MatchTests {
         #expect(matching.matches.keys.contains(clip.url) && (matching.matches[clip.url] ?? nil) == nil)
     }
 
+    /// The sound of a searched recording is large: no more are held than are compared at once,
+    /// and the search gives what it gave before.
+    @Test func onlyAFewRecordingsAreHeldWholeAtOnce() async throws {
+        let folder = try TemporaryFolder()
+        let scene = room(40, seed: 51)
+        let found = try await filmed(folder, "C001.mov", part(scene, from: 10, seconds: 20))
+        let lost = try await filmed(folder, "C002.mov", room(20, seed: 52))
+        var recordings = try (1...9).map { try wav(folder, "ZOOM000\($0).WAV", room(30, seed: 60 + UInt64($0))) }
+        recordings.append(try wav(folder, "ZOOM0010.WAV", scene))
+
+        let matching = try await matchSounds([found, lost], with: recordings)
+
+        let match = try #require(matching.matches[found.url] ?? nil)
+        #expect(match.recording == recordings[9] && !match.isUncertain)
+        #expect(abs((match.measured.seconds ?? 99) - 10) < 0.002, "\(match.measured)")
+        // A clip that is nowhere is compared with every recording that no clip is sure of by name or place, each once.
+        let tried = matching.compared.filter { $0.clip == lost.url }.map(\.recording.lastPathComponent)
+        #expect(tried.sorted() == (1...10).map { String(format: "ZOOM%04d.WAV", $0) }, "\(tried)")
+        #expect(matching.recordingsHeld <= 4, "\(matching.recordingsHeld) recordings held")
+    }
+
     @Test func aRecordingWithTheClipsNameStaysWithIt() async throws {
         let folder = try TemporaryFolder()
         let scene = room(20, seed: 43)
