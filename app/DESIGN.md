@@ -4,8 +4,7 @@
 
 The owner turns a folder of recordings into a film. In this slice the window answers three
 questions: which clips are in the folder, which of them cannot be opened and why, and what a
-chosen clip looks like. Editing, sound matching, colour and export come later and have no
-controls here.
+chosen clip looks like. Colour comes later and has no controls here.
 
 ## Device
 
@@ -22,9 +21,33 @@ Wireframe option A, screens S1 and S3.
 | Clip list | left | 300 wide | one row per file: name, length, size, frame rate, or the reason |
 | Viewer | middle | the rest | clip name, picture, scrub bar, play or pause, time |
 | Chat | right | 280 wide | a heading and nothing else; can be hidden |
-| Timeline | bottom, full width | 200 high | a heading and the words "The film has no clips yet." |
+| Timeline | bottom, full width | 200 high | heading, zoom and snapping, ruler, clips; see below |
 
 A control appears only when it does something. The play button and scrub bar appear with a clip.
+
+## Timeline
+
+Wireframe option A. The heading holds "Timeline", then, once the film has clips, Snap (a button
+that stays down while snapping is on), zoom out, zoom in and Fit; on the right the number of
+clips, the film's length and rate, and while a clip is trimmed its name and new length. Below it
+a ruler (22 high) and the clips (48 high) in one row, without gaps; the playhead crosses both.
+The whole film fits the width until it is zoomed, up to 12 points a frame; then ruler and clips
+scroll sideways together, and the playhead is kept on screen.
+
+| State | A clip |
+|---|---|
+| Normal | its name on the line colour |
+| Selected | accent outline, and accent bars on its two ends |
+| Pointer on an end (8 points) | the resize pointer |
+| End dragged | follows the mouse, snapped; the others stay until it is let go |
+| Dragged | follows the mouse, faded; a light line marks where it will go |
+| File missing | the warning background |
+
+A refused edit says why above the ruler. The Edit menu holds Undo and Redo with the step's name.
+The Timeline menu holds Split at Playhead (S), Trim Start to Playhead (I), Trim End to Playhead
+(O), Delete Clip (Delete), Move Clip Earlier and Later (Option Command arrows), Snapping (N),
+Zoom In, Zoom Out and Zoom to Fit (Command =, -, 0). Keys without Command go to a text field
+while one is typed into.
 
 ## Export sheet
 
@@ -77,7 +100,7 @@ certainty.
 |---|---|---|
 | Start | "Drop a folder of recordings here" and Open Folder | "No clip chosen" |
 | Reading | rows appear one by one, "Reading 3 of 71" | usable for rows already read |
-| Read | all rows | the chosen clip |
+| Read | all rows | the chosen clip, or the film after a click or an edit on the timeline |
 | Empty folder | "No .braw, .mov or .mp4 files in this folder" | "No clip chosen" |
 | Folder error | the reason | "No clip chosen" |
 | Unreadable clip | row with the reason in the error colour | the reason |

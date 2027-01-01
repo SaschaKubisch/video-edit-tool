@@ -70,6 +70,10 @@ extension AppModel {
             self.checkClips()
         }
         new.renamed = { [weak self] in self?.documentRenamed() }
+        new.stepped = { [weak self, weak new] in
+            guard let self, self.document === new else { return }
+            self.stepped()
+        }
         if let window, new.windowControllers.isEmpty { new.addWindowController(NSWindowController(window: window)) }
         window?.isDocumentEdited = new.isDocumentEdited
         load(new.film)
@@ -148,9 +152,9 @@ extension AppModel {
             guard self.document === document else { return }
             for found in search.found {
                 try relink(found.missing.url, to: found.file)
-                missing.removeAll { $0.id == found.missing.url }
+                missing = gone.filter { $0.id != found.missing.url }
             }
-            missing = missing.map { clip in search.refused.first { $0.id == clip.id } ?? clip }
+            missing = gone.map { clip in search.refused.first { $0.id == clip.id } ?? clip }
             // Then the recordings: those of the clips just found are the film's now.
             let recordings = try findRecordings(lostRecordings, in: folder)
             for found in recordings.found { try editSound(.relink(missing: found.missing, file: found.file)) }

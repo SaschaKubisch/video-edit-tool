@@ -32,10 +32,21 @@ final class AppModel {
         }
     }
     /// The film on the timeline, nil until the first clip is added.
-    private(set) var film: Film? { didSet { if film != oldValue { filmChanged() } } }
-    /// Why the last clip was not added to the timeline.
-    private(set) var timelineNotice: String?
-    private var keptPlayhead = 0
+    var film: Film? { didSet { if film != oldValue { filmChanged() } } }
+    /// Why the last clip was not added to the timeline, or the last edit not made.
+    var timelineNotice: String?
+    var keptPlayhead = 0
+    // Editing by hand (AppModel+Edit.swift).
+    var selectedSegment: SegmentID?
+    var drag: ClipDrag?
+    var snapping = true
+    /// Points per frame when the timeline is zoomed in, nil when the whole film fits.
+    var zoom: Double?
+    var timelineWidth = 0.0
+    var undoTitle = "Undo"
+    var redoTitle = "Redo"
+    /// The viewer played when an edit rebuilt it, and goes on when it is ready.
+    @ObservationIgnored var resuming = false
     var chatVisible = true
     /// Set while the export sheet is open.
     var exporting: ExportModel?
@@ -59,14 +70,28 @@ final class AppModel {
     var soundNotice: String?
     @ObservationIgnored var matchingTask: Task<Void, Never>?
 
+    func setLooseSounds(_ book: SoundBook) { looseSounds = book }
+
+    /// What matching found and found files are no step to undo; what is set by hand is one.
     func editSound(_ edit: SoundEdit) throws {
-        if film == nil {
-            try looseSounds.apply(edit)
-            document?.looseSounds = looseSounds
-            // What matching found can be found again; what was set by hand would be lost.
-            if case .matched = edit {} else { document?.updateChangeCount(.changeDone) }
-        } else {
-            try film?.apply(.sound(edit))
+        func apply(_ state: inout FilmState) throws {
+            if state.film == nil {
+                try state.loose.apply(edit)
+            } else {
+                try state.film?.apply(.sound(edit))
+            }
+        }
+        switch edit {
+        case .matched:
+            try document?.note(apply)
+            readDocument()
+        case .relink(let missing, let file):
+            try document?.found(.recording(missing: missing, file: file))
+            readDocument()
+        case .choose: try perform("Choose Recording", apply)
+        case .type: try perform("Set Offset", apply)
+        case .confirm: try perform("Confirm Recording", apply)
+        case .backToMatch: try perform("Use the Match", apply)
         }
         soundChanged()
     }
@@ -78,7 +103,12 @@ final class AppModel {
     var documentName = "Video Edit"
     var recentFilms: [URL] = []
     /// The clips of the film whose files are gone, and what the last search said.
-    var missing: [MissingClip] = []
+    var missing: [MissingClip] {
+        // A clip that was taken off the timeline is not asked for while it is off.
+        get { gone.filter { clip in film?.clips.contains { $0.url == clip.id } == true } }
+        set { gone = newValue }
+    }
+    private(set) var gone: [MissingClip] = []
     var searchNotice: String?
     /// The recordings the film plays from whose files are gone.
     var lostRecordings: [MissingRecording] = []
@@ -91,6 +121,10 @@ final class AppModel {
         viewer.show(nil)
         keptPlayhead = 0
         timelineNotice = nil
+        selectedSegment = nil
+        drag = nil
+        zoom = nil
+        resuming = false
         missing = []
         searchNotice = nil
         // A matching that runs was for what was there before.
@@ -99,6 +133,7 @@ final class AppModel {
         soundNotice = nil
         looseSounds = film == nil ? document?.looseSounds ?? SoundBook() : SoundBook()
         self.film = film
+        readUndoTitles()
         lostRecordings = film.map(missingRecordings(of:)) ?? []
         // A new film has no sound of its own yet: the open folder is matched for it.
         if film == nil, case .read(let folder) = folder { matchSound(in: folder) }
@@ -106,12 +141,16 @@ final class AppModel {
 
     private func filmChanged() {
         lostRecordings = film.map(missingRecordings(of:)) ?? []
-        document?.film = film
-        if !loading { document?.updateChangeCount(.changeDone) }
+        // Steps and facts go to the document first (FilmUndo.swift); this is for the film
+        // of the export check.
+        if !loading { document?.film = film }
     }
 
     /// The same clip in another place, by the engine's edit operation (invariant I3).
-    func relink(_ missing: URL, to file: Clip) throws { try film?.apply(.relink(missing: missing, file: file)) }
+    func relink(_ missing: URL, to file: Clip) throws {
+        try document?.found(.clip(missing: missing, file: file))
+        readDocument()
+    }
 
     var selected: ClipEntry? { entries.first { $0.url == selection } }
 
@@ -123,13 +162,14 @@ final class AppModel {
     func addToTimeline() {
         guard let clip = selected?.clip else { return }
         do {
-            let first = film == nil
-            var changed = try Film.adding(clip, to: film)
-            if first {
-                try changed.apply(.sounds(looseSounds))
-                document?.looseSounds = SoundBook()
+            try perform("Add Clip") { state in
+                var changed = try Film.adding(clip, to: state.film)
+                if state.film == nil {
+                    try changed.apply(.sounds(state.loose))
+                    state.loose = SoundBook()
+                }
+                state.film = changed
             }
-            film = changed
             timelineNotice = nil
         } catch {
             timelineNotice = describe(error)
@@ -139,15 +179,14 @@ final class AppModel {
     /// The export sheet's size picker: the size is the film's, so the viewer follows it.
     func setFilmSize(_ size: FrameSize) {
         do {
-            try film?.apply(.setSize(size))
+            try perform("Change Size") { try $0.film?.apply(.setSize(size)) }
         } catch {
-            return timelineNotice = describe(error)
+            timelineNotice = describe(error)
         }
-        if let film, viewer.film != nil { viewer.show(film: film, at: viewer.frame) }
     }
 
     /// For the export check on real clips, which puts one second of several clips on the
-    /// film: the timeline can only add whole clips.
+    /// film at once.
     func useForCheck(_ film: Film?) { self.film = film }
 
     /// A click or a drag on the ruler: the viewer shows the film at that frame.
