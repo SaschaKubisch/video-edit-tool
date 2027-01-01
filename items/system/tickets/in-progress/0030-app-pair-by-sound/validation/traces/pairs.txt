@@ -1,11 +1,12 @@
-Ticket 0030. What the pieces of 4 s found, from app/scripts/check-real.sh match on commit 51822d9,
-30 December 2026, clips and recordings read only. "a of n": a pieces agree on one offset, n pieces the
+Ticket 0030. What the pieces of 4 s found, from app/scripts/check-real.sh match on commit 3a35d47,
+1 January 2027, clips and recordings read only. "a of n": a pieces agree on one offset, n pieces the
 recording reaches. "right": the recording carries the clip's name (261003), or ticket 0022 or 0030 names
-These runs ended after 18:00 on a nearly full disk and count as unproven until repeated.
 the pair (261207). Nobody has listened to any pair.
+Between runs of one commit the count of a pair can move: C038 reads 13 or 14 of 15. Chosen recording,
+offset, uncertain flag and sure pairs were the same in 7 runs of commits 401b05b, 51822d9 and 3a35d47.
 
-other pairs, how many at each count: 0 of 0: 20; 1 of 1: 20, 1 of 2: 29, 1 of 3: 18, 1 of 4: 13, 1 of 5: 23, 1 of 6: 22, 1 of 7: 12, 1 of 8: 1, 1 of 10: 5, 1 of 11: 6, 1 of 13: 4, 1 of 14: 3, 1 of 15: 4; 2 of 3: 2, 2 of 4: 1, 2 of 5: 1, 2 of 6: 5, 2 of 7: 8, 2 of 10: 5, 2 of 11: 3, 2 of 12: 1, 2 of 13: 2, 2 of 14: 9, 2 of 15: 32; 3 of 11: 1, 3 of 14: 1, 3 of 15: 9; 4 of 12: 1, 4 of 13: 2; 5 of 15: 2
-right pairs, how many at each count: 0 of 0: 3; 1 of 1: 3; 2 of 2: 2, 2 of 3: 1; 3 of 3: 1, 3 of 4: 1; 4 of 4: 4, 4 of 6: 2; 5 of 5: 5, 5 of 6: 3, 5 of 7: 1; 6 of 6: 2; 7 of 7: 2, 7 of 8: 3; 8 of 8: 3; 9 of 9: 3, 9 of 11: 1, 9 of 12: 1; 10 of 11: 1, 10 of 12: 1, 10 of 15: 1; 11 of 11: 3; 12 of 12: 1, 12 of 14: 3; 13 of 13: 1, 13 of 15: 8; 14 of 15: 4; 15 of 15: 7
+other pairs, how many at each count: 0 of 0: 20; 1 of 1: 20, 1 of 2: 29, 1 of 3: 18, 1 of 4: 13, 1 of 5: 23, 1 of 6: 22, 1 of 7: 11, 1 of 8: 1, 1 of 10: 5, 1 of 11: 6, 1 of 13: 4, 1 of 14: 3, 1 of 15: 4; 2 of 3: 2, 2 of 4: 1, 2 of 5: 1, 2 of 6: 5, 2 of 7: 9, 2 of 10: 5, 2 of 11: 3, 2 of 12: 1, 2 of 13: 2, 2 of 14: 9, 2 of 15: 31; 3 of 11: 1, 3 of 14: 1, 3 of 15: 10; 4 of 12: 1, 4 of 13: 2; 5 of 15: 2
+right pairs, how many at each count: 0 of 0: 3; 1 of 1: 3; 2 of 2: 2, 2 of 3: 1; 3 of 3: 1, 3 of 4: 1; 4 of 4: 4, 4 of 6: 2; 5 of 5: 5, 5 of 6: 3, 5 of 7: 1; 6 of 6: 2; 7 of 7: 2, 7 of 8: 3; 8 of 8: 3; 9 of 9: 3, 9 of 11: 1, 9 of 12: 1; 10 of 11: 1, 10 of 12: 1, 10 of 15: 1; 11 of 11: 3; 12 of 12: 1, 12 of 14: 3; 13 of 13: 1, 13 of 15: 6; 14 of 15: 6; 15 of 15: 7
 == Recordings_261003: what the app chose (offset in s, certainty)
   C002   C002        +0.2781  0.93
   C004   C004        +0.2263  1.00
@@ -31,8 +32,8 @@ right pairs, how many at each count: 0 of 0: 3; 1 of 1: 3; 2 of 2: 2, 2 of 3: 1;
   C035   C035        +0.2751  0.67
   C036   C036        +0.1459  0.75
   C037   C037        +0.1921  0.71
-  C038   C038        +0.1839  0.87
-  C039   C039        +0.2613  0.87
+  C038   C038        +0.1839  0.93
+  C039   C039        +0.2613  0.93
   C040   C040        +0.1618  1.00
   C041   C041        +0.2265  0.86
   C042   C042        +0.1337  1.00
@@ -99,8 +100,8 @@ right pairs, how many at each count: 0 of 0: 3; 1 of 1: 3; 2 of 2: 2, 2 of 3: 1;
   C035   C035      10 of 15  right sure
   C036   C036       9 of 12  right sure
   C037   C037       5 of  7  right sure
-  C038   C038      13 of 15  right sure
-  C039   C039      13 of 15  right sure
+  C038   C038      14 of 15  right sure
+  C039   C039      14 of 15  right sure
   C040   C040      15 of 15  right sure
   C041   C041      12 of 14  right sure
   C042   C042       8 of  8  right sure
@@ -245,7 +246,7 @@ right pairs, how many at each count: 0 of 0: 3; 1 of 1: 3; 2 of 2: 2, 2 of 3: 1;
   C026   ZOOM0010   1 of  4  other 
   C026   ZOOM0011   1 of  3  other 
   C026   ZOOM0014   1 of  7  other 
-  C026   ZOOM0016   1 of  7  other 
+  C026   ZOOM0016   2 of  7  other 
   C026   ZOOM0017   2 of  7  other 
   C026   ZOOM0018   1 of  1  other 
   C026   ZOOM0019   1 of  6  other 
@@ -425,7 +426,7 @@ right pairs, how many at each count: 0 of 0: 3; 1 of 1: 3; 2 of 2: 2, 2 of 3: 1;
   mov-5  ZOOM0020   2 of  3  other 
   mov-5  ZOOM0021   1 of  5  other 
   mov-5  ZOOM0022   1 of  2  other 
-  mov-5  ZOOM0023   2 of 15  other 
+  mov-5  ZOOM0023   3 of 15  other 
   mov-5  ZOOM0024   0 of  0  other 
   mov-5  ZOOM0025   4 of 12  other 
   mov-5  ZOOM0026   2 of 15  other 
