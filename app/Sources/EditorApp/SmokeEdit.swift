@@ -16,12 +16,17 @@ extension Smoke.Run {
         try await Task.sleep(for: .milliseconds(milliseconds))
     }
 
-    /// The run asks for the front but does not depend on it: a locked screen, or someone
-    /// at work on the Mac, keeps another app there.
+    /// Nothing is sent before the app is active and the window, or its sheet, takes the keys:
+    /// behind another app a drag or a shortcut of the menu can be lost. A screen that is locked,
+    /// or someone at work on the Mac who keeps the front, ends the run with that reason.
     private func front() async throws {
-        guard let window, !(NSApp.isActive && window.isKeyWindow) else { return }
-        NSApp.activate(ignoringOtherApps: true)
-        window.makeKeyAndOrderFront(nil)
+        guard let window else { return }
+        try await wait("the window to be in front") {
+            if NSApp.isActive && (window.isKeyWindow || window.attachedSheet?.isKeyWindow == true) { return true }
+            NSApp.activate(ignoringOtherApps: true)
+            (window.attachedSheet ?? window).makeKeyAndOrderFront(nil)
+            return false
+        }
     }
 
     /// Where a SwiftUI point of the window is for AppKit's events.
