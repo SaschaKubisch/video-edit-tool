@@ -502,6 +502,34 @@ extension OneAtATime {
         }
     }
 
+    /// A screen recording with one channel beside a camera with more, in either order: one
+    /// channel is heard on both sides, and no clip loses channels to the clip before it.
+    @Test(arguments: [[0, 1, 2], [1, 0, 2], [2, 1, 0]])
+    func eachClipsSoundKeepsItsChannelsBesideClipsOfOtherCounts(order: [Int]) async throws {
+        let clips = try TemporaryFolder(), out = try TemporaryFolder()
+        // One channel, two, and four: the tone's loudness of each, and what is due left and right.
+        let sounds: [([Double], Double, Double)] = [
+            ([0.4], 0.4, 0.4), ([0.4, 0.2], 0.4, 0.2), ([0.1, 0.1, 0.3, 0.1], 0.4, 0.2),
+        ]
+        var film = Film(rate: pal, size: FrameSize(width: 160, height: 90))
+        for index in order {
+            let url = clips.url.appendingPathComponent("\(index).mov")
+            try await TestClips.write(to: url, frames: 25, width: 160, height: 90, fps: 25, sound: sounds[index].0)
+            try film.apply(.append(try await openClip(url), start: 0, count: 25))
+        }
+        let target = out.url.appendingPathComponent("film.mp4")
+
+        try await export(film, to: target)
+
+        let heard = try #require(try await Heard(target))
+        for (second, index) in order.enumerated() {
+            for (channel, due) in [sounds[index].1, sounds[index].2].enumerated() {
+                let level = heard.loudness(channel: channel, from: Double(second) + 0.2, to: Double(second) + 0.8)
+                #expect(abs(level - due / 2.0.squareRoot()) < 0.02, "clip \(index), channel \(channel): \(level)")
+            }
+        }
+    }
+
     // MARK: - Fit, fill and enlarge
 
     /// A recording of the ultrawide shape and one larger than the film, at each setting:

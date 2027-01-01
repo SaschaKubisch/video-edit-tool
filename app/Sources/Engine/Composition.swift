@@ -62,7 +62,10 @@ func composition(for film: Film, looks: LookFiles = .installed, load: ClipLoader
     let composition = AVMutableComposition()
     guard let video = composition.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid)
     else { throw Failure("Cannot add a video track.") }
-    var audio: AVMutableCompositionTrack?
+    // One sound track for each number of channels. A track takes the channels of what is put
+    // into it first: one channel after two was heard on the left only, and what came after one
+    // channel lost all but its first.
+    var audio: [UInt32: AVMutableCompositionTrack] = [:]
     /// Where each segment lies, how its picture goes into the frame, and whether the film's
     /// frames and the clip's pictures are out of step.
     var fits: [(CMTimeRange, CGAffineTransform, outOfStep: Bool)] = []
@@ -91,21 +94,24 @@ func composition(for film: Film, looks: LookFiles = .installed, load: ClipLoader
                                  duration: film.rate.time(ofFrame: segment.count))
         try video.insertTimeRange(source, of: picture, at: at)
 
-        func soundTrack() -> AVMutableCompositionTrack? {
-            audio = audio ?? composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)
-            return audio
+        func soundTrack(for source: AVAssetTrack) async throws -> AVMutableCompositionTrack? {
+            let format = try await source.load(.formatDescriptions).first
+            let channels = format?.audioStreamBasicDescription?.mChannelsPerFrame ?? 0
+            audio[channels] = audio[channels]
+                ?? composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)
+            return audio[channels]
         }
         if let used {
             // The recording takes the place of the camera sound.
             let wanted = CMTimeRange(start: film.rate.time(ofFrame: segment.start), duration: source.duration)
             if let piece = try await recordingPiece(used, for: wanted, of: segment.clip, bytes: film.sounds.bytes[used.recording]) {
-                try soundTrack()?.insertTimeRange(piece.range, of: piece.track, at: at + piece.delay)
+                try await soundTrack(for: piece.track)?.insertTimeRange(piece.range, of: piece.track, at: at + piece.delay)
                 withExtendedLifetime(piece.asset) {}
             }
         } else if let sound = clip.sound {
             let available = CMTimeRangeGetIntersection(source, otherRange: sound.range)
             if available.duration.seconds > 0 {
-                try soundTrack()?.insertTimeRange(available, of: sound.track, at: at + (available.start - source.start))
+                try await soundTrack(for: sound.track)?.insertTimeRange(available, of: sound.track, at: at + (available.start - source.start))
             }
         }
         // A track does not keep its asset alive.
