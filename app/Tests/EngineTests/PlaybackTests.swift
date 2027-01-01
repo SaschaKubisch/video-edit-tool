@@ -24,7 +24,9 @@ struct PlaybackTests {
         #expect(film.placements.map(\.start) == [0, 50])
         #expect(film.placements.map(\.segment.clip.name) == ["a.mov", "b.mov"])
         #expect(film.frameCount == 80)
-        #expect(throws: (any Error).self) { try Film.adding(clip("c.mov", frames: 10, fps: 30), to: film) }
+        // A clip of another rate joins at its own speed: 10 frames at 30 fps are 8 at 25.
+        let more = try Film.adding(clip("c.mov", frames: 10, fps: 30), to: film)
+        #expect(more.rate == FrameRate(25, 1) && more.segments.map(\.count) == [50, 30, 8])
     }
 
     @Test func theRulerAndThePlayheadShareOneScale() {

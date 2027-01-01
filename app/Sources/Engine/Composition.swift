@@ -4,7 +4,8 @@ import AVFoundation
 public struct FilmComposition: @unchecked Sendable {
     /// Immutable copies; safe to hand between tasks.
     public let composition: AVComposition
-    /// Only when a clip's size differs from the film's: it fits each clip into the frame.
+    /// Only when a clip's size or frame rate differs from the film's, or it has a look: it
+    /// puts each clip into the frame and gives a picture for every frame of the film.
     public let videoComposition: AVVideoComposition?
     public let duration: CMTime
 
@@ -24,15 +25,6 @@ public struct FilmComposition: @unchecked Sendable {
         scaled.renderScale = Float(scale)
         return scaled
     }
-}
-
-/// How a clip of another size than the film goes into the frame. It fills the frame, with
-/// what is over cut off equally on both sides, when the clip has the shape 256:135 (4096 x
-/// 2160) and the film is 16:9 (3840 x 2160): the full height is kept. Every other clip is
-/// shown whole, with black bars; that includes 4096 x 1720, as the owner decided, and the
-/// shapes no decision covers yet (3440 x 1440, upright clips, 16:9 in a 4096 x 2160 film).
-func fills(width: Int, height: Int, in frame: FrameSize) -> Bool {
-    width * 135 == height * 256 && frame.width * 9 == frame.height * 16
 }
 
 /// What the composition takes from one clip's file.
@@ -71,7 +63,9 @@ func composition(for film: Film, looks: LookFiles = .installed, load: ClipLoader
     guard let video = composition.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid)
     else { throw Failure("Cannot add a video track.") }
     var audio: AVMutableCompositionTrack?
-    var fits: [(CMTimeRange, CGAffineTransform)] = []
+    /// Where each segment lies, how its picture goes into the frame, and whether the film's
+    /// frames and the clip's pictures are out of step.
+    var fits: [(CMTimeRange, CGAffineTransform, outOfStep: Bool)] = []
     var needsFit = false
     var frames = 0
     /// The LUTs of each segment; none for a clip that is shown as recorded.
@@ -125,13 +119,10 @@ func composition(for film: Film, looks: LookFiles = .installed, load: ClipLoader
         }
 
         let frame = CGSize(width: film.size.width, height: film.size.height)
-        needsFit = needsFit || size != frame
-        let across = frame.width / size.width, down = frame.height / size.height
-        let fill = fills(width: Int(size.width), height: Int(size.height), in: film.size)
-        let scale = fill ? max(across, down) : min(across, down)
-        let transform = CGAffineTransform(scaleX: scale, y: scale).concatenating(CGAffineTransform(
-            translationX: (frame.width - size.width * scale) / 2, y: (frame.height - size.height * scale) / 2))
-        fits.append((CMTimeRange(start: at, duration: source.duration), transform))
+        let outOfStep = segment.clip.rate != film.rate || segment.clip.variable
+        needsFit = needsFit || size != frame || outOfStep
+        fits.append((CMTimeRange(start: at, duration: source.duration),
+                     framingTransform(size, in: film.size, segment.framing), outOfStep))
         frames += segment.count
     }
 
@@ -153,9 +144,18 @@ func composition(for film: Film, looks: LookFiles = .installed, load: ClipLoader
         let result = AVMutableVideoComposition()
         result.renderSize = CGSize(width: film.size.width, height: film.size.height)
         result.frameDuration = film.rate.time(ofFrame: 1)
-        result.instructions = fits.map { range, transform in
+        result.instructions = fits.map { range, transform, outOfStep in
             let layer = AVMutableVideoCompositionLayerInstruction(assetTrack: video)
             layer.setTransform(transform, at: range.start)
+            if outOfStep {
+                // A reader hands out no picture for a film frame that shows the same source
+                // picture as the frame before it. A ramp has every frame of the film drawn;
+                // one that stands still does not count, so it moves a ten-thousandth of a
+                // pixel. A ramp of the opacity left green bars.
+                layer.setTransformRamp(fromStart: transform,
+                                       toEnd: transform.concatenating(CGAffineTransform(translationX: 0.0001, y: 0)),
+                                       timeRange: range)
+            }
             let instruction = AVMutableVideoCompositionInstruction()
             instruction.timeRange = range
             instruction.layerInstructions = [layer]

@@ -58,3 +58,12 @@ public struct FrameRate: Equatable, Sendable {
         return String(format: "%02d:%02d:%02d", second / 60, second % 60, frame % whole)
     }
 }
+
+extension Clip {
+    /// How many whole frames of a film at `film` the clip can fill: its material on such a
+    /// film. The last one ends no later than the clip does. In whole numbers, so that a long
+    /// clip does not drift.
+    public func frames(at film: FrameRate) -> Int {
+        frameCount * rate.seconds * film.frames / (rate.frames * film.seconds)
+    }
+}

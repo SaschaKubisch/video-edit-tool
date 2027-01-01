@@ -153,13 +153,14 @@ extension Smoke.Run {
             source.requestedTimeToleranceBefore = .zero
             source.requestedTimeToleranceAfter = .zero
             let middle = segment.count / 2
-            let camera = try await source.image(at: segment.clip.rate.time(ofFrame: segment.start + middle)).image
+            let camera = try await source.image(at: film.rate.time(ofFrame: segment.start + middle)).image
             let written = try await exported.image(at: film.rate.time(ofFrame: at + middle)).image
-            // The rule, restated: 4096 x 2160 fills a 16:9 film, anything else is whole.
+            // The rule, restated: 4096 x 2160 fills a 16:9 film, anything else is whole, and
+            // nothing is enlarged.
             let frame = CGSize(width: film.size.width, height: film.size.height)
             let full = segment.clip.width == 4096 && segment.clip.height == 2160 && film.size.width == 3840
             let scale = full ? max(frame.width / 4096, frame.height / 2160)
-                : min(frame.width / CGFloat(segment.clip.width), frame.height / CGFloat(segment.clip.height))
+                : min(1, frame.width / CGFloat(segment.clip.width), frame.height / CGFloat(segment.clip.height))
             let placed = CGSize(width: CGFloat(segment.clip.width) * scale, height: CGFloat(segment.clip.height) * scale)
             let a = points(camera, placed: CGRect(x: (frame.width - placed.width) / 2, y: (frame.height - placed.height) / 2,
                                                    width: placed.width, height: placed.height), in: frame)

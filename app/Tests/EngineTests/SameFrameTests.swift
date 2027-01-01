@@ -134,6 +134,35 @@ struct SameFrameTests {
         }
     }
 
+    /// Sizes and frame rates mixed: one composition plays and exports them (invariant I2).
+    @Test func mixedSizesAndRatesExportTheViewersFrames() async throws {
+        let clips = try TemporaryFolder(), out = try TemporaryFolder()
+        let camera = try await generated(clips, "camera.mov", width: 512, height: 270, frames: 25, fps: 25,
+                                         edges: true)
+        let recording = try await generated(clips, "screen.mov", width: 344, height: 144, frames: 60, fps: 60,
+                                            edges: true)
+        var film = Film(rate: camera.rate, size: FrameSize(width: 480, height: 270))
+        try film.apply(.append(camera, start: 3, count: 5))
+        try film.apply(.append(recording, start: 10, count: 5))
+        try film.apply(.append(recording, start: 10, count: 5))
+        try film.apply(.framing(3, .fill))
+        let target = out.url.appendingPathComponent("film.mp4")
+
+        try await export(film, to: target)
+
+        let composed = try await composition(for: film)
+        let viewer = generator(composed.composition, composed.videoComposition)
+        let exported = generator(AVURLAsset(url: target), nil)
+        // Film frame 10 + k of the recording is (10 + k) / 25 s into it: frame 24, then 31.
+        for (frame, source) in [(0, 3), (4, 7), (5, 24), (8, 31), (10, 24), (13, 31)] {
+            let a = grid(try await viewer.image(at: film.rate.time(ofFrame: frame)).image)
+            let b = grid(try await exported.image(at: film.rate.time(ofFrame: frame)).image)
+            #expect(difference(b[13 * 48 + 24], TestClips.colour(source)) <= 3, "frame \(frame): \(b[13 * 48 + 24])")
+            let off = a.indices.filter { !atBorder(a, $0) && difference(a[$0], b[$0]) > 8 }
+            #expect(off.isEmpty, "frame \(frame): \(off.count) points differ")
+        }
+    }
+
     @Test func onlyTheSettledShapeFillsTheFrame() {
         let new = FrameSize(width: 3840, height: 2160)
         #expect(fills(width: 4096, height: 2160, in: new))
