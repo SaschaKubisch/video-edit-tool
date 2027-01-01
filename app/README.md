@@ -98,7 +98,9 @@ is one step to undo, is saved, and both parts of a split keep it. Before this, a
 than the film was enlarged to fit; a film saved then opens with such clips at their own size.
 
 **Sound and colour.** A screen recording plays its own sound unless a recording is paired with
-it or chosen for it. It is not camera log, so it gets no look.
+it or chosen for it. It is not camera log, so it gets no look. At 29.97 a film frame begins
+between two samples (every 1601.6 at 48 kHz); each piece's sound is placed at the nearest
+sample, so at most half a sample from its place.
 
 **Varying frame rate.** macOS screen recordings often have one. The app reads the time of each
 picture from the file's index (not for `.braw`). Where the pictures do not follow one step, the

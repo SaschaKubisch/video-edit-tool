@@ -315,8 +315,6 @@ private func unchanged(_ track: AVAssetTrack, of film: Film, _ pieces: [CMTimeRa
     return result
 }
 
-private let sampleRate: CMTimeScale = 48000
-
 /// The composition's sound as one unbroken stretch of stereo from the start of the film to
 /// its end: where no clip has sound, silence.
 ///
@@ -405,7 +403,7 @@ private struct Stereo {
             AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true,
             AVLinearPCMIsNonInterleaved: false, AVLinearPCMIsBigEndianKey: false,
         ])
-        reader.timeRange = piece
+        reader.timeRange = CMTimeRange(start: nearestSample(piece.start), end: nearestSample(piece.end))
         reader.add(output)
         guard reader.startReading() else { throw reader.error ?? Failure("The sound cannot be read.") }
         reading = (reader, output)

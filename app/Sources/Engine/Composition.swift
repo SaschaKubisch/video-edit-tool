@@ -107,13 +107,15 @@ func composition(for film: Film, looks: LookFiles = .installed, load: ClipLoader
             // The recording takes the place of the camera sound.
             let wanted = CMTimeRange(start: film.rate.time(ofFrame: segment.start), duration: source.duration)
             if let piece = try await recordingPiece(used, for: wanted, of: segment.clip, bytes: film.sounds.bytes[used.recording]) {
-                try await soundTrack(for: piece.track)?.insertTimeRange(piece.range, of: piece.track, at: at + piece.delay)
+                let placed = onSamples(piece.range, at: at + piece.delay)
+                try await soundTrack(for: piece.track)?.insertTimeRange(placed.source, of: piece.track, at: placed.at)
                 withExtendedLifetime(piece.asset) {}
             }
         } else if let sound = clip.sound {
             let available = CMTimeRangeGetIntersection(source, otherRange: sound.range)
             if available.duration.seconds > 0 {
-                try await soundTrack(for: sound.track)?.insertTimeRange(available, of: sound.track, at: at + (available.start - source.start))
+                let placed = onSamples(available, at: at + (available.start - source.start))
+                try await soundTrack(for: sound.track)?.insertTimeRange(placed.source, of: sound.track, at: placed.at)
             }
         }
         // A track does not keep its asset alive.
@@ -140,6 +142,11 @@ func composition(for film: Film, looks: LookFiles = .installed, load: ClipLoader
         let transform = clip.upright.transform.concatenating(framingTransform(size, in: film.size, segment.framing))
         fits.append((CMTimeRange(start: at, duration: source.duration), transform, turned, outOfStep))
         frames += segment.count
+    }
+    // The last sound's nearest sample may lie after the last picture, by less than a sample.
+    let end = film.rate.time(ofFrame: frames)
+    for track in audio.values where track.timeRange.end > end {
+        track.removeTimeRange(CMTimeRange(start: end, end: track.timeRange.end))
     }
 
     var fitting: AVVideoComposition?
@@ -181,4 +188,21 @@ func composition(for film: Film, looks: LookFiles = .installed, load: ClipLoader
     }
     return FilmComposition(composition: composition.copy() as! AVComposition, videoComposition: fitting,
                            duration: film.rate.time(ofFrame: frames))
+}
+
+/// The rate the sound is placed and exported at.
+let sampleRate: CMTimeScale = 48000
+
+/// A time as the nearest sample.
+func nearestSample(_ time: CMTime) -> CMTime {
+    CMTimeConvertScale(time, timescale: sampleRate, method: .roundHalfAwayFromZero)
+}
+
+/// A stretch of sound and where it goes, both on whole samples. At 29.97 a film frame begins
+/// between two samples, and so may the stretch of the clip: what is rounded is the distance
+/// between the two, so that the sound is at most half a sample from its place.
+private func onSamples(_ source: CMTimeRange, at: CMTime) -> (source: CMTimeRange, at: CMTime) {
+    let shift = nearestSample(at - source.start)
+    let start = nearestSample(at), end = nearestSample(at + source.duration)
+    return (CMTimeRange(start: start - shift, end: end - shift), start)
 }
