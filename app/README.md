@@ -9,6 +9,7 @@ swift test --package-path app                # the tests, from the repository ro
 app/scripts/build-app.sh                     # builds app/.build/VideoEdit.app, signed for this Mac only
 app/scripts/smoke.sh                         # the window on generated clips, with screenshots
 app/scripts/smoke.sh relink                  # save a film, move its clips, find them again
+app/scripts/smoke.sh switching               # 500 changes from clip to clip on generated clips
 BRAW_CLIPS=FOLDER app/scripts/check-real.sh open       # open and play real clips
 BRAW_CLIPS=FOLDER app/scripts/check-real.sh playback   # measure playback on real clips
 BRAW_CLIPS=FOLDER app/scripts/check-real.sh export     # export a few seconds of real clips

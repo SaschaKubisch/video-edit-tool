@@ -59,3 +59,17 @@ A failure that does not come back is reported as not found, with the number of r
 ## Out of scope for this slice
 
 Dropped frames during playback of 29.97 clips.
+
+## Added on 1 January 2027
+
+The user decided that a third failure, found while this ticket was worked, is fixed here. The sections above stay as they are.
+
+Seen: in 1 of 11 runs of `check-real.sh open` on `Recordings_261219`, at commit a2be85f, the app crashed (exit 134, `NSInternalInconsistencyException`): AVKit's `AVPlayerController` failed to stop watching the player while it was being released. The viewer made a new player view at every change of clip.
+
+Step 7. Reproduce the crash with many clip changes on generated clips, fix the cause, and show the same run without the crash — proves: changing clips does not crash the app
+
+Its check, beside the completion conditions above:
+
+```
+app/scripts/smoke.sh switching
+```
