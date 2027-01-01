@@ -4,7 +4,7 @@
  "spec": "context/swift-app.md",
  "branch": "feat/0025-app-colour-per-clip",
  "started": "2027-01-01T12:09:01Z",
- "ended": "2027-01-01T17:01:48Z",
+ "ended": "2027-01-01T17:04:16Z",
  "ended_by": "conditions passed; an existing export check fails with a look on",
  "verdict": {
   "builder": "not_ready",
@@ -23,7 +23,7 @@
   },
   {
    "n": 2,
-   "summary": "Gamma read from the movie's metadata and sidecar; all clips checked are log"
+   "summary": "Gamma read from the movie's metadata and sidecar; 170 of 174 real clips read as log"
   },
   {
    "n": 3,
@@ -245,6 +245,10 @@
   }
  ],
  "not_tested": [
+  {
+   "what": "Why 4 of 71 clips in Recordings_261003 cannot be read",
+   "reason": "They are shown as unknown; which clips was not recorded."
+  },
   {
    "what": "Agreement with DaVinci Resolve",
    "reason": "Ticket says not checked; the human check is open."
