@@ -11,11 +11,13 @@ app/scripts/build-app.sh                     # builds app/.build/VideoEdit.app, 
 app/scripts/smoke.sh                         # the window on generated clips, with screenshots
 app/scripts/smoke.sh relink                  # save a film, move its clips, find them again
 app/scripts/smoke.sh edit                    # edit the timeline by mouse and keys
+app/scripts/smoke.sh colour                  # looks per clip and the unknown-colour question
 app/scripts/smoke.sh switching               # 500 changes from clip to clip on generated clips
 BRAW_CLIPS=FOLDER app/scripts/check-real.sh open       # open and play real clips
 BRAW_CLIPS=FOLDER app/scripts/check-real.sh playback   # measure playback on real clips
 BRAW_CLIPS=FOLDER app/scripts/check-real.sh export     # export a few seconds of real clips
 BRAW_CLIPS=FOLDER app/scripts/check-real.sh match      # match the sound of real clips
+BRAW_CLIPS=FOLDER app/scripts/check-real.sh colour     # compare colours with the Python tool
 ```
 
 `.braw` clips need Blackmagic RAW 6.1 and its media extensions turned on in System Settings.
@@ -162,6 +164,58 @@ best, so the two can differ.
 what the pieces found in every pair that was measured,
 and exports 4 seconds of one matched clip to a temporary folder to check that the recording is
 at the measured place. It fails for a folder without recordings.
+
+## Colour
+
+A clip recorded as camera log looks flat until a LUT (a colour table, `.cube`) turns it into
+normal video. The app gives that look to log clips only.
+
+**What a clip is.** Read from the file, never guessed from the picture or its extension:
+
+| The file says | The clip is | Look |
+|---|---|---|
+| `.braw`: `viewing_gamma` "Blackmagic Design Film", colour science generation 5, no 3D LUT of its own applied | camera log | yes |
+| `.braw`: gamma "Blackmagic Design Video", "Blackmagic Design Extended Video" or "Rec.709", or the clip's 3D LUT is applied | converted | no |
+| other video tagged Rec.709, sRGB or SMPTE 240M, such as a screen recording | converted | no |
+| anything else: another gamma ("Blackmagic Design Custom" too), another generation, no tag, or a Blackmagic camera file that names no gamma | unknown | no, and the user is asked |
+
+`.braw` pictures are tagged Rec.709 whatever they hold, so their gamma comes from the movie's
+own metadata (`moov/meta`), which AVFoundation does not hand out. A `.sidecar` file beside the
+clip overrides it, as it does in the decoder. Video from another camera that records log and
+tags it Rec.709 is taken for converted: say so per clip.
+
+**The user's word.** "This Clip" under the viewer: as the file says, camera log, or not log.
+It belongs to the clip's file and counts for every segment of it.
+
+**The looks of the film.** One base look for all log clips: Blackmagic's "Gen 5 Film to Video"
+(default) or the ARRI look. On top of it at most one creative LUT, a `.cube` file of the
+user's, also on log clips only. A LUT that is missing or not supported stops the picture and
+the export with its name; the film is never shown without a look it should have.
+
+Each change is one step to undo (Set Clip Colour, Change Look, Add LUT, Remove LUT) and is
+saved in the film. A film saved before opens unchanged.
+
+**Where the LUTs come from.** Neither maker's file is in the app or in git. They are read from
+DaVinci Resolve's folder, `/Library/Application Support/Blackmagic Design/DaVinci
+Resolve/LUT` (`VE_LUT_ROOT` names another). The ARRI look is a 65-point cube built in memory:
+Gen 5 Film to linear light (Blackmagic's published curve and primaries), to ALEXA Wide Gamut
+and LogC EI 800 (ARRI's published curve and matrix), then Resolve's `Arri Alexa LogC to
+Rec709.dat`. Sources are named in `ArriLook.swift`.
+
+One cube against the two steps done one after the other, in levels of 255
+(`LookTests`, 35937 colours each):
+
+| Cube | Colours of real surfaces: mean, most, share over 2 | The whole input cube |
+|---|---|---|
+| 33 points | 0.63, 12.4, 4.8% | 1.59, 89, 13% |
+| 65 points (used) | 0.19, 7.0, 0.48% | 0.55, 82, 5.1% |
+
+The large differences are in input colours no surface gives: they come out of the gamut matrix
+as negative light, which the curve and ARRI's LUT clip, and no cube follows that kink.
+
+**Viewer and export** draw a film with a look through one compositor (`LookCompositor.swift`):
+the decoded code values go into the LUT as they are, and the result is tagged Rec.709. A film
+without a log clip is built as before.
 
 ## Export
 
