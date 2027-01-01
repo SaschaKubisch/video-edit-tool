@@ -175,6 +175,12 @@ public struct SoundMix: Equatable, Sendable {
     /// The integrated loudness the film then has, as far as the scenes' blocks tell.
     public var loudness: Double?
 
+    /// The largest difference between the gains of two mixes of one plan, in dB.
+    public func apart(from other: SoundMix) -> Double {
+        guard gains.count == other.gains.count else { return .infinity }
+        return zip(gains, other.gains).map { abs(20 * log10(Double($0 / $1))) }.max() ?? 0
+    }
+
     public static func == (a: SoundMix, b: SoundMix) -> Bool {
         a.gains == b.gains && a.peaks == b.peaks && a.ceiling == b.ceiling && a.complete == b.complete
     }

@@ -11,6 +11,8 @@ enum Smoke {
         let environment = ProcessInfo.processInfo.environment
         guard let mode = environment["VE_SMOKE"] else { return }
         // Never outlive a hang.
+        // A line at a time, so that a run that dies has said how far it came.
+        setvbuf(stdout, nil, _IOLBF, 0)
         let patience = environment["VE_TIMEOUT"].flatMap(Int.init) ?? 120
         DispatchQueue.global().asyncAfter(deadline: .now() + .seconds(patience)) {
             print("smoke: FAILED, no result after \(patience) s")

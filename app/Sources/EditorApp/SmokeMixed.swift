@@ -122,6 +122,8 @@ extension Smoke.Run {
     }
 
     private mutating func exported(_ name: String, to out: URL, shot shotName: String?) async throws -> URL {
+        // The tones are checked at the level they were recorded at.
+        if model.film?.levels != .off { model.setLevels { $0 = .off } }
         let export = ExportModel(model: model)
         model.exporting = export
         try await wait("the export sheet") { window?.attachedSheet != nil }

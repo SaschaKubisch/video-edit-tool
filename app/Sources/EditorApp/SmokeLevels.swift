@@ -57,11 +57,9 @@ extension Smoke.Run {
               "levels: 40 dB of gain is refused (\(model.levelsNotice ?? "no reason"))")
         try await shot("walkthrough-83-levels-refused")
 
-        // The cut between the two: a click on the second clip, then its field.
-        guard let block = model.areas["clip-2"] else { throw Failure("the second clip is not on the timeline") }
-        try await click(CGPoint(x: block.midX, y: block.midY))
-        try await filmShown()
-        check(model.selectedSegment == 2, "levels: a click selects the second clip")
+        // The cut between the two: the second clip is selected, then its field typed in.
+        try await pickSecondClip()
+        check(model.selectedSegment == 2, "levels: the second clip is selected")
         try await type("1.5", into: "cut")
         check(model.film?.segment(2)?.crossfade == 1.5 && model.undoTitle == "Undo Set Crossfade",
               "levels: the cut has its own crossfade, \(model.film?.segment(2)?.crossfade ?? -1) s")
@@ -93,8 +91,7 @@ extension Smoke.Run {
         try await filmShown()
         try await measured()
         model.levelsShown = true
-        try await click(CGPoint(x: model.areas["clip-2"]?.midX ?? 0, y: model.areas["clip-2"]?.midY ?? 0))
-        try await filmShown()
+        try await pickSecondClip()
         try await shot("walkthrough-86-levels-reopened")
 
         // The export measures with a meter of its own here, so that its measuring shows.
@@ -121,14 +118,31 @@ extension Smoke.Run {
         // Invariant I2: the viewer plays with the gains the export wrote with.
         try await measured()
         guard let composed = model.viewer.composed, let mix = model.viewer.mix else { throw Failure("no composition") }
+        // The app's own export asks the meter the viewer asked.
+        let shared = await SoundMeter.shared.mix(for: composed.sound)
+        check(mix == shared && model.viewer.player.currentItem?.audioMix != nil,
+              "invariant I2: the viewer plays one composition with the gains of the shared meter")
+        // This run's export measured on its own, reading the files in other pieces.
         let writtenWith = await export.meter.mix(for: composed.sound)
-        check(mix == writtenWith && model.viewer.player.currentItem?.audioMix != nil,
-              "invariant I2: the viewer has the export's gains, from one composition")
+        let apart = mix.apart(from: writtenWith)
+        print(String(format: "smoke:        gains of the viewer and of a second measurement differ by %.5f dB at most", apart))
+        check(writtenWith.complete && apart < 0.01,
+              "invariant I2: the export wrote with the same gains")
         try await shot("invariant-I2-levels-one-composition")
         for (number, scene) in writtenWith.scenes.enumerated() {
             print(String(format: "smoke:        scene %d: %.2f LUFS, %.2f dBTP, gain %+.2f dB%@", number + 1,
                          scene.loudness ?? -.infinity, scene.peak, scene.gain, scene.held ? ", held by a limit" : ""))
         }
+    }
+
+    private func pickSecondClip() async throws {
+        guard let block = model.areas["clip-2"] else { throw Failure("the second clip is not on the timeline") }
+        try await click(CGPoint(x: block.midX, y: block.midY))
+        // The click takes its way through the event queue, later than its pause on a busy Mac.
+        try await wait("the click to select the second clip (app in front: \(NSApp.isActive))", seconds: 20) {
+            model.selectedSegment == 2
+        }
+        try await filmShown()
     }
 
     private func filmShown() async throws {
@@ -149,7 +163,8 @@ extension Smoke.Run {
     private func type(_ text: String, into field: String) async throws {
         try await press("field-\(field)")
         try await wait("the field \(field)") { window?.firstResponder is NSTextView }
-        try await shortcut(["a"], .maskCommand)
+        // Not through the menu: it does not take Command-A while another app is in front.
+        (window?.firstResponder as? NSTextView)?.selectAll(nil)
         let codes: [Character: UInt16] = ["0": 29, "1": 18, "2": 19, "3": 20, "4": 21, "5": 23, "6": 22, "7": 26,
                                           "8": 28, "9": 25, "-": 27, ".": 47]
         for character in text { try await key(String(character), code: codes[character] ?? 0) }
