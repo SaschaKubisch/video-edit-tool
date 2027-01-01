@@ -11,7 +11,7 @@ let matchRate = 16000.0
 private let envelopeSeconds = 0.02
 /// A recording and a clip that were taken together share at least this much, or half of the
 /// shorter of the two where that is less.
-private let leastOverlapSeconds = 10.0
+let leastOverlapSeconds = 10.0
 /// Peaks of the sound closer than this are one peak.
 private let samePeakSeconds = 0.05
 /// How many times the next peak the highest one must be for its offset to count as clear. On
@@ -86,6 +86,13 @@ private func convolve(_ a: [Double], _ b: [Double], whitened: Bool = false) -> [
     return vDSP.divide(Array(real[0..<count]), Double(size))
 }
 
+/// `Array(values.reversed())`, which the unoptimised build does element by element.
+private func reversed(_ values: [Double]) -> [Double] {
+    var result = values
+    vDSP.reverse(&result)
+    return result
+}
+
 private func norm(_ values: [Double]) -> Double { vDSP.sumOfSquares(values).squareRoot() }
 
 /// The normalised cross-correlation of two onset tracks, nil when one of them holds nothing.
@@ -93,7 +100,7 @@ private func norm(_ values: [Double]) -> Double { vDSP.sumOfSquares(values).squa
 private func correlation(_ a: [Double], _ b: [Double]) -> (values: [Double], zero: Int)? {
     let na = norm(a), nb = norm(b)
     guard na > 0, nb > 0 else { return nil }
-    return (convolve(vDSP.divide(b, nb), vDSP.divide(Array(a.reversed()), na)), a.count - 1)
+    return (convolve(vDSP.divide(b, nb), vDSP.divide(reversed(a), na)), a.count - 1)
 }
 
 /// How alike two recordings are, from 0 to 1.
@@ -103,7 +110,7 @@ func similarity(_ camera: [Float], _ recording: [Float]) -> Double {
 }
 
 /// A Butterworth high-pass of order 4 at 500 Hz, run once from silence: wind and rumble go.
-private func highPassed(_ sound: [Float]) -> [Double] {
+func highPassed(_ sound: [Float]) -> [Double] {
     let w = 2 * Double.pi * 500 / matchRate
     var coefficients: [Double] = []
     for q in [1 / (2 * cos(Double.pi / 8)), 1 / (2 * cos(3 * Double.pi / 8))] {
@@ -136,7 +143,7 @@ func offsetPeak(camera: [Float], recording: [Float]) -> FoundOffset? {
     let video = highPassed(camera), audio = highPassed(recording)
     let nv = norm(video), na = norm(audio)
     guard nv > 0, na > 0 else { return nil }
-    let full = convolve(vDSP.divide(audio, na), vDSP.divide(Array(video.reversed()), nv), whitened: true)
+    let full = convolve(vDSP.divide(audio, na), vDSP.divide(reversed(video), nv), whitened: true)
     let zero = video.count - 1
     let least = max(1, min(Int(leastOverlapSeconds * matchRate), min(video.count, audio.count) / 2))
     // The lags with that much overlap are one stretch of `full`.

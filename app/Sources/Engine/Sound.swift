@@ -26,6 +26,10 @@ public struct ClipSound: Equatable, Sendable {
         self.hand = hand
     }
 
+    /// The match is uncertain and nothing was set by hand: the film plays the camera sound
+    /// until the user confirms the recording.
+    public var isUnconfirmed: Bool { hand == nil && match?.isUncertain == true && match?.measured.seconds != nil }
+
     public var recording: URL? { hand?.recording ?? match?.recording }
     public var measured: MeasuredOffset? { hand?.measured ?? match?.measured }
     /// The offset in use: nil when there is no recording or no measurement and nothing typed.
@@ -49,6 +53,8 @@ public enum SoundEdit: Sendable {
     case choose(clip: URL, recording: URL, measured: MeasuredOffset)
     /// A typed offset for the recording the clip has now.
     case type(clip: URL, offset: Double)
+    /// The user takes the uncertain match: a hand setting like the others.
+    case confirm(clip: URL)
     /// Drops what was set by hand.
     case backToMatch(clip: URL)
     /// A recording that moved: every clip that used the file at `missing` uses `file`, which
@@ -74,7 +80,8 @@ public struct SoundBook: Equatable, Sendable {
 
     /// Nil: the clip keeps its camera sound.
     public func used(for clip: URL) -> UsedSound? {
-        guard let sound = clips[clip], let recording = sound.recording, let offset = sound.offset else { return nil }
+        guard let sound = clips[clip], !sound.isUnconfirmed,
+              let recording = sound.recording, let offset = sound.offset else { return nil }
         return UsedSound(recording: recording, offset: offset)
     }
 
@@ -95,7 +102,7 @@ public struct SoundBook: Equatable, Sendable {
         case .matched(let found): found.values.forEach { $0.map { note($0.recording) } }
         case .choose(_, let recording, _): note(recording)
         case .relink(_, let file): note(file)
-        case .type, .backToMatch: break
+        case .type, .confirm, .backToMatch: break
         }
         let kept = Set(referenced)
         bytes = bytes.filter { kept.contains($0.key) }
@@ -145,6 +152,11 @@ public struct SoundBook: Equatable, Sendable {
                 throw Failure("Choose a recording before typing an offset.")
             }
             clips[clip]?.hand = HandSound(recording: recording, measured: measured, typed: offset)
+        case .confirm(let clip):
+            guard let sound = clips[clip], sound.isUnconfirmed, let match = sound.match else {
+                throw Failure("There is no uncertain match to confirm.")
+            }
+            clips[clip]?.hand = HandSound(recording: match.recording, measured: match.measured, typed: nil)
         case .backToMatch(let clip):
             clips[clip]?.hand = nil
         case .relink(let missing, let file):

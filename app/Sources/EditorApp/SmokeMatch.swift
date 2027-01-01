@@ -23,6 +23,12 @@ extension Smoke.Run {
                      clips.count, read, model.recordings.count, (ContinuousClock.now - began) / .seconds(1), stall))
         check(!model.recordings.isEmpty, "match: the folder has recordings (\(model.recordings.count))")
         check(model.soundNotice == nil, "match: \(model.soundNotice ?? "every recording can be read")")
+        // What the pieces found in every pair that was measured.
+        for pair in model.compared {
+            print(String(format: "pieces: %@ %@ %d of %d at %+.4f%@", pair.clip.lastPathComponent,
+                         pair.recording.lastPathComponent, pair.agreement.agreeing, pair.agreement.pieces,
+                         pair.agreement.seconds ?? .nan, pair.sure ? " sure" : ""))
+        }
 
         var measured = 0, failed = 0, without = 0
         for clip in clips {
@@ -33,8 +39,9 @@ extension Smoke.Run {
             }
             if let offset = match.measured.seconds {
                 measured += 1
-                print(String(format: "match: %@ %@ offset %+.4f certainty %.2f", clip.name,
-                             match.recording.lastPathComponent, offset, match.certainty))
+                print(String(format: "match: %@ %@ offset %+.4f certainty %.2f%@", clip.name,
+                             match.recording.lastPathComponent, offset, match.certainty,
+                             match.isUncertain ? " uncertain" : ""))
             } else {
                 failed += 1
                 print("match: \(clip.name) \(match.recording.lastPathComponent) failed: \(match.measured.reason ?? "")")

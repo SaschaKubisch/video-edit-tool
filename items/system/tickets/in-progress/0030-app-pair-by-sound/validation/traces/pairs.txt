@@ -1,0 +1,432 @@
+Ticket 0030. What the pieces of 4 s found, from app/scripts/check-real.sh match on commit 51822d9,
+30 December 2026, clips and recordings read only. "a of n": a pieces agree on one offset, n pieces the
+recording reaches. "right": the recording carries the clip's name (261003), or ticket 0022 or 0030 names
+These runs ended after 18:00 on a nearly full disk and count as unproven until repeated.
+the pair (261207). Nobody has listened to any pair.
+
+other pairs, how many at each count: 0 of 0: 20; 1 of 1: 20, 1 of 2: 29, 1 of 3: 18, 1 of 4: 13, 1 of 5: 23, 1 of 6: 22, 1 of 7: 12, 1 of 8: 1, 1 of 10: 5, 1 of 11: 6, 1 of 13: 4, 1 of 14: 3, 1 of 15: 4; 2 of 3: 2, 2 of 4: 1, 2 of 5: 1, 2 of 6: 5, 2 of 7: 8, 2 of 10: 5, 2 of 11: 3, 2 of 12: 1, 2 of 13: 2, 2 of 14: 9, 2 of 15: 32; 3 of 11: 1, 3 of 14: 1, 3 of 15: 9; 4 of 12: 1, 4 of 13: 2; 5 of 15: 2
+right pairs, how many at each count: 0 of 0: 3; 1 of 1: 3; 2 of 2: 2, 2 of 3: 1; 3 of 3: 1, 3 of 4: 1; 4 of 4: 4, 4 of 6: 2; 5 of 5: 5, 5 of 6: 3, 5 of 7: 1; 6 of 6: 2; 7 of 7: 2, 7 of 8: 3; 8 of 8: 3; 9 of 9: 3, 9 of 11: 1, 9 of 12: 1; 10 of 11: 1, 10 of 12: 1, 10 of 15: 1; 11 of 11: 3; 12 of 12: 1, 12 of 14: 3; 13 of 13: 1, 13 of 15: 8; 14 of 15: 4; 15 of 15: 7
+== Recordings_261003: what the app chose (offset in s, certainty)
+  C002   C002        +0.2781  0.93
+  C004   C004        +0.2263  1.00
+  C005   C005        +0.2394  1.00
+  C006   C006        +0.2766  0.86
+  C007   C007        +0.1861  1.00
+  C019   C019        +0.3041  0.88
+  C020   C020        +0.2891  1.00
+  C021   C021        +0.2076  1.00
+  C022   C022        +0.2431  1.00
+  C023   C023        +0.2609  1.00
+  C024   C024        +0.2397  1.00
+  C025   C025        +0.2663  0.87
+  C026   C026        +0.1681  1.00
+  C027   C027        +0.3256  1.00
+  C028   C028        +0.1363  1.00
+  C029   C029        +0.1723  1.00
+  C030   C030        +0.2070  1.00
+  C031   C031        +0.1734  0.83
+  C032   C032        +0.1853  1.00
+  C033   C033        +0.2483  1.00
+  C034   C034        +0.2044  1.00
+  C035   C035        +0.2751  0.67
+  C036   C036        +0.1459  0.75
+  C037   C037        +0.1921  0.71
+  C038   C038        +0.1839  0.87
+  C039   C039        +0.2613  0.87
+  C040   C040        +0.1618  1.00
+  C041   C041        +0.2265  0.86
+  C042   C042        +0.1337  1.00
+  C043   C043        +0.2206  1.00
+  C044   C044        +0.1843  0.83
+  C045   C045        +0.2473  0.75
+  C046   C046        +0.2284  0.87
+  C047   C047        +0.0449  0.25 uncertain
+  C048   C048        +0.2577  1.00
+  C049   C049        +0.2257  1.00
+  C050   C050        +0.1936  0.87
+  C051   C051        +0.1977  0.83
+  C052   C052        +0.2643  1.00
+  C053   C053        +0.1683  1.00
+  C054   C054        +0.1885  1.00
+  C055   C055        +0.2502  1.00
+  C056   C056        +0.2373  1.00
+  C057   C057        +0.2291  0.88
+  C058   C058        +0.3540  1.00
+  C059   C059        +0.1812  1.00
+  C060   C060        +0.2048  1.00
+  C061   C061        +0.2589  0.87
+  C062   no recording
+  C063   C063        +0.2385  0.93
+  C064   C064        +0.3083  1.00
+  C065   C065        +0.3569  0.67
+  C066   no recording
+  C067   C067        +0.8945  0.67
+  C068   C068        +0.8334  0.67
+  C069   C069        +0.6407  0.93
+  C070   no recording
+  C071   C071        +0.6569  0.83
+  C072   C072        +0.3456  0.88
+  C073   C073        +0.6328  1.00
+  C074   C074        +0.2192  0.91
+  C075   C075        +0.3410  1.00
+  C076   C076        +0.2640  1.00
+  C077   no recording
+  C082   C082        -1.6965  1.00
+  C083   C083        +0.1621  1.00
+  C084   C084        +0.3078  1.00
+== Recordings_261003: every pair measured
+  C002   C002      14 of 15  right sure
+  C004   C004       9 of  9  right sure
+  C005   C005      15 of 15  right sure
+  C006   C006      12 of 14  right sure
+  C007   C007       4 of  4  right sure
+  C019   C019       7 of  8  right sure
+  C020   C020       5 of  5  right sure
+  C021   C021       1 of  1  right sure
+  C022   C022       4 of  4  right sure
+  C023   C023      11 of 11  right sure
+  C024   C024       2 of  2  right sure
+  C025   C025      13 of 15  right sure
+  C026   C026       4 of  4  right sure
+  C027   C027       5 of  5  right sure
+  C028   C028       5 of  5  right sure
+  C029   C029       3 of  3  right sure
+  C030   C030       7 of  7  right sure
+  C031   C031      10 of 12  right sure
+  C032   C032       9 of  9  right sure
+  C033   C033       2 of  2  right sure
+  C034   C034       4 of  4  right sure
+  C035   C035      10 of 15  right sure
+  C036   C036       9 of 12  right sure
+  C037   C037       5 of  7  right sure
+  C038   C038      13 of 15  right sure
+  C039   C039      13 of 15  right sure
+  C040   C040      15 of 15  right sure
+  C041   C041      12 of 14  right sure
+  C042   C042       8 of  8  right sure
+  C043   C043       9 of  9  right sure
+  C044   C044       5 of  6  right sure
+  C045   C045       3 of  4  right sure
+  C046   C046      13 of 15  right sure
+  C047   C047       1 of  1  right 
+  C048   C048      11 of 11  right sure
+  C049   C049      15 of 15  right sure
+  C050   C050      13 of 15  right sure
+  C051   C051       5 of  6  right sure
+  C052   C052       0 of  0  right sure
+  C053   C053       0 of  0  right sure
+  C054   C054      13 of 13  right sure
+  C055   C055       0 of  0  right sure
+  C056   C056       7 of  7  right sure
+  C057   C057       7 of  8  right sure
+  C058   C058       8 of  8  right sure
+  C059   C059      12 of 12  right sure
+  C060   C060       1 of  1  right sure
+  C061   C061      13 of 15  right sure
+  C063   C063      14 of 15  right sure
+  C064   C064      15 of 15  right sure
+  C065   C065       4 of  6  right sure
+  C067   C067       4 of  6  right sure
+  C068   C068       2 of  3  right sure
+  C069   C069      14 of 15  right sure
+  C071   C071       5 of  6  right sure
+  C072   C072       7 of  8  right sure
+  C073   C073      11 of 11  right sure
+  C074   C074      10 of 11  right sure
+  C075   C075       8 of  8  right sure
+  C076   C076      15 of 15  right sure
+  C082   C082       5 of  5  right sure
+  C083   C083       6 of  6  right sure
+  C084   C084       5 of  5  right sure
+  C062   C003       1 of  6  other 
+  C066   C003       1 of  2  other 
+  C070   C003       2 of  6  other 
+  C077   C003       0 of  0  other 
+== Recordings_261207: what the app chose (offset in s, certainty)
+  C001   ZOOM0001    +0.2704  0.87
+  C002   ZOOM0002    +0.2073  1.00
+  C003   ZOOM0003    +0.2143  0.82
+  C011   ZOOM0012    +0.2557  0.87
+  C012   ZOOM0013    +0.2053  1.00
+  C023   ZOOM0020    -2.0736  0.86
+  C024   ZOOM0021    +0.2011  1.00
+  C025   no recording
+  C026   ZOOM0015    +0.5740  0.14 uncertain
+  C027   ZOOM0016    -0.3777  0.07 uncertain
+  C028   no recording
+  C029   ZOOM0019   +11.0003  0.25 uncertain
+  mov-1  ZOOM0025    +0.1465  0.93
+  mov-2  no recording
+  mov-3  ZOOM0023   +40.7457  0.18 uncertain
+  mov-4  no recording
+  mov-5  no recording
+== Recordings_261207: every pair measured
+  C001   ZOOM0001  13 of 15  right sure
+  C002   ZOOM0002  15 of 15  right sure
+  C003   ZOOM0003   9 of 11  right sure
+  C011   ZOOM0012  13 of 15  right sure
+  C012   ZOOM0013  15 of 15  right sure
+  C026   ZOOM0015   1 of  7  other 
+  C027   ZOOM0016   1 of 14  other 
+  C029   ZOOM0019   1 of  3  other 
+  mov-3  ZOOM0023   2 of 11  other 
+  C023   ZOOM0004   2 of 14  other 
+  C023   ZOOM0005   2 of 15  other 
+  C023   ZOOM0006   1 of  3  other 
+  C023   ZOOM0007   2 of 10  other 
+  C023   ZOOM0008   2 of 15  other 
+  C023   ZOOM0009   1 of  1  other 
+  C023   ZOOM0010   1 of  4  other 
+  C023   ZOOM0011   1 of  2  other 
+  C023   ZOOM0014   1 of  2  other 
+  C023   ZOOM0015   2 of  7  other 
+  C023   ZOOM0016   2 of 10  other 
+  C023   ZOOM0017   3 of 15  other 
+  C023   ZOOM0018   1 of  1  other 
+  C023   ZOOM0019   1 of  6  other 
+  C023   ZOOM0020  12 of 14  right sure
+  C023   ZOOM0021   1 of  5  other 
+  C023   ZOOM0022   1 of  2  other 
+  C023   ZOOM0023   1 of 11  other 
+  C023   ZOOM0024   0 of  0  other 
+  C023   ZOOM0025   2 of 10  other 
+  C023   ZOOM0026   1 of 14  other 
+  C023   ZOOM0027   2 of 14  other 
+  C024   ZOOM0004   1 of  6  other 
+  C024   ZOOM0005   1 of  6  other 
+  C024   ZOOM0006   1 of  3  other 
+  C024   ZOOM0007   1 of  6  other 
+  C024   ZOOM0008   2 of  6  other 
+  C024   ZOOM0009   1 of  1  other 
+  C024   ZOOM0010   1 of  2  other 
+  C024   ZOOM0011   1 of  2  other 
+  C024   ZOOM0014   1 of  6  other 
+  C024   ZOOM0015   1 of  5  other 
+  C024   ZOOM0016   1 of  6  other 
+  C024   ZOOM0017   1 of  6  other 
+  C024   ZOOM0018   1 of  1  other 
+  C024   ZOOM0019   1 of  5  other 
+  C024   ZOOM0020   1 of  5  other 
+  C024   ZOOM0021   6 of  6  right sure
+  C024   ZOOM0022   1 of  2  other 
+  C024   ZOOM0023   1 of  6  other 
+  C024   ZOOM0024   0 of  0  other 
+  C024   ZOOM0025   1 of  6  other 
+  C024   ZOOM0026   1 of  6  other 
+  C024   ZOOM0027   1 of  4  other 
+  C025   ZOOM0004   1 of  2  other 
+  C025   ZOOM0005   2 of 15  other 
+  C025   ZOOM0006   1 of  2  other 
+  C025   ZOOM0007   2 of 15  other 
+  C025   ZOOM0008   1 of 13  other 
+  C025   ZOOM0009   0 of  0  other 
+  C025   ZOOM0010   1 of  4  other 
+  C025   ZOOM0011   2 of  3  other 
+  C025   ZOOM0014   1 of 14  other 
+  C025   ZOOM0015   2 of  7  other 
+  C025   ZOOM0016   1 of 13  other 
+  C025   ZOOM0017   2 of 15  other 
+  C025   ZOOM0018   1 of  1  other 
+  C025   ZOOM0019   2 of  6  other 
+  C025   ZOOM0020   1 of  5  other 
+  C025   ZOOM0021   1 of  2  other 
+  C025   ZOOM0022   1 of  2  other 
+  C025   ZOOM0023   2 of 15  other 
+  C025   ZOOM0024   0 of  0  other 
+  C025   ZOOM0025   2 of 14  other 
+  C025   ZOOM0026   1 of  2  other 
+  C025   ZOOM0027   1 of  8  other 
+  C026   ZOOM0004   1 of  7  other 
+  C026   ZOOM0005   1 of  7  other 
+  C026   ZOOM0006   1 of  3  other 
+  C026   ZOOM0007   2 of  7  other 
+  C026   ZOOM0008   1 of  7  other 
+  C026   ZOOM0009   1 of  1  other 
+  C026   ZOOM0010   1 of  4  other 
+  C026   ZOOM0011   1 of  3  other 
+  C026   ZOOM0014   1 of  7  other 
+  C026   ZOOM0016   1 of  7  other 
+  C026   ZOOM0017   2 of  7  other 
+  C026   ZOOM0018   1 of  1  other 
+  C026   ZOOM0019   1 of  6  other 
+  C026   ZOOM0020   1 of  7  other 
+  C026   ZOOM0021   1 of  5  other 
+  C026   ZOOM0022   1 of  2  other 
+  C026   ZOOM0023   1 of  7  other 
+  C026   ZOOM0024   0 of  0  other 
+  C026   ZOOM0025   2 of  7  other 
+  C026   ZOOM0026   2 of  7  other 
+  C026   ZOOM0027   1 of  7  other 
+  C027   ZOOM0004   2 of 15  other 
+  C027   ZOOM0005   2 of 15  other 
+  C027   ZOOM0006   1 of  3  other 
+  C027   ZOOM0007   4 of 13  other 
+  C027   ZOOM0008   2 of 15  other 
+  C027   ZOOM0009   0 of  0  other 
+  C027   ZOOM0010   1 of  4  other 
+  C027   ZOOM0011   1 of  2  other 
+  C027   ZOOM0014   1 of  3  other 
+  C027   ZOOM0015   1 of  6  other 
+  C027   ZOOM0017   2 of 15  other 
+  C027   ZOOM0018   1 of  1  other 
+  C027   ZOOM0019   1 of  5  other 
+  C027   ZOOM0020   2 of 13  other 
+  C027   ZOOM0021   1 of  5  other 
+  C027   ZOOM0022   1 of  2  other 
+  C027   ZOOM0023   2 of 11  other 
+  C027   ZOOM0024   0 of  0  other 
+  C027   ZOOM0025   1 of  7  other 
+  C027   ZOOM0026   2 of 14  other 
+  C027   ZOOM0027   2 of 14  other 
+  C028   ZOOM0004   1 of 11  other 
+  C028   ZOOM0005   1 of 15  other 
+  C028   ZOOM0006   1 of  3  other 
+  C028   ZOOM0007   2 of 13  other 
+  C028   ZOOM0008   2 of 15  other 
+  C028   ZOOM0009   0 of  0  other 
+  C028   ZOOM0010   1 of  4  other 
+  C028   ZOOM0011   1 of  2  other 
+  C028   ZOOM0014   1 of  5  other 
+  C028   ZOOM0015   1 of  7  other 
+  C028   ZOOM0016   1 of 11  other 
+  C028   ZOOM0017   2 of 15  other 
+  C028   ZOOM0018   0 of  0  other 
+  C028   ZOOM0019   1 of  5  other 
+  C028   ZOOM0020   3 of 11  other 
+  C028   ZOOM0021   1 of  6  other 
+  C028   ZOOM0022   1 of  2  other 
+  C028   ZOOM0023   2 of 14  other 
+  C028   ZOOM0024   0 of  0  other 
+  C028   ZOOM0025   1 of 10  other 
+  C028   ZOOM0026   2 of 12  other 
+  C028   ZOOM0027   1 of 11  other 
+  C029   ZOOM0004   1 of  5  other 
+  C029   ZOOM0005   1 of  5  other 
+  C029   ZOOM0006   1 of  2  other 
+  C029   ZOOM0007   1 of  5  other 
+  C029   ZOOM0008   1 of  5  other 
+  C029   ZOOM0009   1 of  1  other 
+  C029   ZOOM0010   1 of  4  other 
+  C029   ZOOM0011   1 of  1  other 
+  C029   ZOOM0014   1 of  5  other 
+  C029   ZOOM0015   1 of  5  other 
+  C029   ZOOM0016   2 of  5  other 
+  C029   ZOOM0017   1 of  5  other 
+  C029   ZOOM0018   0 of  0  other 
+  C029   ZOOM0020   1 of  2  other 
+  C029   ZOOM0021   1 of  2  other 
+  C029   ZOOM0022   1 of  1  other 
+  C029   ZOOM0023   1 of  5  other 
+  C029   ZOOM0024   0 of  0  other 
+  C029   ZOOM0025   1 of  5  other 
+  C029   ZOOM0026   1 of  4  other 
+  C029   ZOOM0027   1 of  4  other 
+  mov-1  ZOOM0004   2 of 15  other 
+  mov-1  ZOOM0005   2 of 15  other 
+  mov-1  ZOOM0006   1 of  3  other 
+  mov-1  ZOOM0007   4 of 13  other 
+  mov-1  ZOOM0008   2 of 11  other 
+  mov-1  ZOOM0009   0 of  0  other 
+  mov-1  ZOOM0010   1 of  4  other 
+  mov-1  ZOOM0011   1 of  1  other 
+  mov-1  ZOOM0014   1 of 15  other 
+  mov-1  ZOOM0015   1 of  4  other 
+  mov-1  ZOOM0016   1 of 11  other 
+  mov-1  ZOOM0017   2 of 15  other 
+  mov-1  ZOOM0018   1 of  1  other 
+  mov-1  ZOOM0019   1 of  6  other 
+  mov-1  ZOOM0020   2 of 15  other 
+  mov-1  ZOOM0021   1 of  2  other 
+  mov-1  ZOOM0022   1 of  2  other 
+  mov-1  ZOOM0023   2 of 10  other 
+  mov-1  ZOOM0024   0 of  0  other 
+  mov-1  ZOOM0025  14 of 15  right sure
+  mov-1  ZOOM0026   2 of 15  other 
+  mov-1  ZOOM0027   2 of 15  other 
+  mov-2  ZOOM0004   2 of 14  other 
+  mov-2  ZOOM0005   2 of 15  other 
+  mov-2  ZOOM0006   1 of  3  other 
+  mov-2  ZOOM0007   2 of 10  other 
+  mov-2  ZOOM0008   2 of 15  other 
+  mov-2  ZOOM0009   0 of  0  other 
+  mov-2  ZOOM0010   1 of  4  other 
+  mov-2  ZOOM0011   1 of  3  other 
+  mov-2  ZOOM0014   1 of  2  other 
+  mov-2  ZOOM0015   1 of  7  other 
+  mov-2  ZOOM0016   1 of 10  other 
+  mov-2  ZOOM0017   3 of 15  other 
+  mov-2  ZOOM0018   1 of  1  other 
+  mov-2  ZOOM0019   1 of  6  other 
+  mov-2  ZOOM0020   2 of 14  other 
+  mov-2  ZOOM0021   1 of  5  other 
+  mov-2  ZOOM0022   1 of  2  other 
+  mov-2  ZOOM0023   1 of 11  other 
+  mov-2  ZOOM0024   0 of  0  other 
+  mov-2  ZOOM0025   1 of  3  other 
+  mov-2  ZOOM0026   3 of 14  other 
+  mov-2  ZOOM0027   2 of 14  other 
+  mov-3  ZOOM0004   2 of 15  other 
+  mov-3  ZOOM0005   2 of 15  other 
+  mov-3  ZOOM0006   1 of  3  other 
+  mov-3  ZOOM0007   2 of 15  other 
+  mov-3  ZOOM0008   1 of 13  other 
+  mov-3  ZOOM0009   1 of  1  other 
+  mov-3  ZOOM0010   1 of  2  other 
+  mov-3  ZOOM0011   1 of  3  other 
+  mov-3  ZOOM0014   1 of 10  other 
+  mov-3  ZOOM0015   2 of  7  other 
+  mov-3  ZOOM0016   3 of 15  other 
+  mov-3  ZOOM0017   5 of 15  other 
+  mov-3  ZOOM0018   1 of  1  other 
+  mov-3  ZOOM0019   2 of  6  other 
+  mov-3  ZOOM0020   1 of  6  other 
+  mov-3  ZOOM0021   1 of  5  other 
+  mov-3  ZOOM0022   1 of  2  other 
+  mov-3  ZOOM0024   0 of  0  other 
+  mov-3  ZOOM0025   1 of 15  other 
+  mov-3  ZOOM0026   3 of 15  other 
+  mov-3  ZOOM0027   1 of  6  other 
+  mov-4  ZOOM0004   2 of 15  other 
+  mov-4  ZOOM0005   2 of 15  other 
+  mov-4  ZOOM0006   1 of  3  other 
+  mov-4  ZOOM0007   2 of 15  other 
+  mov-4  ZOOM0008   1 of 13  other 
+  mov-4  ZOOM0009   1 of  1  other 
+  mov-4  ZOOM0010   1 of  2  other 
+  mov-4  ZOOM0011   1 of  3  other 
+  mov-4  ZOOM0014   1 of 10  other 
+  mov-4  ZOOM0015   2 of  7  other 
+  mov-4  ZOOM0016   3 of 15  other 
+  mov-4  ZOOM0017   5 of 15  other 
+  mov-4  ZOOM0018   1 of  1  other 
+  mov-4  ZOOM0019   2 of  6  other 
+  mov-4  ZOOM0020   1 of  6  other 
+  mov-4  ZOOM0021   1 of  5  other 
+  mov-4  ZOOM0022   1 of  2  other 
+  mov-4  ZOOM0023   3 of 15  other 
+  mov-4  ZOOM0024   0 of  0  other 
+  mov-4  ZOOM0025   1 of 15  other 
+  mov-4  ZOOM0026   3 of 15  other 
+  mov-4  ZOOM0027   1 of  6  other 
+  mov-5  ZOOM0004   3 of 15  other 
+  mov-5  ZOOM0005   2 of 15  other 
+  mov-5  ZOOM0006   1 of  3  other 
+  mov-5  ZOOM0007   2 of 15  other 
+  mov-5  ZOOM0008   2 of 15  other 
+  mov-5  ZOOM0009   1 of  1  other 
+  mov-5  ZOOM0010   2 of  4  other 
+  mov-5  ZOOM0011   1 of  3  other 
+  mov-5  ZOOM0014   1 of 10  other 
+  mov-5  ZOOM0015   1 of  4  other 
+  mov-5  ZOOM0016   2 of 15  other 
+  mov-5  ZOOM0017   3 of 15  other 
+  mov-5  ZOOM0018   1 of  1  other 
+  mov-5  ZOOM0019   1 of  6  other 
+  mov-5  ZOOM0020   2 of  3  other 
+  mov-5  ZOOM0021   1 of  5  other 
+  mov-5  ZOOM0022   1 of  2  other 
+  mov-5  ZOOM0023   2 of 15  other 
+  mov-5  ZOOM0024   0 of  0  other 
+  mov-5  ZOOM0025   4 of 12  other 
+  mov-5  ZOOM0026   2 of 15  other 
+  mov-5  ZOOM0027   1 of  6  other 

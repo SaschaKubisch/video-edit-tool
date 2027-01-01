@@ -31,6 +31,7 @@ extension AppModel {
                 try editSound(.matched(found.matches.filter { clip, match in
                     match != nil || !lost.contains(sounds[clip]?.match?.recording ?? clip)
                 }))
+                compared = found.compared
                 if !found.unreadable.isEmpty {
                     let names = found.unreadable.map(\.lastPathComponent).joined(separator: ", ")
                     soundNotice = "These recordings cannot be read: \(names)."
@@ -79,6 +80,11 @@ extension AppModel {
             return
         }
         change(.type(clip: clip.url, offset: seconds))
+    }
+
+    func confirmRecording(_ clip: Clip) {
+        soundNotice = nil
+        change(.confirm(clip: clip.url))
     }
 
     func backToMatch(_ clip: Clip) {

@@ -15,9 +15,11 @@ func soundWords(_ model: AppModel, _ clip: Clip) -> (text: String, failed: Bool)
     guard let offset = sound.offset else { return ("\(name): offset failed, camera sound", true) }
     var words = "\(name)  \(seconds(offset))"
     if sound.hand?.typed != nil { words += " typed" }
-    if let match = sound.match, match.recording == recording {
-        let doubt = match.certainty <= unclearOffset ? "uncertain, " : ""
-        words += "  \u{00B7}  \(doubt)certainty \(Int((match.certainty * 100).rounded()))%"
+    if sound.isUnconfirmed {
+        words += "  \u{00B7}  uncertain: camera sound"
+    } else if let match = sound.match, match.recording == recording {
+        words += match.isUncertain ? "  \u{00B7}  confirmed by you"
+            : "  \u{00B7}  certainty \(Int((match.certainty * 100).rounded()))%"
     } else {
         words += "  \u{00B7}  chosen by hand"
     }
@@ -37,7 +39,21 @@ struct SoundLine: View {
                 .monospacedDigit()
                 .lineLimit(2)
                 .help(model.sounds[clip.url]?.measured?.reason ?? words.text)
+            if model.sounds[clip.url]?.isUnconfirmed == true {
+                ConfirmButton(model: model, clip: clip).controlSize(.small)
+            }
         }
+    }
+}
+
+/// Takes the uncertain recording of a clip.
+struct ConfirmButton: View {
+    let model: AppModel
+    let clip: Clip
+
+    var body: some View {
+        Button("Use This Recording") { model.confirmRecording(clip) }
+            .help("The film plays the camera sound until you confirm this recording")
     }
 }
 
@@ -59,6 +75,7 @@ struct SoundBar: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             HStack(spacing: Theme.space) {
+                if sound?.isUnconfirmed == true { ConfirmButton(model: model, clip: clip) }
                 Menu("Recording") {
                     ForEach(model.recordings, id: \.self) { file in
                         Button(file.lastPathComponent) { Task { await model.chooseRecording(file, for: clip) } }
@@ -74,8 +91,10 @@ struct SoundBar: View {
                     .help("Audio time minus video time, in seconds")
                     .disabled(sound?.recording == nil)
                 Button("Set Offset", action: set).disabled(sound?.recording == nil || typed.isEmpty)
-                if sound?.hand != nil {
-                    Button("Use the Match") { model.backToMatch(clip) }
+                if let hand = sound?.hand {
+                    let confirmed = hand.typed == nil && hand.recording == sound?.match?.recording
+                        && sound?.match?.isUncertain == true
+                    Button(confirmed ? "Undo Confirmation" : "Use the Match") { model.backToMatch(clip) }
                         .help("Drop what was set by hand")
                 }
             }
