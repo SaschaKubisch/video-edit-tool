@@ -23,6 +23,12 @@ BRAW_CLIPS=FOLDER app/scripts/check-real.sh colour     # compare colours with th
 BRAW_CLIPS=FOLDER app/scripts/check-real.sh loudness   # export real clips and measure the file
 ```
 
+`smoke.sh edit` sends mouse and keys, so it needs an unlocked screen and the front: it waits
+for it and stops with that reason. Clicks and keys that are not the run's own are set aside
+and noted in its log, except keys typed into a text field, which can fail it. `check-real.sh export` exports with no look against the camera frames, and
+again with the looks against the frames graded on the processor (`VE_LOOK=none` leaves the
+second out).
+
 `.braw` clips need Blackmagic RAW 6.1 and its media extensions turned on in System Settings.
 Some tests use Blackmagic's sample clips and are shown as skipped where those are not
 installed.

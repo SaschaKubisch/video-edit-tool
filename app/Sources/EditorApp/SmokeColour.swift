@@ -17,6 +17,12 @@ extension Smoke.Run {
             let gamma = await readGamma(file)
             said["\(gamma.kind.rawValue): \(gamma.note)", default: 0] += 1
             if gamma.kind == .log { log.append(file) }
+            // A clip whose file cannot be read is named, with what the app's list says of it.
+            if gamma.note == "the file cannot be read" {
+                let entry = await readClip(file)
+                print("smoke:        cannot be read: \(entry.name), \(entry.reason ?? "it opens as a clip")"
+                    + (entry.detail.map { " (\($0))" } ?? ""))
+            }
         }
         for (what, count) in said.sorted(by: { $0.key < $1.key }) {
             print("smoke:        \(count) of \(files.count) .braw clips are \(what)")

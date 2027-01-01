@@ -1,0 +1,131 @@
+start Sat Jan  2 00:25:14 +07 2027 load { 41.41 40.62 41.73 } free 16G
+smoke: ok     add: three clips [1, 2, 3], 288 frames, Undo Add Clip
+smoke: ok     a click on the second clip selects it and shows the film
+smoke: ok     ruler: a click puts the playhead on frame 60, wanted 60
+smoke: ok     N turns snapping off
+smoke: ok     drag the end, snapping off: the window's film is the engine's ["1:0+61", "2:0+48", "3:0+120"]
+smoke: ok     drag the end, snapping off: one step named Undo Trim
+smoke: ok     drag the end, snapping off: the viewer plays the film, 229 frames, on frame 60
+smoke: FAILED Command Z takes the trim back
+smoke: ok     N turns snapping on
+smoke: ok     ruler: a click puts the playhead on frame 60, wanted 60
+smoke: FAILED while dragging: the clip snaps to the playhead at 60, nothing is rebuilt
+smoke: FAILED drag the end, snapping on: the window's film is the engine's ["1:0+60", "4:60+1", "2:0+48", "3:0+120"]
+smoke: ok     drag the end, snapping on: one step named Undo Trim
+smoke: ok     drag the end, snapping on: the viewer plays the film, 229 frames, on frame 60
+smoke: ok     ruler: a click puts the playhead on frame 200, wanted 200
+smoke: FAILED drag the start: the window's film is the engine's ["1:0+60", "4:60+1", "2:0+48", "3:0+120"]
+smoke: ok     drag the start: one step named Undo Trim
+smoke: ok     drag the start: the viewer plays the film, 229 frames, on frame 200
+smoke: FAILED drag the start: the playhead stays on its picture, frame 200
+smoke: ok     drag the start: the picture is frame 91 of a.mov (SIMD3<Int>(194, 64, 128), wanted SIMD3<Int>(194, 64, 128))
+smoke: ok     while moving: the clip will go before the first
+smoke: ok     drag a clip: the window's film is the engine's ["3:0+120", "1:0+60", "4:60+1", "2:0+48"]
+smoke: ok     drag a clip: one step named Undo Move Clip
+smoke: ok     drag a clip: the viewer plays the film, 229 frames, on frame 91
+smoke: FAILED drag a clip: the order is [3, 1, 4, 2]
+smoke: ok     drag a clip: the picture is frame 91 of a.mov (SIMD3<Int>(194, 64, 128), wanted SIMD3<Int>(194, 64, 128))
+smoke: FAILED Option Command right: the window's film is the engine's ["1:0+60", "3:0+120", "4:60+1", "2:0+48"]
+smoke: ok     Option Command right: one step named Undo Move Clip
+smoke: ok     Option Command right: the viewer plays the film, 229 frames, on frame 151
+smoke: FAILED Option Command left: the window's film is the engine's ["3:0+91", "5:91+29", "1:0+60", "4:60+1", "2:0+48"]
+smoke: FAILED Option Command left: one step named Undo Split Clip
+smoke: ok     Option Command left: the viewer plays the film, 229 frames, on frame 91
+smoke: FAILED ruler: a click puts the playhead on frame 66, wanted 50
+smoke: FAILED S splits: the window's film is the engine's ["3:0+66", "6:66+25", "5:91+29", "1:0+60", "4:60+1", "2:0+48"]
+smoke: ok     S splits: one step named Undo Split Clip
+smoke: ok     S splits: the viewer plays the film, 229 frames, on frame 70
+smoke: FAILED split: the playhead stays on frame 70
+smoke: ok     split: the picture is frame 77 of a.mov (SIMD3<Int>(138, 64, 128), wanted SIMD3<Int>(138, 64, 128))
+smoke: FAILED S at the start of a clip is refused: no notice
+smoke: ok     ruler: a click puts the playhead on frame 10, wanted 10
+smoke: FAILED I: the window's film is the engine's ["3:10+56", "6:66+25", "5:91+3", "7:94+26", "1:0+60", "4:60+1", "2:0+48"]
+smoke: ok     I: one step named Undo Trim
+smoke: ok     I: the viewer plays the film, 219 frames, on frame 4
+smoke: FAILED ruler: a click puts the playhead on frame 43, wanted 30
+smoke: FAILED O: the window's film is the engine's ["3:10+43", "6:66+25", "5:91+3", "7:94+26", "1:0+60", "4:60+1", "2:0+48"]
+smoke: ok     O: one step named Undo Trim
+smoke: ok     O: the viewer plays the film, 206 frames, on frame 154
+smoke: FAILED the second clip is selected
+smoke: FAILED Delete: the window's film is the engine's ["6:66+25", "5:91+3", "1:0+60", "4:60+1", "2:0+48"]
+smoke: ok     Delete: one step named Undo Delete Clip
+smoke: ok     Delete: the viewer plays the film, 137 frames, on frame 87
+smoke: ok     delete: nothing is selected
+smoke: FAILED undo 1: Undo Delete Clip is next
+smoke: FAILED undo 2: Undo Trim is next
+smoke: FAILED undo 3: Undo Trim is next
+smoke: FAILED undo 4: Undo Split Clip is next
+smoke: FAILED undo 5: Undo Split Clip is next
+smoke: FAILED undo 6: Undo Split Clip is next
+smoke: FAILED undo 7: Undo Move Clip is next
+smoke: FAILED undo 8: Undo Move Clip is next
+smoke: FAILED undo 9: Undo Move Clip is next
+smoke: FAILED all edits undone: Redo Move Clip
+smoke: FAILED Edit menu: ["Undo Move Clip", "Redo Move Clip", ""]
+smoke: FAILED redo 1: the film is as after that step
+smoke: FAILED redo 2: the film is as after that step
+smoke: FAILED redo 3: the film is as after that step
+smoke: FAILED redo 4: the film is as after that step
+smoke: FAILED redo 5: the film is as after that step
+smoke: FAILED redo 6: the film is as after that step
+smoke: FAILED redo 7: the film is as after that step
+smoke: FAILED redo 8: the film is as after that step
+smoke: ok     redo 9: the film is as after that step
+smoke: ok     all redone
+smoke: ok     two clips more: ids [6, 5, 1, 4, 2, 8, 9]
+smoke: ok     a new film has nothing to undo
+smoke: ok     saved and opened: the same film, ids [6, 5, 1, 4, 2, 8, 9]
+smoke: ok     Command + zooms to 12.0 points a frame
+smoke: ok     zoomed: the timeline is 4524 wide and scrolls
+smoke: ok     zoomed: the playhead is scrolled into view
+smoke: ok     drag while zoomed: the window's film is the engine's ["6:66+25", "5:91+3", "1:0+60", "4:60+1", "2:0+48", "8:0+120", "9:8+112"]
+smoke: ok     drag while zoomed: one step named Undo Trim
+smoke: ok     drag while zoomed: the viewer plays the film, 369 frames, on frame 33
+smoke: ok     undone to what is saved: no unsaved mark
+smoke: ok     Command 0 shows the whole film
+smoke: ok     ruler: a click puts the playhead on frame 2, wanted 2
+smoke: ok     split while playing: it plays on, from frame 12 to 20
+smoke: ok     in the offset field the keys type: "sion", the film is untouched
+smoke: ok     Set Offset is a step: Undo Set Offset
+smoke: ok     undone: the sound is as matched, the clips as before
+smoke: ok     every clip deleted: an empty timeline
+smoke: ok     and back with Command Z, in the viewer too: [6, 5, 1, 4, 2, 8, 9]
+smoke: FAILED: Command Z takes the trim back
+smoke: FAILED: while dragging: the clip snaps to the playhead at 60, nothing is rebuilt
+smoke: FAILED: drag the end, snapping on: the window's film is the engine's ["1:0+60", "4:60+1", "2:0+48", "3:0+120"]
+smoke: FAILED: drag the start: the window's film is the engine's ["1:0+60", "4:60+1", "2:0+48", "3:0+120"]
+smoke: FAILED: drag the start: the playhead stays on its picture, frame 200
+smoke: FAILED: drag a clip: the order is [3, 1, 4, 2]
+smoke: FAILED: Option Command right: the window's film is the engine's ["1:0+60", "3:0+120", "4:60+1", "2:0+48"]
+smoke: FAILED: Option Command left: the window's film is the engine's ["3:0+91", "5:91+29", "1:0+60", "4:60+1", "2:0+48"]
+smoke: FAILED: Option Command left: one step named Undo Split Clip
+smoke: FAILED: ruler: a click puts the playhead on frame 66, wanted 50
+smoke: FAILED: S splits: the window's film is the engine's ["3:0+66", "6:66+25", "5:91+29", "1:0+60", "4:60+1", "2:0+48"]
+smoke: FAILED: split: the playhead stays on frame 70
+smoke: FAILED: S at the start of a clip is refused: no notice
+smoke: FAILED: I: the window's film is the engine's ["3:10+56", "6:66+25", "5:91+3", "7:94+26", "1:0+60", "4:60+1", "2:0+48"]
+smoke: FAILED: ruler: a click puts the playhead on frame 43, wanted 30
+smoke: FAILED: O: the window's film is the engine's ["3:10+43", "6:66+25", "5:91+3", "7:94+26", "1:0+60", "4:60+1", "2:0+48"]
+smoke: FAILED: the second clip is selected
+smoke: FAILED: Delete: the window's film is the engine's ["6:66+25", "5:91+3", "1:0+60", "4:60+1", "2:0+48"]
+smoke: FAILED: undo 1: Undo Delete Clip is next
+smoke: FAILED: undo 2: Undo Trim is next
+smoke: FAILED: undo 3: Undo Trim is next
+smoke: FAILED: undo 4: Undo Split Clip is next
+smoke: FAILED: undo 5: Undo Split Clip is next
+smoke: FAILED: undo 6: Undo Split Clip is next
+smoke: FAILED: undo 7: Undo Move Clip is next
+smoke: FAILED: undo 8: Undo Move Clip is next
+smoke: FAILED: undo 9: Undo Move Clip is next
+smoke: FAILED: all edits undone: Redo Move Clip
+smoke: FAILED: Edit menu: ["Undo Move Clip", "Redo Move Clip", ""]
+smoke: FAILED: redo 1: the film is as after that step
+smoke: FAILED: redo 2: the film is as after that step
+smoke: FAILED: redo 3: the film is as after that step
+smoke: FAILED: redo 4: the film is as after that step
+smoke: FAILED: redo 5: the film is as after that step
+smoke: FAILED: redo 6: the film is as after that step
+smoke: FAILED: redo 7: the film is as after that step
+smoke: FAILED: redo 8: the film is as after that step
+smoke: FAILED (exit 1)
+exit 1 Sat Jan  2 00:27:26 +07 2027

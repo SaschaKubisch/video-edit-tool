@@ -7,6 +7,7 @@ import FilmDocuments
 /// window, undone, saved, opened again and exported. The script then measures the file.
 extension Smoke.Run {
     mutating func levels(folder: URL, out: URL) async throws {
+        ignoreOthers()
         model.viewer.player.isMuted = true
         model.open(folder)
         try await wait("the clips", seconds: 60) { if case .read = model.folder { true } else { false } }
