@@ -5,10 +5,11 @@
 # screen recording permission for the terminal.
 # smoke.sh relink checks saving a film and finding moved clips instead, smoke.sh edit the
 # editing of the timeline by mouse and keys.
+# smoke.sh colour checks the looks per clip and the question about an unknown clip.
 # smoke.sh switching changes from clip to clip VE_CHANGES times (500) and takes no screenshots.
 set -eu
 mode=${1:-states}
-case "$mode" in states | relink | edit | switching) ;; *) echo "usage: smoke.sh [relink|edit|switching]"; exit 64 ;; esac
+case "$mode" in states | relink | edit | colour | switching) ;; *) echo "usage: smoke.sh [relink|edit|colour|switching]"; exit 64 ;; esac
 cd "$(dirname "$0")/.."
 export APP=.build/smoke/VideoEdit.app BUNDLE_ID=local.video-edit.smoke
 ./scripts/build-app.sh
@@ -54,6 +55,19 @@ if [ "$mode" = relink ]; then
     grep -q '"width" : 4096' "$work/out/farm day.videoedit" ||
         { echo "smoke: FAILED, the change was lost on quitting"; exit 1; }
     echo "smoke: ok     quit: the change to the saved film is in its file"
+    for name in $names; do
+        [ -s "$shots/walkthrough-$name-1280x800.png" ] || { echo "smoke: FAILED, no screenshot $name"; exit 1; }
+        sips -z 800 1280 "$shots/walkthrough-$name-1280x800.png" >/dev/null
+    done
+    echo "smoke: OK, screenshots in $shots"
+    exit 0
+fi
+if [ "$mode" = colour ]; then
+    names='60-colour-log 61-colour-asks 62-colour-marked 63-colour-arri 64-colour-lut 65-colour-lut-missing
+        66-colour-export'
+    for name in $names; do rm -f "$shots/walkthrough-$name-1280x800.png"; done
+    VE_SMOKE=colours VE_TIMEOUT=300 VE_FOLDER="$work/colour" VE_SHOTS="$shots" \
+        "$APP/Contents/MacOS/VideoEdit" -ApplePersistenceIgnoreState YES || { echo "smoke: FAILED (exit $?)"; exit 1; }
     for name in $names; do
         [ -s "$shots/walkthrough-$name-1280x800.png" ] || { echo "smoke: FAILED, no screenshot $name"; exit 1; }
         sips -z 800 1280 "$shots/walkthrough-$name-1280x800.png" >/dev/null

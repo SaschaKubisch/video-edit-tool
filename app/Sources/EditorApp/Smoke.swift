@@ -51,6 +51,8 @@ enum Smoke {
             case "colour":
                 guard let out = environment["VE_OUT"] else { throw Failure("VE_OUT is not set") }
                 try await run.colourReal(folder: URL(fileURLWithPath: folder), out: URL(fileURLWithPath: out))
+            case "colours":
+                try await run.colourStates(folder: URL(fileURLWithPath: folder))
             case "crash":
                 try await run.crash(clips: URL(fileURLWithPath: folder))
             case "restored":

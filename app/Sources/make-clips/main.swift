@@ -21,6 +21,14 @@ for name in ["damaged.braw", "damaged.mov"] {
     try Data("not a video".utf8).write(to: clips.appendingPathComponent(name))
 }
 try await writeSoundClips(to: root.appendingPathComponent("sound"))
+// For smoke.sh colour: a camera log clip, normal video and a clip that names no gamma.
+let colour = root.appendingPathComponent("colour")
+try FileManager.default.createDirectory(at: colour, withIntermediateDirectories: true)
+try await TestClips.write(to: colour.appendingPathComponent("log.mov"), frames: 120, width: 640, height: 360, fps: 24,
+                          metadata: ["viewing_gamma": "Blackmagic Design Film", "viewing_bmdgen": "5"])
+try await TestClips.write(to: colour.appendingPathComponent("video.mov"), frames: 48, width: 640, height: 360, fps: 24)
+try await TestClips.write(to: colour.appendingPathComponent("unknown.mov"), frames: 48, width: 640, height: 360, fps: 24,
+                          tagged: false)
 if playback {
     let folder = root.appendingPathComponent("playback")
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
