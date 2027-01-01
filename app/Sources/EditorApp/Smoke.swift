@@ -48,6 +48,9 @@ enum Smoke {
             case "edit":
                 guard let out = environment["VE_OUT"] else { throw Failure("VE_OUT is not set") }
                 try await run.editing(work: URL(fileURLWithPath: out).deletingLastPathComponent())
+            case "colour":
+                guard let out = environment["VE_OUT"] else { throw Failure("VE_OUT is not set") }
+                try await run.colourReal(folder: URL(fileURLWithPath: folder), out: URL(fileURLWithPath: out))
             case "crash":
                 try await run.crash(clips: URL(fileURLWithPath: folder))
             case "restored":

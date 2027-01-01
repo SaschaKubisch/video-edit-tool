@@ -1,5 +1,9 @@
 #!/bin/sh
-# Runs the app on real recordings:  BRAW_CLIPS=FOLDER app/scripts/check-real.sh open|playback|export|match
+# Runs the app on real recordings:  BRAW_CLIPS=FOLDER app/scripts/check-real.sh open|playback|export|match|colour
+# colour reads the gamma of every .braw of the folder, draws one frame of three clips and
+# compares them with the Python tool's picture (colour-compare.py). It needs the Python
+# tool's environment (VE_PYTHON, else .venv of the checkout) and exits 2 without it.
+# VE_LOOK (none, arri) and VE_LUT (a .cube file) set the looks of playback and export.
 # match pairs the folder's clips with its WAV files, prints each offset, and checks on an
 # export of a few seconds that the recording is at that place; it opens all files.
 # open reads the folder, plays and scrubs; export writes a film of a few seconds of the
@@ -19,7 +23,8 @@ case "$mode" in
     playback) patience=900 ;;
     export) patience=600 ;;
     match) patience=1800; LIMIT=${LIMIT:-0} ;;
-    *) echo "usage: check-real.sh open|playback|export|match"; exit 64 ;;
+    colour) patience=900 ;;
+    *) echo "usage: check-real.sh open|playback|export|match|colour"; exit 64 ;;
 esac
 if [ -z "${BRAW_CLIPS:-}" ] || [ ! -d "${BRAW_CLIPS:-}" ]; then
     echo "check-real: the drive is missing. Set BRAW_CLIPS to a folder of real clips (now: '${BRAW_CLIPS:-}')." >&2
@@ -27,6 +32,16 @@ if [ -z "${BRAW_CLIPS:-}" ] || [ ! -d "${BRAW_CLIPS:-}" ]; then
 fi
 clips=$(cd "$BRAW_CLIPS" && pwd)
 cd "$(dirname "$0")/.."
+if [ "$mode" = colour ]; then
+    # A worktree has no environment of its own: the one of the main checkout serves.
+    python=${VE_PYTHON:-}
+    [ -n "$python" ] || python=$PWD/../.venv/bin/python
+    [ -x "$python" ] || python=$(cd "$(git rev-parse --git-common-dir)/.." && pwd)/.venv/bin/python
+    if ! "$python" -c 'import numpy, vapoursynth' 2>/dev/null; then
+        echo "check-real: the Python tool's environment is missing. Set VE_PYTHON (now: '$python')." >&2
+        exit 2
+    fi
+fi
 export APP=.build/smoke/VideoEdit.app BUNDLE_ID=local.video-edit.smoke
 ./scripts/build-app.sh
 listing() { ls -ldT "$clips" && ls -laT "$clips"; }
@@ -37,6 +52,9 @@ status=0
 VE_SMOKE="$mode" VE_FOLDER="$clips" VE_OUT="$out" VE_LIMIT="${LIMIT:-8}" VE_TIMEOUT="$patience" \
     VE_REPORT="${PLAYBACK_REPORT:-$PWD/.build/playback-report.md}" \
     "$APP/Contents/MacOS/VideoEdit" -ApplePersistenceIgnoreState YES || status=$?
+if [ "$mode" = colour ] && [ "$status" -eq 0 ]; then
+    PYTHONDONTWRITEBYTECODE=1 "$python" scripts/colour-compare.py "$out/frames.tsv" || status=$?
+fi
 [ "$(listing)" = "$before" ] || { echo "check-real: FAILED, the listing of $clips changed"; exit 1; }
 echo "check-real: the listing of the folder is unchanged"
 [ "$status" -eq 0 ] || { echo "check-real: FAILED (exit $status)"; exit 1; }
