@@ -29,14 +29,26 @@ struct ViewerPane: View {
         return "\(clip.width)x\(clip.height), \(framesPerSecond(clip.rate))"
     }
 
-    @ViewBuilder private var picture: some View {
+    /// The player view stays for as long as the viewer does; the other states lie over it.
+    /// A new player view for each clip crashes the app: AVKit lets go of the old one late and
+    /// then fails to stop watching the player, which has moved on to the next clip.
+    private var picture: some View {
+        ZStack {
+            PlayerView(viewer: viewer).padding(Theme.padding).opacity(showsPlayer ? 1 : 0)
+            state.frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
+    private var showsPlayer: Bool { viewer.state == .ready && model.selected?.reason == nil }
+
+    @ViewBuilder private var state: some View {
         if let reason = model.selected?.reason {
             Unreadable(reason: reason, detail: model.selected?.detail)
         } else {
             switch viewer.state {
             case .empty: Empty(text: "No clip chosen")
             case .opening: ProgressView("Opening the clip").controlSize(.small)
-            case .ready: PlayerView(viewer: viewer).padding(Theme.padding)
+            case .ready: EmptyView()
             case .failed(let reason): Unreadable(reason: reason, detail: viewer.failureDetail)
             }
         }
@@ -108,7 +120,11 @@ struct PlayerView: NSViewRepresentable {
         let view = SizedPlayerView()
         view.controlsStyle = .none
         view.player = viewer.player
-        view.resized = { [weak viewer] size in viewer?.viewSize = size }
+        // Only the size with the transport bar under it counts: while a clip opens the picture
+        // area is taller, and the film would be set to a new size twice for each clip.
+        view.resized = { [weak viewer] size in
+            if viewer?.state == .ready { viewer?.viewSize = size }
+        }
         return view
     }
 

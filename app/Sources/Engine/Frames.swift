@@ -46,6 +46,11 @@ public struct FrameRate: Equatable, Sendable {
         return Int((time.seconds * perSecond + 0.001).rounded(.down))
     }
 
+    /// The frame whose start is nearest to `time`, nil for a time that is none.
+    func nearestFrame(to time: CMTime) -> Int? {
+        time.isNumeric ? Int((time.seconds * perSecond).rounded()) : nil
+    }
+
     /// Minutes, seconds, frames.
     public func timecode(ofFrame frame: Int) -> String {
         let whole = max(1, Int(perSecond.rounded()))

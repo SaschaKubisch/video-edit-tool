@@ -35,8 +35,37 @@ func fills(width: Int, height: Int, in frame: FrameSize) -> Bool {
     width * 135 == height * 256 && frame.width * 9 == frame.height * 16
 }
 
+/// What the composition takes from one clip's file.
+struct ClipSource: @unchecked Sendable {
+    let asset: AVURLAsset
+    let picture: AVAssetTrack
+    let range: CMTimeRange
+    let size: CGSize
+    /// The camera sound and its time range, when it was asked for and there is one.
+    let sound: (track: AVAssetTrack, range: CMTimeRange)?
+}
+
+typealias ClipLoader = @Sendable (URL, _ withSound: Bool) async throws -> ClipSource
+
+@Sendable func loadClipSource(_ url: URL, withSound: Bool) async throws -> ClipSource {
+    let asset = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+    guard let picture = try await asset.loadTracks(withMediaType: .video).first else {
+        throw Failure("\(url.lastPathComponent) has no video.")
+    }
+    let (range, size) = try await picture.load(.timeRange, .naturalSize)
+    var sound: (AVAssetTrack, CMTimeRange)?
+    if withSound, let track = try await asset.loadTracks(withMediaType: .audio).first {
+        sound = (track, try await track.load(.timeRange))
+    }
+    return ClipSource(asset: asset, picture: picture, range: range, size: size, sound: sound)
+}
+
 /// Builds the composition of a film. The clips are only read.
 public func composition(for film: Film) async throws -> FilmComposition {
+    try await composition(for: film, load: loadClipSource)
+}
+
+func composition(for film: Film, load: ClipLoader) async throws -> FilmComposition {
     guard !film.segments.isEmpty else { throw Failure("The film has no clips.") }
     let composition = AVMutableComposition()
     guard let video = composition.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid)
@@ -47,11 +76,11 @@ public func composition(for film: Film) async throws -> FilmComposition {
     var frames = 0
 
     for segment in film.segments {
-        let asset = AVURLAsset(url: segment.clip.url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
-        guard let picture = try await asset.loadTracks(withMediaType: .video).first else {
-            throw Failure("\(segment.clip.name) has no video.")
+        let used = film.sounds.used(for: segment.clip.url)
+        let clip = try await openingTwiceIfTurnedAway(segment.clip.name) {
+            try await load(segment.clip.url, used == nil)
         }
-        let (range, size) = try await picture.load(.timeRange, .naturalSize)
+        let (picture, range, size) = (clip.picture, clip.range, clip.size)
         let at = film.rate.time(ofFrame: frames)
         let source = CMTimeRange(start: range.start + film.rate.time(ofFrame: segment.start),
                                  duration: film.rate.time(ofFrame: segment.count))
@@ -61,19 +90,21 @@ public func composition(for film: Film) async throws -> FilmComposition {
             audio = audio ?? composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)
             return audio
         }
-        if let used = film.sounds.used(for: segment.clip.url) {
+        if let used {
             // The recording takes the place of the camera sound.
             let wanted = CMTimeRange(start: film.rate.time(ofFrame: segment.start), duration: source.duration)
             if let piece = try await recordingPiece(used, for: wanted, of: segment.clip, bytes: film.sounds.bytes[used.recording]) {
                 try soundTrack()?.insertTimeRange(piece.range, of: piece.track, at: at + piece.delay)
                 withExtendedLifetime(piece.asset) {}
             }
-        } else if let sound = try await asset.loadTracks(withMediaType: .audio).first {
-            let available = CMTimeRangeGetIntersection(source, otherRange: try await sound.load(.timeRange))
+        } else if let sound = clip.sound {
+            let available = CMTimeRangeGetIntersection(source, otherRange: sound.range)
             if available.duration.seconds > 0 {
-                try soundTrack()?.insertTimeRange(available, of: sound, at: at + (available.start - source.start))
+                try soundTrack()?.insertTimeRange(available, of: sound.track, at: at + (available.start - source.start))
             }
         }
+        // A track does not keep its asset alive.
+        withExtendedLifetime(clip.asset) {}
 
         let frame = CGSize(width: film.size.width, height: film.size.height)
         needsFit = needsFit || size != frame

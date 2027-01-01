@@ -25,14 +25,21 @@ public func describe(_ error: Error) -> String {
         if !text.hasSuffix(".") { text += "." }
         text += " \(reason)"
     }
-    var codes = "\(e.domain) \(e.code)"
-    if let under = e.userInfo[NSUnderlyingErrorKey] as? NSError { codes += ", \(under.domain) \(under.code)" }
-    return "\(text) (\(codes))"
+    var codes: [String] = []
+    var next: NSError? = e
+    while let error = next, codes.count < 5 {
+        codes.append("\(error.domain) \(error.code)")
+        next = error.userInfo[NSUnderlyingErrorKey] as? NSError
+    }
+    return "\(text) (\(codes.joined(separator: ", ")))"
 }
 
 /// What to say about a clip that does not open or play. A reason the app knows is shown as
 /// it is. An error from the system names no cause a person can use, so it becomes the detail.
-public func clipProblem(_ error: Error) -> (reason: String, detail: String?) {
+/// A file that was read before is not said to be damaged: the system also fails to open
+/// sound files.
+public func clipProblem(_ error: Error, readBefore: Bool = false) -> (reason: String, detail: String?) {
     if let failure = error as? Failure { return (failure.description, nil) }
-    return ("The file cannot be read and may be damaged or incomplete.", describe(error))
+    return (readBefore ? "The file was read before but did not open this time."
+                : "The file cannot be read and may be damaged or incomplete.", describe(error))
 }
