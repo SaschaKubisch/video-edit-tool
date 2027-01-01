@@ -8,6 +8,15 @@ import Testing
 /// thread, and many at once starve the playback tests that run beside them.
 @Suite(.serialized) enum FilmFileTests {}
 
+/// A folder to write a film or an export into that no other program writes into. The app
+/// refuses to write below a folder that holds recordings, and other programs leave .wav files
+/// in the system's temporary folder, so this one lies in the package's build folder.
+func folderOfItsOwn() throws -> TemporaryFolder {
+    let package = URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+    return try TemporaryFolder(in: package.appendingPathComponent(".build/test-folders"))
+}
+
 /// A film that uses every field of the file: two clips of different shapes, one with sound,
 /// three pieces that do not start at the first frame, and a size that is not the new one.
 func filmWithEveryField(in folder: TemporaryFolder) async throws -> Film {
