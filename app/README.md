@@ -1,7 +1,8 @@
 # The Mac app
 
 A native Mac editor (Apple silicon, macOS 15 or later). Open a folder of recordings, choose a
-clip to look at it, put clips on the timeline, play the film and export it to an MP4. The
+clip to look at it, put clips on the timeline, trim, split, move and delete them, play the film
+and export it to an MP4. The
 settled decisions are in `context/swift-app.md`, the window in `DESIGN.md`.
 
 ```
@@ -9,6 +10,7 @@ swift test --package-path app                # the tests, from the repository ro
 app/scripts/build-app.sh                     # builds app/.build/VideoEdit.app, signed for this Mac only
 app/scripts/smoke.sh                         # the window on generated clips, with screenshots
 app/scripts/smoke.sh relink                  # save a film, move its clips, find them again
+app/scripts/smoke.sh edit                    # edit the timeline by mouse and keys
 app/scripts/smoke.sh switching               # 500 changes from clip to clip on generated clips
 BRAW_CLIPS=FOLDER app/scripts/check-real.sh open       # open and play real clips
 BRAW_CLIPS=FOLDER app/scripts/check-real.sh playback   # measure playback on real clips
@@ -31,7 +33,47 @@ called damaged; the reason's second line holds the system's error codes.
 
 "Add to Timeline" (or E) puts the whole chosen clip at the end of the film. The first clip sets
 the film's frame rate; a clip of another rate is refused. A new film is 3840 x 2160. Click or
-drag on the ruler to move the playhead. Clips cannot yet be trimmed, moved or removed.
+drag on the ruler to move the playhead.
+
+The film has no gaps: its clips follow each other. Editing is by hand:
+
+| To | Do |
+|---|---|
+| select a clip | click it; a click under the clips deselects |
+| trim | drag its left or right end, or put the playhead in it and press I (what is before goes) or O (what is from the playhead on goes) |
+| move | drag it; a line shows where it will go. Option Command Left or Right moves it one place |
+| split at the playhead | S (the clip under the playhead) |
+| delete the selected clip | Delete; what follows closes up |
+| undo, redo | Command Z, Shift Command Z; the Edit menu names the step |
+| snapping on or off | N, or "Snap" above the timeline |
+| zoom | Command + and Command -, Command 0 for the whole film; a zoomed timeline scrolls sideways |
+
+The same commands are in the Timeline menu. While a text field is typed into, the keys without
+Command belong to the field. A dragged end snaps to the playhead and to the ends of the other
+clips when it comes within 8 points. A moved clip always lands between two clips. A drag builds
+nothing until the mouse lets go, and is one step. After an edit the viewer stays on the picture
+it showed; where that picture was cut away, on the nearest frame of its clip, and where the clip
+is gone, where what followed begins. A film that was playing plays on.
+
+### Edit operations
+
+Every change of the film is a case of `FilmEdit` (`Film.swift`): `append`, `trim` (the stretch of
+the clip a segment shows), `split` (before a film frame), `move` (before another segment or to
+the end), `delete`, `setSize`, `setRate` (only for a film without clips), the sound edits,
+`relink` and `restore` (undo and redo). A segment is named by an id that is saved with the film.
+The first part of a split keeps it; an id is not given out again after a delete (an undone step
+gives its id back). An edit that does not fit, such as a clip with no frame or one beyond its
+material, is refused with a sentence and changes nothing. Times are whole frames.
+
+### Undo
+
+Each action of the user is one step on the document's undo manager: Add Clip, Trim, Split Clip,
+Move Clip, Delete Clip, Change Size, Choose Recording, Set Offset, Confirm Recording, Use the
+Match. Opening another film or going back to a saved version empties the steps.
+
+What matching found and where moved files are is no step. Undo and redo change what the user
+did and leave these as they are now: a match that came after a step is not lost with its undo,
+and a match that was replaced since is not brought back (`FilmUndo.swift`).
 
 `smoke.sh` and `check-real.sh` build their own copy of the app, `app/.build/smoke/VideoEdit.app`,
 with the identity `local.video-edit.smoke`. Their runs add nothing to the recent films or the
@@ -45,7 +87,8 @@ work, and macOS keeps its versions. A film that was never saved is asked about w
 it or quit; until then macOS keeps its copy in `~/Library/Autosave Information`. The window
 holds one film: opening another takes its place.
 
-- The file (JSON) holds what was chosen: the size, the frame rate, the segments and, of each
+- The file (JSON) holds what was chosen: the size, the frame rate, the segments with their
+  ids (a film saved before they had ids opens with them numbered in order) and, of each
   clip, its path, length, picture size, file size and whether it has sound. Of the sound it
   holds, per clip, the recording's path and size in bytes, what matching found (the offset, or
   why the measurement failed, and the certainty) and what was set by hand. It holds a format

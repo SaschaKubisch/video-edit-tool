@@ -1,0 +1,701 @@
+{
+ "ticket": "0024-app-edit-by-hand",
+ "title": "Edit by hand",
+ "spec": "context/swift-app.md",
+ "branch": "feat/0024-app-edit-by-hand",
+ "started": "2027-01-01T10:59:25Z",
+ "ended": "2027-01-01T13:58:41Z",
+ "ended_by": "completion conditions passed on the merged commit",
+ "verdict": {
+  "builder": "ready_with_notes",
+  "reasons": [
+   "One earlier edit run stalled; cause not proven",
+   "Real mouse, trackpad and real clips not used",
+   "Merged tickets 0029 and 0030 are part of this branch"
+  ],
+  "judge": null
+ },
+ "summary": "Clips can be trimmed, split, moved and deleted on the timeline, each as one named undo step. All conditions passed on the merged commit. Before the merge, two edit runs failed: one known crash, one unexplained stall.",
+ "steps": [
+  {
+   "n": 1,
+   "summary": "Baseline: 116 tests in 18 suites passed"
+  },
+  {
+   "n": 2,
+   "summary": "Trim, split, move, delete refuse invalid ranges"
+  },
+  {
+   "n": 3,
+   "summary": "Named undo steps; matching results stay"
+  },
+  {
+   "n": 4,
+   "summary": "Timeline drag, snap, zoom, keys, menu"
+  },
+  {
+   "n": 5,
+   "summary": "smoke.sh edit runs every operation through the window"
+  },
+  {
+   "n": 6,
+   "summary": "Conditions run on the merged commit; README updated"
+  }
+ ],
+ "tests": [
+  {
+   "kind": "unit",
+   "name": "everySegmentHasItsOwnNumber",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "trimSetsTheStretchOfTheClipAndTheRestClosesUp",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "aClipNeverEndsBeforeItStartsOrBeyondItsMaterial",
+   "proves": "invariant I3",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": true
+  },
+  {
+   "kind": "unit",
+   "name": "splitCutsBeforeTheFilmFrameAndTheFirstPartKeepsTheNumber",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "moveReordersByNumber",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "deleteClosesTheGapAndANumberIsNotUsedAgain",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "aFilmThatWasEmptiedTakesTheRateOfTheNextClip",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "theSoundOfAClipStaysWithItsSegments",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "theNumbersSurviveSavingAndOpening",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "aFilmSavedBeforeSegmentsHadNumbersStillOpens",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "numbersThatCannotBeRightAreRefused",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "aFrameSnapsToTheNearestTargetWithinReach",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "draggingAnEdgeStopsAtTheMaterialAndSnaps",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "aDraggedClipGoesBeforeTheFirstClipWhoseMiddleIsAhead",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "afterAnEditThePlayheadStaysOnItsPicture",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "everyActionIsOneNamedStepAndUndoGivesBackTheExactFilm",
+   "proves": "step 3",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": true
+  },
+  {
+   "kind": "unit",
+   "name": "aRefusedOrEmptyActionIsNoStep",
+   "proves": "step 3",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "randomEditsAndUndosGiveBackTheExactFilm",
+   "proves": "step 3",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "aMatchThatCameAfterAStepIsNotUndoneWithIt",
+   "proves": "step 3",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": true
+  },
+  {
+   "kind": "unit",
+   "name": "matchingAFilmWithoutClipsLeavesNothingToSave",
+   "proves": "step 3",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "aMatchThatWasReplacedIsNotBroughtBack",
+   "proves": "step 3",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": true
+  },
+  {
+   "kind": "unit",
+   "name": "whatWasSetByHandIsUndoneAndTheMatchStays",
+   "proves": "step 3",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": true
+  },
+  {
+   "kind": "unit",
+   "name": "aChoiceByHandOnAClipNeverMatchedIsUndoneToNothing",
+   "proves": "step 3",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "aFoundFileStaysFoundThroughUndo",
+   "proves": "step 3",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": true
+  },
+  {
+   "kind": "unit",
+   "name": "anotherFilmOrAnOlderVersionHasNothingToUndo",
+   "proves": "step 3",
+   "result": "pass",
+   "evidence": null
+  }
+ ],
+ "not_tested": [
+  {
+   "what": "Trackpad feel",
+   "reason": "the ticket lists it as not checked"
+  },
+  {
+   "what": "Cutting five real clips",
+   "reason": "human check; only generated clips were edited"
+  },
+  {
+   "what": "Real mouse and keyboard",
+   "reason": "the smoke run posts events inside the app"
+  },
+  {
+   "what": "Cause of one 300 s stall",
+   "reason": "app almost silent about 270 s; load then not recorded"
+  },
+  {
+   "what": "Scrolling while dragging past the visible timeline",
+   "reason": "not built"
+  }
+ ],
+ "commands": [
+  {
+   "command": "swift test --package-path app --filter EditTests",
+   "exit_code": 0,
+   "commit": "7c6ea07",
+   "whole_suite": false
+  },
+  {
+   "command": "swift test --package-path app --filter UndoTests",
+   "exit_code": 0,
+   "commit": "7c6ea07",
+   "whole_suite": false
+  },
+  {
+   "command": "swift test --package-path app",
+   "exit_code": 0,
+   "commit": "7c6ea07",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/smoke.sh edit",
+   "exit_code": 0,
+   "commit": "7c6ea07",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/smoke.sh edit",
+   "exit_code": 0,
+   "commit": "7c6ea07",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/smoke.sh edit",
+   "exit_code": 0,
+   "commit": "7c6ea07",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/smoke.sh",
+   "exit_code": 0,
+   "commit": "7c6ea07",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/smoke.sh relink",
+   "exit_code": 0,
+   "commit": "7c6ea07",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/smoke.sh switching",
+   "exit_code": 0,
+   "commit": "7c6ea07",
+   "whole_suite": false
+  },
+  {
+   "command": ".venv/bin/python -m unittest discover -s tests",
+   "exit_code": 0,
+   "commit": "7c6ea07",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/smoke.sh edit",
+   "exit_code": 0,
+   "commit": "7c6ea07",
+   "whole_suite": false
+  }
+ ],
+ "screenshots": [
+  {
+   "file": "walkthrough-41-selected",
+   "claim": "A clicked clip is outlined, with handles at its ends",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-42-trim-dragging",
+   "claim": "Dragging an end: it snaps to the playhead",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-43-moving",
+   "claim": "Dragging a clip: it follows faded, a line marks the place",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-44-split",
+   "claim": "Split at the playhead gives two clips",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-45-refused",
+   "claim": "A split on a cut is refused with the reason",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-46-deleted",
+   "claim": "A deleted clip: what follows closed up",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-47-zoomed",
+   "claim": "Zoomed in, the timeline scrolls sideways",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-48-playing-on",
+   "claim": "Playing goes on after a split",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-49-typing",
+   "claim": "In the offset field the letter keys only type",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-50-all-deleted",
+   "claim": "Every clip deleted: an empty timeline",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-51-back",
+   "claim": "Undo brings every clip back, in the viewer too",
+   "sizes": [
+    "1280x800"
+   ]
+  }
+ ],
+ "journeys": [
+  {
+   "role": "owner",
+   "steps": [
+    {
+     "n": 1,
+     "caption": "A clicked clip is outlined, with handles at its ends",
+     "screenshot": "walkthrough-41-selected",
+     "before": null
+    },
+    {
+     "n": 2,
+     "caption": "Dragging an end: it snaps to the playhead",
+     "screenshot": "walkthrough-42-trim-dragging",
+     "before": null
+    },
+    {
+     "n": 3,
+     "caption": "Dragging a clip: it follows faded, a line marks the place",
+     "screenshot": "walkthrough-43-moving",
+     "before": null
+    },
+    {
+     "n": 4,
+     "caption": "Split at the playhead gives two clips",
+     "screenshot": "walkthrough-44-split",
+     "before": null
+    },
+    {
+     "n": 5,
+     "caption": "A split on a cut is refused with the reason",
+     "screenshot": "walkthrough-45-refused",
+     "before": null
+    },
+    {
+     "n": 6,
+     "caption": "A deleted clip: what follows closed up",
+     "screenshot": "walkthrough-46-deleted",
+     "before": null
+    },
+    {
+     "n": 7,
+     "caption": "Zoomed in, the timeline scrolls sideways",
+     "screenshot": "walkthrough-47-zoomed",
+     "before": null
+    },
+    {
+     "n": 8,
+     "caption": "Playing goes on after a split",
+     "screenshot": "walkthrough-48-playing-on",
+     "before": null
+    },
+    {
+     "n": 9,
+     "caption": "In the offset field the letter keys only type",
+     "screenshot": "walkthrough-49-typing",
+     "before": null
+    },
+    {
+     "n": 10,
+     "caption": "Every clip deleted: an empty timeline",
+     "screenshot": "walkthrough-50-all-deleted",
+     "before": null
+    },
+    {
+     "n": 11,
+     "caption": "Undo brings every clip back, in the viewer too",
+     "screenshot": "walkthrough-51-back",
+     "before": null
+    }
+   ]
+  }
+ ],
+ "changes": [
+  {
+   "file": "app/DESIGN.md",
+   "module": "docs",
+   "added": 27,
+   "removed": 4,
+   "risk": "low",
+   "risk_reason": "text"
+  },
+  {
+   "file": "app/Package.swift",
+   "module": "app",
+   "added": 2,
+   "removed": 1,
+   "risk": "low",
+   "risk_reason": "window and script of this ticket"
+  },
+  {
+   "file": "app/README.md",
+   "module": "docs",
+   "added": 46,
+   "removed": 3,
+   "risk": "low",
+   "risk_reason": "text"
+  },
+  {
+   "file": "app/Sources/EditorApp/App.swift",
+   "module": "app",
+   "added": 20,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "window and script of this ticket"
+  },
+  {
+   "file": "app/Sources/EditorApp/AppDocument.swift",
+   "module": "app",
+   "added": 6,
+   "removed": 2,
+   "risk": "low",
+   "risk_reason": "window and script of this ticket"
+  },
+  {
+   "file": "app/Sources/EditorApp/AppModel+Edit.swift",
+   "module": "app",
+   "added": 233,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "window and script of this ticket"
+  },
+  {
+   "file": "app/Sources/EditorApp/AppModel.swift",
+   "module": "app",
+   "added": 64,
+   "removed": 25,
+   "risk": "medium",
+   "risk_reason": "shared with tickets 0029 and 0030"
+  },
+  {
+   "file": "app/Sources/EditorApp/FilmCommands.swift",
+   "module": "app",
+   "added": 22,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "window and script of this ticket"
+  },
+  {
+   "file": "app/Sources/EditorApp/Smoke.swift",
+   "module": "app",
+   "added": 3,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "one new mode"
+  },
+  {
+   "file": "app/Sources/EditorApp/SmokeEdit.swift",
+   "module": "app",
+   "added": 462,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "window and script of this ticket"
+  },
+  {
+   "file": "app/Sources/EditorApp/TimelinePane.swift",
+   "module": "app",
+   "added": 202,
+   "removed": 35,
+   "risk": "low",
+   "risk_reason": "window and script of this ticket"
+  },
+  {
+   "file": "app/Sources/Engine/Film.swift",
+   "module": "engine",
+   "added": 101,
+   "removed": 4,
+   "risk": "medium",
+   "risk_reason": "every change of the film goes through it"
+  },
+  {
+   "file": "app/Sources/Engine/FilmFile.swift",
+   "module": "engine",
+   "added": 11,
+   "removed": 2,
+   "risk": "medium",
+   "risk_reason": "the film file gained segment ids"
+  },
+  {
+   "file": "app/Sources/Engine/Relink.swift",
+   "module": "engine",
+   "added": 1,
+   "removed": 1,
+   "risk": "low",
+   "risk_reason": "window and script of this ticket"
+  },
+  {
+   "file": "app/Sources/Engine/Sound.swift",
+   "module": "engine",
+   "added": 28,
+   "removed": 7,
+   "risk": "medium",
+   "risk_reason": "shared with matching"
+  },
+  {
+   "file": "app/Sources/Engine/Timeline.swift",
+   "module": "engine",
+   "added": 70,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "window and script of this ticket"
+  },
+  {
+   "file": "app/Sources/FilmDocuments/FilmDocument.swift",
+   "module": "documents",
+   "added": 13,
+   "removed": 1,
+   "risk": "medium",
+   "risk_reason": "own undo manager, changes counted by hand"
+  },
+  {
+   "file": "app/Sources/FilmDocuments/FilmUndo.swift",
+   "module": "documents",
+   "added": 110,
+   "removed": 0,
+   "risk": "medium",
+   "risk_reason": "undo of the whole film"
+  },
+  {
+   "file": "app/Tests/EngineTests/DocumentTests.swift",
+   "module": "tests",
+   "added": 4,
+   "removed": 4,
+   "risk": "low",
+   "risk_reason": "existing test: expected lists gained id and nextSegment"
+  },
+  {
+   "file": "app/Tests/EngineTests/EditTests.swift",
+   "module": "tests",
+   "added": 248,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "new tests"
+  },
+  {
+   "file": "app/Tests/EngineTests/UndoTests.swift",
+   "module": "tests",
+   "added": 284,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "new tests"
+  },
+  {
+   "file": "app/scripts/smoke.sh",
+   "module": "app",
+   "added": 17,
+   "removed": 2,
+   "risk": "low",
+   "risk_reason": "window and script of this ticket"
+  }
+ ],
+ "problems": [
+  {
+   "problem": "A changed sound did not mark the film unsaved; smoke.sh and relink failed",
+   "cause": "NSDocument counts undo changes a run loop turn late",
+   "fix": "Own undo manager; changes counted by hand",
+   "commit": "d431b10"
+  },
+  {
+   "problem": "A new film was marked unsaved without any action",
+   "cause": "Matching results counted as changes of a film without clips",
+   "fix": "Such results leave no mark",
+   "commit": "17128b0"
+  },
+  {
+   "problem": "Timeline keys did nothing",
+   "cause": "Disabled menu items update only when the menu opens",
+   "fix": "No menu item is disabled",
+   "commit": "fcc8b6b"
+  },
+  {
+   "problem": "Undoing the deletion of all clips left the viewer empty",
+   "cause": "The viewer only followed a film it already showed",
+   "fix": "A returning film is shown again",
+   "commit": "ba6039e"
+  },
+  {
+   "problem": "Zoom in key did nothing on a German keyboard",
+   "cause": "SwiftUI moved Command = to another key",
+   "fix": "Zoom in is Command +",
+   "commit": "ba6039e"
+  },
+  {
+   "problem": "An edit run crashed at redo, exit 134",
+   "cause": "AVKit crash at a new player view, found by ticket 0029",
+   "fix": "Merged ticket 0029, one player view",
+   "commit": "341700e"
+  }
+ ],
+ "videos": [],
+ "traces": [],
+ "coverage": null,
+ "pdf": null,
+ "rounds": [],
+ "diagrams": [
+  {
+   "title": "Modules and dependencies",
+   "text": "flowchart LR\n  App[EditorApp: timeline, menu, smoke edit] --> Doc[FilmDocuments: document and undo]\n  App --> Time[Engine: timeline arithmetic]\n  App --> Film[Engine: film edits]\n  Doc --> Film\n  Doc --> File[Engine: film file]\n  File --> Film\n  classDef changed fill:#fff3bf,stroke:#b38600\n  class App,Doc,Time,Film,File changed\n  subgraph Legend\n    L[changed]:::changed\n  end"
+  },
+  {
+   "title": "One drag on the timeline",
+   "text": "sequenceDiagram\n  participant U as User\n  participant A as App\n  participant D as Document\n  participant E as Engine\n  U->>A: drag a clip end\n  A->>E: where would it snap\n  U->>A: let go\n  A->>D: one step named Trim\n  D->>E: apply the trim\n  D-->>A: new film\n  A->>A: viewer goes on from the same picture"
+  }
+ ]
+}

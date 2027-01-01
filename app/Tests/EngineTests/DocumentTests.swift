@@ -62,17 +62,17 @@ extension FilmFileTests {
             #expect(sources.count == 2, "a clip used twice is listed once")
             #expect(sources[0].keys.sorted() == ["bytes", "frames", "height", "path", "sound", "width"])
             let segments = try #require(file["segments"] as? [[String: Any]])
-            #expect(segments[0].keys.sorted() == ["clip", "count", "start"])
+            #expect(segments[0].keys.sorted() == ["clip", "count", "id", "start"])
         }
 
         /// A property added to the film must be added to the file, or saving loses it.
         @Test func everyStoredPropertyOfAFilmIsOneTheFileKnows() {
             #expect(Mirror(reflecting: Film(rate: FrameRate(25, 1))).children.compactMap(\.label).sorted()
-                == ["rate", "segments", "size", "sounds"])
+                == ["nextSegment", "rate", "segments", "size", "sounds"])
             let clip = Clip(url: URL(fileURLWithPath: "/a.mov"), frameCount: 1, rate: FrameRate(25, 1), width: 2,
                             height: 2, hasAudio: false)
-            #expect(Mirror(reflecting: Segment(clip: clip, start: 0, count: 1)).children.compactMap(\.label).sorted()
-                == ["clip", "count", "start"])
+            #expect(Mirror(reflecting: Segment(id: 1, clip: clip, start: 0, count: 1)).children.compactMap(\.label).sorted()
+                == ["clip", "count", "id", "start"])
             #expect(Mirror(reflecting: clip).children.compactMap(\.label).sorted()
                 == ["bytes", "frameCount", "hasAudio", "height", "rate", "url", "width"])
         }

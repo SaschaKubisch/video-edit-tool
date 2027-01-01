@@ -28,12 +28,32 @@ final class Delegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.regular)
         NSApp.appearance = NSAppearance(named: .darkAqua)
+        keepKeysForTextFields()
         // When macOS brings back an unsaved film at launch, AppKit asks for no first window
         // and SwiftUI opens none. Ask SwiftUI for it.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
             if !NSApp.windows.contains(where: { $0.isVisible && $0.styleMask.contains(.titled) }) {
                 _ = NSApp.delegate?.applicationOpenUntitledFile?(NSApp)
             }
+        }
+    }
+
+    /// The shortcuts without Command are menu keys, which would take the key from a text
+    /// field. While one is being typed into, they go to it.
+    private func keepKeysForTextFields() {
+        let shortcuts: Set<String> = [" ", "e", "s", "i", "o", "n", "\u{7F}", "\u{F728}"]
+        NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
+            let key = event.charactersIgnoringModifiers?.lowercased() ?? ""
+            guard event.modifierFlags.isDisjoint(with: [.command, .control, .option]), shortcuts.contains(key)
+            else { return event }
+            // Monitors are called on the main thread.
+            nonisolated(unsafe) let pressed = event
+            let typed = MainActor.assumeIsolated {
+                guard let text = pressed.window?.firstResponder as? NSTextView, text.isEditable else { return false }
+                text.keyDown(with: pressed)
+                return true
+            }
+            return typed ? nil : event
         }
     }
 

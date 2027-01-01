@@ -113,18 +113,28 @@ public struct SoundBook: Equatable, Sendable {
     }
 
     /// The sound of a clip goes with it to its new place.
-    mutating func moveClip(_ old: URL, to new: URL) {
+    public mutating func moveClip(_ old: URL, to new: URL) {
         guard old != new, let sound = clips.removeValue(forKey: old) else { return }
         clips[new] = sound
     }
 
-    private mutating func relinkRecording(_ missing: URL, to file: URL) throws {
-        guard referenced.contains(missing) else {
-            throw Failure("No clip has the recording \(missing.lastPathComponent).")
+    /// For undo and redo: what was set by hand as in this book, what matching found as in
+    /// `now`. A matching run that finished after a step is not undone with it.
+    public func keepingFacts(of now: SoundBook) -> SoundBook {
+        var result = SoundBook()
+        for clip in Set(clips.keys).union(now.clips.keys) {
+            let sound = ClipSound(match: now.clips[clip]?.match, hand: clips[clip]?.hand)
+            // An entry without either says "no recording": only matching writes that.
+            if sound.match == nil, sound.hand == nil, clips[clip] == nil, now.clips[clip]?.hand != nil { continue }
+            result.clips[clip] = sound
         }
-        if let reason = misfit(file, name: missing.lastPathComponent, bytes: bytes[missing]) {
-            throw Failure("\(file.lastPathComponent) \(reason).")
-        }
+        let kept = Set(result.referenced)
+        result.bytes = bytes.merging(now.bytes) { $1 }.filter { kept.contains($0.key) }
+        return result
+    }
+
+    /// A recording that was found elsewhere, without looking at the disk again.
+    public mutating func moveRecording(_ missing: URL, to file: URL) {
         func moved(_ url: URL) -> URL { url == missing ? file : url }
         for (clip, sound) in clips {
             if let match = sound.match {
@@ -136,6 +146,17 @@ public struct SoundBook: Equatable, Sendable {
                                               typed: hand.typed)
             }
         }
+        if let size = bytes.removeValue(forKey: missing) { bytes[file] = size }
+    }
+
+    private mutating func relinkRecording(_ missing: URL, to file: URL) throws {
+        guard referenced.contains(missing) else {
+            throw Failure("No clip has the recording \(missing.lastPathComponent).")
+        }
+        if let reason = misfit(file, name: missing.lastPathComponent, bytes: bytes[missing]) {
+            throw Failure("\(file.lastPathComponent) \(reason).")
+        }
+        moveRecording(missing, to: file)
     }
 
     private mutating func change(_ edit: SoundEdit) throws {
