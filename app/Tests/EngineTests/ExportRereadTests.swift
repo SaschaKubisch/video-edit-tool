@@ -1,6 +1,7 @@
 import AVFoundation
 import Testing
 import TestClips
+import os
 @testable import Engine
 
 /// The system's composition reader sometimes hands the export no sample at all for one frame:
@@ -36,6 +37,29 @@ struct ExportRereadTests {
 
         try await export(film, to: target, leavingOut: { frame, again in !again && lost.contains(frame) })
 
+        #expect(try await Written(target).frames == 48)
+        #expect(try await shown(target, film.rate, 48) == Array(0..<48))
+    }
+
+    /// A long gap does not come into memory whole: at most 30 frames are read again before
+    /// the writer has taken them.
+    @Test func aLongStretchIsReadAgainAFewFramesAtATime() async throws {
+        let clips = try TemporaryFolder(), out = try TemporaryFolder()
+        let film = try Film.preview(of: try await generated(clips, "a.mov", width: 160, height: 90, frames: 48))
+        let target = out.url.appendingPathComponent("film.mp4")
+        // The frames of second reads since the writer last took one, and the most there were.
+        let held = OSAllocatedUnfairLock(initialState: (now: 0, most: 0))
+
+        try await export(film, to: target, progress: { _ in held.withLock { $0.now = 0 } }, leavingOut: { frame, again in
+            if again {
+                held.withLock { ($0.now, $0.most) = ($0.now + 1, max($0.most, $0.now + 1)) }
+                return false
+            }
+            return (1..<41).contains(frame)
+        })
+
+        let most = held.withLock { $0.most }
+        #expect(most > 0 && most <= 30, "\(most) frames held at once")
         #expect(try await Written(target).frames == 48)
         #expect(try await shown(target, film.rate, 48) == Array(0..<48))
     }

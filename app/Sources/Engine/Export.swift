@@ -169,6 +169,9 @@ private func write(_ composed: FilmComposition, of film: Film, mix: SoundMix, to
     guard writer.status == .completed else { throw writer.error ?? Failure("The film could not be finished.") }
 }
 
+/// How many pictures a second read holds at most.
+private let framesReadAgainAtOnce = 30
+
 /// Moves pictures and sound from the reader to the writer, on a thread of its own: reading
 /// a frame blocks, and blocking the threads of Swift's tasks can stop the whole app.
 private final class Pump: @unchecked Sendable {
@@ -187,6 +190,9 @@ private final class Pump: @unchecked Sendable {
     /// Pictures that wait for the writer, and the frame after the last one taken.
     private var ready: [CMSampleBuffer] = []
     private var next = 0
+    /// Frames before this one are still to be read again, and the picture that came after them.
+    private var gap = 0
+    private var after: (buffer: CMSampleBuffer, frame: Int)?
     private var ended = false
     private let lock = NSLock()
     private var stopped = false
@@ -235,33 +241,41 @@ private final class Pump: @unchecked Sendable {
     /// they are read once more and come in their place; what does not come then stays
     /// missing, and the count at the end stops the export.
     private func picture(_ log: inout FrameLog) throws -> CMSampleBuffer? {
-        while ready.isEmpty, !ended {
-            guard let buffer = pictures.copyNextSampleBuffer() else {
-                ended = true
-                if reader.status == .completed { try readAgain(upTo: film.frameCount) }
+        while ready.isEmpty {
+            if next < gap {
+                try readAgain()
+            } else if let came = after {
+                (ready, next, after) = ([came.buffer], came.frame + 1, nil)
+            } else if ended {
                 break
+            } else if let buffer = pictures.copyNextSampleBuffer() {
+                guard buffer.imageBuffer != nil else {
+                    log.noPicture(at: buffer.presentationTimeStamp, describeBare(buffer))
+                    continue
+                }
+                let frame = film.rate.nearestFrame(to: buffer.presentationTimeStamp) ?? next
+                if leavingOut(frame, false) { continue }
+                gap = min(frame, film.frameCount)
+                after = (buffer, frame)
+            } else {
+                ended = true
+                if reader.status == .completed { gap = film.frameCount }
             }
-            guard buffer.imageBuffer != nil else {
-                log.noPicture(at: buffer.presentationTimeStamp, describeBare(buffer))
-                continue
-            }
-            let frame = film.rate.nearestFrame(to: buffer.presentationTimeStamp) ?? next
-            if leavingOut(frame, false) { continue }
-            try readAgain(upTo: min(frame, film.frameCount))
-            next = frame + 1
-            ready.append(buffer)
         }
         return ready.isEmpty ? nil : ready.removeFirst()
     }
 
-    private func readAgain(upTo frame: Int) throws {
-        guard frame > next else { return }
-        let found = try again(next..<frame)
-        let line = "The reader left out frames \(next) to \(frame - 1); \(found.count) of \(frame - next) came on a second read."
+    /// The next stretch of a gap. A stretch at a time, since its pictures are held until
+    /// the writer has taken them.
+    private func readAgain() throws {
+        let stretch = next..<min(gap, next + framesReadAgainAtOnce)
+        let found = try again(stretch)
+        let line = "The reader left out frames \(stretch.lowerBound) to \(stretch.upperBound - 1); "
+            + "\(found.count) of \(stretch.count) came on a second read."
         Logger(subsystem: "local.video-edit", category: "export").notice("\(line, privacy: .public)")
         FileHandle.standardError.write(Data((line + "\n").utf8))
         ready += found
-        next = frame
+        next = stretch.upperBound
     }
 
     private func move() throws {
