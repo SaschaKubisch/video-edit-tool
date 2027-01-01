@@ -73,3 +73,7 @@ Its check, beside the completion conditions above:
 ```
 app/scripts/smoke.sh switching
 ```
+
+## Found on the clip that did not open
+
+The fix is a second load, for the error -16504 only. The cause passes by itself: Blackmagic's format reader rejects a new connection just after the last one closed, and in the measured failures the next try opened the clip (8 of 8). Whether the failure of 30 December was this one is not shown: its code was not kept.
