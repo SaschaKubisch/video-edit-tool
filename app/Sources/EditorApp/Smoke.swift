@@ -52,6 +52,9 @@ enum Smoke {
                 try await run.crash(clips: URL(fileURLWithPath: folder))
             case "restored":
                 try await run.restored()
+            case "switching":
+                try await run.switching(clips: URL(fileURLWithPath: folder),
+                                        changes: environment["VE_CHANGES"].flatMap(Int.init) ?? 500)
             case "playback":
                 try await run.playback(folder: URL(fileURLWithPath: folder))
             default:

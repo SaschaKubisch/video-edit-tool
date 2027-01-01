@@ -192,7 +192,7 @@ struct ExportTests {
     }
 
     @Test func progressRunsUpToTheWholeFilm() async throws {
-        let clips = try TemporaryFolder(), out = try TemporaryFolder()
+        let clips = try TemporaryFolder(), out = try folderOfItsOwn()
         let film = try await shortFilm(clips)
         let (stream, continuation) = AsyncStream.makeStream(of: Double.self)
 

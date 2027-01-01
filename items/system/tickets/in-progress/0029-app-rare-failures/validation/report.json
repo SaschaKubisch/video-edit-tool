@@ -1,0 +1,645 @@
+{
+ "ticket": "0029-app-rare-failures",
+ "title": "Find two rare failures",
+ "spec": "context/swift-app.md",
+ "branch": "feat/0029-app-rare-failures",
+ "started": "2026-12-30T05:59:13Z",
+ "ended": "2027-01-01T12:06:34Z",
+ "ended_by": "completion conditions passed",
+ "verdict": {
+  "builder": "ready_with_notes",
+  "reasons": [
+   "Original C046 failure not shown to be the one reproduced",
+   "Step 5 ran fewer repeats than step 3; playback smoothness not measured"
+  ],
+  "judge": null
+ },
+ "summary": "The export reads a left-out frame again; a .braw the format reader turns away is opened once more; the viewer keeps one player view, which ends a crash found on the way. One real lost frame was recovered in a run under load.",
+ "steps": [
+  {
+   "n": 1,
+   "summary": "Baseline: 91 tests; 4 failed because another program wrote .wav files into the temporary folder"
+  },
+  {
+   "n": 2,
+   "summary": "A missing frame and a refused clip are named with the system's codes"
+  },
+  {
+   "n": 3,
+   "summary": "Export short in 3 of about 5600 beside the suite; opens refused 33 of 9699"
+  },
+  {
+   "n": 4,
+   "summary": "Left-out frames are read again; a refused clip is loaded once more"
+  },
+  {
+   "n": 5,
+   "summary": "Partly done, fewer runs than step 3: 3782 opens, 0 failed; 1810 exports, 0 failed. One real lost frame (46) recovered; six other log lines came from tests"
+  },
+  {
+   "n": 6,
+   "summary": "Every completion condition run on the final commit"
+  },
+  {
+   "n": 7,
+   "summary": "One player view; switching smoke crashed 3 of 3 before, passed 3 of 3 after"
+  }
+ ],
+ "tests": [
+  {
+   "kind": "unit",
+   "name": "aMissingFrameIsNamedWithWhatTheReaderReturnedForIt",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": false,
+   "bug_fix": false
+  },
+  {
+   "kind": "unit",
+   "name": "aPictureThatCameTwiceIsNamed",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": false,
+   "bug_fix": false
+  },
+  {
+   "kind": "unit",
+   "name": "aClipThatWasReadBeforeIsNotCalledDamaged",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": false,
+   "bug_fix": false
+  },
+  {
+   "kind": "unit",
+   "name": "aClipTheReaderTurnedAwayOnceIsInTheComposition",
+   "proves": "step 4",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": true,
+   "bug_fix": true
+  },
+  {
+   "kind": "unit",
+   "name": "aReaderThatTurnsAwayTwiceIsAFailureWithItsCodes",
+   "proves": "step 4",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": true,
+   "bug_fix": true
+  },
+  {
+   "kind": "unit",
+   "name": "anyOtherErrorIsNotTriedAgain",
+   "proves": "step 4",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": false,
+   "bug_fix": false
+  },
+  {
+   "kind": "unit",
+   "name": "aFrameTheReaderLeftOutIsReadAgainIntoItsPlace (4 cases)",
+   "proves": "step 4",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": true,
+   "bug_fix": true
+  },
+  {
+   "kind": "unit",
+   "name": "aFrameThatDoesNotComeTheSecondTimeStopsTheExport",
+   "proves": "step 4",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": false,
+   "bug_fix": false
+  },
+  {
+   "kind": "end to end",
+   "name": "smoke.sh switching",
+   "proves": "step 7: changing clips does not crash the app",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": true,
+   "bug_fix": true
+  },
+  {
+   "kind": "unit",
+   "name": "aClipWithoutAMeasuredOffsetKeepsItsCameraSound",
+   "proves": "fails no more with a stray .wav in the temporary folder",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": true,
+   "bug_fix": true
+  },
+  {
+   "kind": "unit",
+   "name": "progressRunsUpToTheWholeFilm",
+   "proves": "fails no more with a stray .wav in the temporary folder",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": true,
+   "bug_fix": true
+  },
+  {
+   "kind": "unit",
+   "name": "aFileWithAnUnknownFieldIsRefusedAndLeftAsItIs",
+   "proves": "fails no more with a stray .wav in the temporary folder",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": true,
+   "bug_fix": true
+  },
+  {
+   "kind": "unit",
+   "name": "whatIsSetBeforeTheFirstClipIsSaved",
+   "proves": "fails no more with a stray .wav in the temporary folder",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": true,
+   "bug_fix": true
+  }
+ ],
+ "not_tested": [
+  {
+   "what": "Step 5 in full",
+   "reason": "After the fix 1810 exports and 3782 opens, against about 5600 and 9699 before, under varying load"
+  },
+  {
+   "what": "Original C046 failure",
+   "reason": "Its code was not kept; the system log of that run holds no matching line"
+  },
+  {
+   "what": "Dropped frames in the viewer",
+   "reason": "Whether playback loses the frame the export reader loses was not measured"
+  },
+  {
+   "what": "Playback smoothness (check-real.sh playback)",
+   "reason": "Not a completion condition; the viewer's player view changed"
+  },
+  {
+   "what": "Why Blackmagic's reader refuses a connection (-16504)",
+   "reason": "Outside this code; the code is named in no header searched"
+  },
+  {
+   "what": "The macOS restore-windows dialog",
+   "reason": "Did not appear in two tries, one after two forced crashes; nothing changed for it"
+  },
+  {
+   "what": "The viewer by mouse",
+   "reason": "The smoke runs call the same functions"
+  }
+ ],
+ "commands": [
+  {
+   "command": ".venv/bin/python -m unittest discover -s tests",
+   "exit_code": 0,
+   "commit": "0e89a4f",
+   "whole_suite": false
+  },
+  {
+   "command": "swift test --package-path app",
+   "exit_code": 0,
+   "commit": "0e89a4f",
+   "whole_suite": false
+  },
+  {
+   "command": "swift test --package-path app --filter ExportTests",
+   "exit_code": 0,
+   "commit": "0e89a4f",
+   "whole_suite": false
+  },
+  {
+   "command": "swift test --package-path app --filter SameFrameTests",
+   "exit_code": 0,
+   "commit": "0e89a4f",
+   "whole_suite": false
+  },
+  {
+   "command": "swift test --package-path app --filter OriginalsTests",
+   "exit_code": 0,
+   "commit": "0e89a4f",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/smoke.sh",
+   "exit_code": 0,
+   "commit": "0e89a4f",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/smoke.sh relink",
+   "exit_code": 0,
+   "commit": "0e89a4f",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/smoke.sh switching",
+   "exit_code": 0,
+   "commit": "0e89a4f",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/check-real.sh open",
+   "exit_code": 0,
+   "commit": "0e89a4f",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/check-real.sh export",
+   "exit_code": 0,
+   "commit": "0e89a4f",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/check-real.sh open",
+   "exit_code": 0,
+   "commit": "0e89a4f",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/check-real.sh open",
+   "exit_code": 0,
+   "commit": "0e89a4f",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/check-real.sh open",
+   "exit_code": 0,
+   "commit": "0e89a4f",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/check-real.sh open",
+   "exit_code": 0,
+   "commit": "0e89a4f",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/check-real.sh open",
+   "exit_code": 0,
+   "commit": "0e89a4f",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/check-real.sh open",
+   "exit_code": 0,
+   "commit": "0e89a4f",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/check-real.sh open",
+   "exit_code": 0,
+   "commit": "0e89a4f",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/check-real.sh open",
+   "exit_code": 0,
+   "commit": "0e89a4f",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/check-real.sh open",
+   "exit_code": 0,
+   "commit": "0e89a4f",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/check-real.sh open",
+   "exit_code": 0,
+   "commit": "0e89a4f",
+   "whole_suite": false
+  }
+ ],
+ "screenshots": [
+  {
+   "file": "walkthrough-05-clips",
+   "claim": "The folder's clips, two of them named as damaged",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-06-opening",
+   "claim": "Opening: the progress indicator lies over the hidden player view",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-07-playing",
+   "claim": "The picture plays in the one player view",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-08-scrubbed",
+   "claim": "The picture at frame 77 after scrubbing",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-09-unreadable-clip",
+   "claim": "An unreadable file: the reason, no picture behind it",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-10-clip-cannot-play",
+   "claim": "A clip read before: not called damaged, the system's codes below",
+   "sizes": [
+    "1280x800"
+   ]
+  }
+ ],
+ "journeys": [
+  {
+   "role": "owner",
+   "steps": [
+    {
+     "n": 1,
+     "caption": "Open a folder; each clip is listed",
+     "screenshot": "walkthrough-05-clips",
+     "before": null
+    },
+    {
+     "n": 2,
+     "caption": "Choose a clip; it opens",
+     "screenshot": "walkthrough-06-opening",
+     "before": null
+    },
+    {
+     "n": 3,
+     "caption": "The clip plays",
+     "screenshot": "walkthrough-07-playing",
+     "before": null
+    },
+    {
+     "n": 4,
+     "caption": "Scrub to a frame",
+     "screenshot": "walkthrough-08-scrubbed",
+     "before": null
+    },
+    {
+     "n": 5,
+     "caption": "Choose a file that cannot be read",
+     "screenshot": "walkthrough-09-unreadable-clip",
+     "before": null
+    },
+    {
+     "n": 6,
+     "caption": "A clip that no longer opens says so",
+     "screenshot": "walkthrough-10-clip-cannot-play",
+     "before": null
+    }
+   ]
+  }
+ ],
+ "changes": [
+  {
+   "file": "app/README.md",
+   "module": "docs",
+   "added": 8,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "text"
+  },
+  {
+   "file": "app/Sources/EditorApp/Smoke.swift",
+   "module": "app",
+   "added": 6,
+   "removed": 3,
+   "risk": "medium",
+   "risk_reason": "the viewer is on every screen"
+  },
+  {
+   "file": "app/Sources/EditorApp/SmokeSwitch.swift",
+   "module": "app",
+   "added": 32,
+   "removed": 0,
+   "risk": "medium",
+   "risk_reason": "the viewer is on every screen"
+  },
+  {
+   "file": "app/Sources/EditorApp/Viewer.swift",
+   "module": "app",
+   "added": 4,
+   "removed": 2,
+   "risk": "medium",
+   "risk_reason": "the viewer is on every screen"
+  },
+  {
+   "file": "app/Sources/EditorApp/ViewerPane.swift",
+   "module": "app",
+   "added": 19,
+   "removed": 3,
+   "risk": "medium",
+   "risk_reason": "the viewer is on every screen"
+  },
+  {
+   "file": "app/Sources/Engine/Composition.swift",
+   "module": "engine",
+   "added": 39,
+   "removed": 8,
+   "risk": "medium",
+   "risk_reason": "shared by the viewer and the export"
+  },
+  {
+   "file": "app/Sources/Engine/Export.swift",
+   "module": "engine",
+   "added": 96,
+   "removed": 12,
+   "risk": "medium",
+   "risk_reason": "shared by the viewer and the export"
+  },
+  {
+   "file": "app/Sources/Engine/FrameLog.swift",
+   "module": "engine",
+   "added": 49,
+   "removed": 0,
+   "risk": "medium",
+   "risk_reason": "shared by the viewer and the export"
+  },
+  {
+   "file": "app/Sources/Engine/Frames.swift",
+   "module": "engine",
+   "added": 5,
+   "removed": 0,
+   "risk": "medium",
+   "risk_reason": "shared by the viewer and the export"
+  },
+  {
+   "file": "app/Sources/Engine/LostReader.swift",
+   "module": "engine",
+   "added": 32,
+   "removed": 0,
+   "risk": "medium",
+   "risk_reason": "shared by the viewer and the export"
+  },
+  {
+   "file": "app/Sources/Engine/Media.swift",
+   "module": "engine",
+   "added": 12,
+   "removed": 5,
+   "risk": "medium",
+   "risk_reason": "shared by the viewer and the export"
+  },
+  {
+   "file": "app/Sources/TestClips/TestClips.swift",
+   "module": "tests",
+   "added": 2,
+   "removed": 2,
+   "risk": "low",
+   "risk_reason": "test code"
+  },
+  {
+   "file": "app/Tests/EngineTests/ClipProblemTests.swift",
+   "module": "tests",
+   "added": 16,
+   "removed": 1,
+   "risk": "low",
+   "risk_reason": "test code"
+  },
+  {
+   "file": "app/Tests/EngineTests/DocumentSupport.swift",
+   "module": "tests",
+   "added": 9,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "test code"
+  },
+  {
+   "file": "app/Tests/EngineTests/DocumentTests.swift",
+   "module": "tests",
+   "added": 1,
+   "removed": 1,
+   "risk": "low",
+   "risk_reason": "test code"
+  },
+  {
+   "file": "app/Tests/EngineTests/ExportRereadTests.swift",
+   "module": "tests",
+   "added": 57,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "test code"
+  },
+  {
+   "file": "app/Tests/EngineTests/ExportTests.swift",
+   "module": "tests",
+   "added": 1,
+   "removed": 1,
+   "risk": "low",
+   "risk_reason": "test code"
+  },
+  {
+   "file": "app/Tests/EngineTests/FrameLogTests.swift",
+   "module": "tests",
+   "added": 26,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "test code"
+  },
+  {
+   "file": "app/Tests/EngineTests/LostReaderTests.swift",
+   "module": "tests",
+   "added": 62,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "test code"
+  },
+  {
+   "file": "app/Tests/EngineTests/MatchTests.swift",
+   "module": "tests",
+   "added": 5,
+   "removed": 4,
+   "risk": "low",
+   "risk_reason": "test code"
+  },
+  {
+   "file": "app/Tests/EngineTests/SoundDocumentTests.swift",
+   "module": "tests",
+   "added": 3,
+   "removed": 2,
+   "risk": "low",
+   "risk_reason": "test code"
+  },
+  {
+   "file": "app/scripts/smoke.sh",
+   "module": "scripts",
+   "added": 11,
+   "removed": 1,
+   "risk": "low",
+   "risk_reason": "check script"
+  },
+  {
+   "file": "items/system/tickets/in-progress/0029-app-rare-failures/ticket.md",
+   "module": "docs",
+   "added": 14,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "text"
+  }
+ ],
+ "problems": [
+  {
+   "problem": "An export stopped one frame short",
+   "cause": "Apple's composition reader handed out no sample for one frame",
+   "fix": "The export reads the left-out stretch again",
+   "commit": "a2be85f"
+  },
+  {
+   "problem": "A good .braw clip did not open",
+   "cause": "Blackmagic's format reader rejected a new connection just after the last closed",
+   "fix": "The composition loads the clip once more, for -16504 only",
+   "commit": "65bccad"
+  },
+  {
+   "problem": "A clip read before was called damaged",
+   "cause": "One message served every failure",
+   "fix": "It says it did not open this time, with the codes",
+   "commit": "0a5125f"
+  },
+  {
+   "problem": "The app crashed on changing clips",
+   "cause": "A new player view per clip; AVKit released the old one too late",
+   "fix": "One player view stays in the viewer",
+   "commit": "0e89a4f"
+  },
+  {
+   "problem": "Four tests failed beside another program",
+   "cause": "Its .wav files lay in the temporary folder, which the guard refuses",
+   "fix": "Those tests write into a folder under .build",
+   "commit": "b2a8859"
+  }
+ ],
+ "videos": [],
+ "traces": [
+  {
+   "test": "Lost frames: one real (frame 46), six left out by tests on purpose",
+   "file": "traces/lost-frames.txt",
+   "retried": false
+  }
+ ],
+ "coverage": null,
+ "pdf": null,
+ "rounds": [],
+ "diagrams": [
+  {
+   "title": "Modules",
+   "text": "flowchart LR\n  Viewer[EditorApp: viewer] --> Comp[Engine: composition]\n  Smoke[EditorApp: smoke switching] --> Viewer\n  Export[Engine: export] --> Comp\n  Comp --> Lost[Engine: load once more]\n  Export --> Log[Engine: frame log]\n  classDef changed fill:#fff3bf,stroke:#b38600\n  class Viewer,Smoke,Export,Comp,Lost,Log changed\n  subgraph Legend\n    L[changed]:::changed\n  end"
+  },
+  {
+   "title": "A left-out frame",
+   "text": "sequenceDiagram\n  participant E as Export\n  participant R as Composition reader\n  E->>R: next sample\n  R-->>E: a later frame\n  E->>R: read the left-out stretch again\n  R-->>E: the missing frame\n  Note over E: written in its place; if it does not come, the export stops"
+  }
+ ]
+}
