@@ -3,10 +3,11 @@
 # window, checks it and takes a screenshot of it. Exit 0 means every check passed.
 # Screenshots go to SMOKE_SHOTS (default app/.build/smoke-shots); taking them needs the
 # screen recording permission for the terminal.
-# smoke.sh relink checks saving a film and finding moved clips instead.
+# smoke.sh relink checks saving a film and finding moved clips instead, smoke.sh edit the
+# editing of the timeline by mouse and keys.
 set -eu
 mode=${1:-states}
-case "$mode" in states | relink) ;; *) echo "usage: smoke.sh [relink]"; exit 64 ;; esac
+case "$mode" in states | relink | edit) ;; *) echo "usage: smoke.sh [relink|edit]"; exit 64 ;; esac
 cd "$(dirname "$0")/.."
 export APP=.build/smoke/VideoEdit.app BUNDLE_ID=local.video-edit.smoke
 ./scripts/build-app.sh
@@ -43,6 +44,20 @@ if [ "$mode" = relink ]; then
     grep -q '"width" : 4096' "$work/out/farm day.videoedit" ||
         { echo "smoke: FAILED, the change was lost on quitting"; exit 1; }
     echo "smoke: ok     quit: the change to the saved film is in its file"
+    for name in $names; do
+        [ -s "$shots/walkthrough-$name-1280x800.png" ] || { echo "smoke: FAILED, no screenshot $name"; exit 1; }
+        sips -z 800 1280 "$shots/walkthrough-$name-1280x800.png" >/dev/null
+    done
+    echo "smoke: OK, screenshots in $shots"
+    exit 0
+fi
+if [ "$mode" = edit ]; then
+    names='41-selected 42-trim-dragging 43-moving 44-split 45-refused 46-deleted 47-zoomed 48-playing-on
+        49-typing 50-all-deleted 51-back'
+    for name in $names; do rm -f "$shots/walkthrough-$name-1280x800.png"; done
+    mkdir "$work/out"
+    VE_SMOKE=edit VE_TIMEOUT=300 VE_OUT="$work/out" VE_FOLDER="$work/clips" VE_SHOTS="$shots" \
+        "$APP/Contents/MacOS/VideoEdit" -ApplePersistenceIgnoreState YES || { echo "smoke: FAILED (exit $?)"; exit 1; }
     for name in $names; do
         [ -s "$shots/walkthrough-$name-1280x800.png" ] || { echo "smoke: FAILED, no screenshot $name"; exit 1; }
         sips -z 800 1280 "$shots/walkthrough-$name-1280x800.png" >/dev/null

@@ -9,7 +9,8 @@ let package = Package(
         .target(name: "Engine"),
         // The film as a Mac document: its file, and where it may be written.
         .target(name: "FilmDocuments", dependencies: ["Engine"]),
-        .executableTarget(name: "EditorApp", dependencies: ["Engine", "FilmDocuments"]),
+        // TestClips only for the colours the smoke run checks pictures by.
+        .executableTarget(name: "EditorApp", dependencies: ["Engine", "FilmDocuments", "TestClips"]),
         // Generated clips for the tests and the smoke run. The app does not use them.
         .target(name: "TestClips"),
         .executableTarget(name: "make-clips", dependencies: ["TestClips"]),
