@@ -90,6 +90,9 @@ extension Smoke.Run {
         // On the film: E still adds the clip, now that the pane has a text field.
         try await show("C001.mov")
         let frames = model.film?.frameCount ?? 0
+        // E is the shortcut of "Add to Timeline", which appears with the next drawing of the
+        // window after the viewer is ready. A key pressed before that goes nowhere.
+        try await wait("the button with the shortcut E", seconds: 5) { hasButton(key: "e", in: window?.contentView) }
         press("e", code: 14)
         try await wait("the clip on the film", seconds: 5) { model.film?.frameCount == frames + one.frameCount }
         check(model.film?.sounds.used(for: one.url)?.recording.lastPathComponent == "C001.WAV",
@@ -182,6 +185,12 @@ extension Smoke.Run {
         try await wait("the film in the viewer", seconds: 30) { model.viewer.state == .ready && !model.viewer.seeking }
         check(heard().contains("C001.WAV"), "moved recording: the film plays it from there")
         try await model.document?.autosave(withImplicitCancellability: false)
+    }
+
+    private func hasButton(key: String, in view: NSView?) -> Bool {
+        guard let view else { return false }
+        if let button = view as? NSButton { return button.keyEquivalent == key }
+        return view.subviews.contains { hasButton(key: key, in: $0) }
     }
 
     private func press(_ key: String, code: UInt16) {
