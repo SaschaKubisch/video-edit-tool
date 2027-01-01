@@ -349,6 +349,52 @@ extension OneAtATime {
         #expect(try await shown(parts) == whole)
     }
 
+    /// The player, not only a reader or a still: across the cut from 25 to 60 fps every
+    /// picture it hands out is the one of its film frame, and it reaches the end.
+    @Test func aMixedFilmPlaysAcrossTheCutWithThePicturesOfItsTimes() async throws {
+        let clips = try TemporaryFolder()
+        let camera = try await numbered(clips, "a.mov", pal, frames: 25)
+        let recording = try await numbered(clips, "s.mov", screen, frames: 90)
+        var film = try Film.adding(camera, to: nil)
+        film = try Film.adding(recording, to: film)
+        try film.apply(.setSize(FrameSize(width: 384, height: 216)))
+        let composed = try await composition(for: film)
+        let item = composed.playerItem()
+        let output = AVPlayerItemVideoOutput(pixelBufferAttributes: [
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA
+        ])
+        item.add(output)
+        let player = AVPlayer(playerItem: item)
+        player.isMuted = true
+        player.actionAtItemEnd = .pause
+
+        player.play()
+        var seen: [Int: Int] = [:]  // film frame: the number in its picture
+        let end = ContinuousClock.now + .seconds(30)
+        while (seen.keys.max() ?? 0) < film.frameCount - 2, ContinuousClock.now < end {
+            let time = output.itemTime(forHostTime: CACurrentMediaTime())
+            var shown = CMTime.invalid
+            if output.hasNewPixelBuffer(forItemTime: time),
+               let buffer = output.copyPixelBuffer(forItemTime: time, itemTimeForDisplay: &shown) {
+                CVPixelBufferLockBaseAddress(buffer, .readOnly)
+                let width = CVPixelBufferGetWidth(buffer), height = CVPixelBufferGetHeight(buffer)
+                seen[film.rate.frame(at: shown)] = number(
+                    CVPixelBufferGetBaseAddress(buffer)!.assumingMemoryBound(to: UInt8.self),
+                    row: CVPixelBufferGetBytesPerRow(buffer), width: width, height: height,
+                    placed: CGRect(x: 0, y: 0, width: width, height: height))
+                CVPixelBufferUnlockBaseAddress(buffer, .readOnly)
+            }
+            try await Task.sleep(for: .milliseconds(2))
+        }
+
+        let wanted = expected(film)
+        for (frame, picture) in seen where frame < wanted.count {
+            #expect(picture == wanted[frame], "film frame \(frame) shows \(picture), not \(wanted[frame])")
+        }
+        #expect((seen.keys.max() ?? 0) >= film.frameCount - 2 && seen.keys.contains { $0 > 25 }
+                && seen.keys.contains { $0 < 25 }, "\(seen.count) of \(film.frameCount) frames")
+    }
+
     // MARK: - Variable frame rate
 
     @Test func aVaryingFrameRateIsSeenAndShownAtItsTimes() async throws {
