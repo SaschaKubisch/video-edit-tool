@@ -1,0 +1,39 @@
+start Fri Jan  1 21:00:35 +07 2027 load { 48.34 44.84 45.60 } free 17G
+smoke: ok     export: 4 clips at 25 fps
+smoke:        A016_02291258_C001.braw 4096x2160, frames 495 to 520
+smoke:        A016_02291536_C012.braw 4096x2160, frames 250 to 275
+smoke:        A016_02291654_C023.braw 4096x2160, frames 699 to 724
+smoke:        A016_02291737_C035.braw 4096x2160, frames 263 to 288
+smoke: ok     export: the target is accepted
+smoke:        3840x2160, 100 frames, 4.00 s of film, 24648870 bytes, picture 49.0 Mbit/s, exported in 7.3 s (13.7 frames per second)
+smoke: ok     export: the film's full size
+smoke: ok     export: 100 of 100 frames
+smoke: ok     export: the film's length
+smoke: ok     export: sound with 2 channels
+smoke:        colour tags of the file: ITU_R_709_2, ITU_R_709_2, ITU_R_709_2
+smoke: FAILED export: A016_02291258_C001.braw 4096x2160 fills the frame, mean difference from the camera frame 25.11 of 255
+smoke: FAILED export: A016_02291536_C012.braw 4096x2160 fills the frame, mean difference from the camera frame 35.88 of 255
+smoke: FAILED export: A016_02291654_C023.braw 4096x2160 fills the frame, mean difference from the camera frame 21.55 of 255
+smoke: FAILED export: A016_02291737_C035.braw 4096x2160 fills the frame, mean difference from the camera frame 24.54 of 255
+smoke: ok     export: the target is accepted
+smoke:        4096x2160, 100 frames, 4.00 s of film, 24629815 bytes, picture 49.0 Mbit/s, exported in 5.0 s (20.1 frames per second)
+smoke: ok     export: the film's full size
+smoke: ok     export: 100 of 100 frames
+smoke: ok     export: the film's length
+smoke: ok     export: sound with 2 channels
+smoke:        colour tags of the file: ITU_R_709_2, ITU_R_709_2, ITU_R_709_2
+smoke: FAILED export: A016_02291258_C001.braw 4096x2160 is shown whole, mean difference from the camera frame 24.19 of 255
+smoke: FAILED export: A016_02291536_C012.braw 4096x2160 is shown whole, mean difference from the camera frame 35.31 of 255
+smoke: FAILED export: A016_02291654_C023.braw 4096x2160 is shown whole, mean difference from the camera frame 21.00 of 255
+smoke: FAILED export: A016_02291737_C035.braw 4096x2160 is shown whole, mean difference from the camera frame 24.35 of 255
+smoke: FAILED: export: A016_02291258_C001.braw 4096x2160 fills the frame, mean difference from the camera frame 25.11 of 255
+smoke: FAILED: export: A016_02291536_C012.braw 4096x2160 fills the frame, mean difference from the camera frame 35.88 of 255
+smoke: FAILED: export: A016_02291654_C023.braw 4096x2160 fills the frame, mean difference from the camera frame 21.55 of 255
+smoke: FAILED: export: A016_02291737_C035.braw 4096x2160 fills the frame, mean difference from the camera frame 24.54 of 255
+smoke: FAILED: export: A016_02291258_C001.braw 4096x2160 is shown whole, mean difference from the camera frame 24.19 of 255
+smoke: FAILED: export: A016_02291536_C012.braw 4096x2160 is shown whole, mean difference from the camera frame 35.31 of 255
+smoke: FAILED: export: A016_02291654_C023.braw 4096x2160 is shown whole, mean difference from the camera frame 21.00 of 255
+smoke: FAILED: export: A016_02291737_C035.braw 4096x2160 is shown whole, mean difference from the camera frame 24.35 of 255
+check-real: the listing of the folder is unchanged
+check-real: FAILED (exit 1)
+exit 1 Fri Jan  1 21:01:00 +07 2027

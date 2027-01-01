@@ -1,0 +1,16 @@
+looktests: load 42.72, exit 0, commit 4ea6e3f
+sameframe: load 46.35, exit 0, commit 4ea6e3f
+full: load 46.50, exit 0, commit 4ea6e3f
+colour: load 40.31, exit 0, commit 4ea6e3f
+export-gen5: load 41.75, exit 0, commit 4ea6e3f
+export-arri: load 37.50, exit 0, commit 4ea6e3f
+smoke: load 33.64, exit 0, commit 4ea6e3f
+smoke-edit-1: load 44.00, exit 0, commit 4ea6e3f
+smoke-edit-2: load 40.50, exit 0, commit 4ea6e3f
+smoke-edit-3: load 36.38, exit 0, commit 4ea6e3f
+smoke-edit-4: load 46.87, exit 0, commit 4ea6e3f
+smoke-edit-5: load 36.78, exit 0, commit 4ea6e3f
+smoke-relink: load 36.77, exit 0, commit 4ea6e3f
+smoke-colour: load 44.79, exit 0, commit 4ea6e3f
+python: load 41.93, exit 0, commit 4ea6e3f
+smoke-switching: load 24.67, exit 0, commit 4ea6e3f

@@ -100,29 +100,44 @@ extension Smoke.Run {
             try film.apply(.append(clip, start: start, count: second))
             print("smoke:        \(clip.name) \(clip.width)x\(clip.height), frames \(start) to \(start + second)")
         }
-        try model.useCheckLook(&film)
-        model.useForCheck(film)
-        for size in [FrameSize(width: 3840, height: 2160), FrameSize(width: 4096, height: 2160)] {
-            let export = ExportModel(model: model)
-            model.exporting = export
-            export.size = size
-            export.folder = out
-            export.name = "real \(size.width)"
-            check(export.refused == nil, "export: \(export.refused ?? "the target is accepted")")
-            export.start()
-            try await wait("the export", seconds: 240) { !export.running }
-            guard case .done(let file, let seconds, let bytes) = export.state else {
-                check(false, "export at \(size.width)x\(size.height): \(export.state)")
-                continue
+        // Every run is exported with no look, against the untouched camera frames, and then with
+        // the looks VE_LOOK names, unless it names none.
+        var plain = film
+        for clip in plain.clips { try plain.apply(.colour(.clip(clip.url, .asRecorded))) }
+        var runs = [("no look", plain)]
+        let look = ProcessInfo.processInfo.environment["VE_LOOK"] ?? "gen5"
+        if look != "none" {
+            var looked = film
+            try model.useCheckLook(&looked)
+            runs.append((look, looked))
+        }
+        for (name, film) in runs {
+            print("smoke:        export with \(name)")
+            model.useForCheck(film)
+            for size in [FrameSize(width: 3840, height: 2160), FrameSize(width: 4096, height: 2160)] {
+                let export = ExportModel(model: model)
+                model.exporting = export
+                export.size = size
+                export.folder = out
+                export.name = "real \(size.width)"
+                check(export.refused == nil, "export: \(export.refused ?? "the target is accepted")")
+                export.start()
+                try await wait("the export", seconds: 240) { !export.running }
+                guard case .done(let file, let seconds, let bytes) = export.state else {
+                    check(false, "export at \(size.width)x\(size.height): \(export.state)")
+                    continue
+                }
+                try await checkExport(file, film: model.film!, seconds: seconds, bytes: bytes)
+                model.exporting = nil
+                try FileManager.default.removeItem(at: file)
             }
-            try await checkExport(file, film: model.film!, seconds: seconds, bytes: bytes)
-            model.exporting = nil
-            try FileManager.default.removeItem(at: file)
         }
     }
 
     /// Reads the file back: size, every frame, sound, data rate, and the picture of the
-    /// middle of each piece against the camera frame, cut and placed by the settled rule.
+    /// middle of each piece against the camera frame, cut and placed by the settled rule. A
+    /// piece that gets the film's look is held against the camera frame graded here, and has
+    /// to differ from the untouched one, so that a missing look is noticed.
     private mutating func checkExport(_ file: URL, film: Film, seconds: Double, bytes: Int) async throws {
         let asset = AVURLAsset(url: file, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
         guard let video = try await asset.loadTracks(withMediaType: .video).first else {
@@ -148,6 +163,7 @@ extension Smoke.Run {
         exported.requestedTimeToleranceBefore = .zero
         exported.requestedTimeToleranceAfter = .zero
         var at = 0
+        var graded = 0
         for segment in film.segments {
             let source = AVAssetImageGenerator(asset: AVURLAsset(url: segment.clip.url))
             source.requestedTimeToleranceBefore = .zero
@@ -165,14 +181,68 @@ extension Smoke.Run {
             let a = points(camera, placed: CGRect(x: (frame.width - placed.width) / 2, y: (frame.height - placed.height) / 2,
                                                    width: placed.width, height: placed.height), in: frame)
             let b = points(written, placed: CGRect(origin: .zero, size: frame), in: frame)
-            // The fourth byte of a point is not colour: it stays 0 where nothing is drawn.
-            let colour = a.indices.filter { $0 % 4 != 3 }
-            let difference = Double(colour.reduce(0) { $0 + Swift.abs(Int(a[$1]) - Int(b[$1])) }) / Double(colour.count)
-            check(difference < 4, "export: \(segment.clip.name) \(segment.clip.width)x\(segment.clip.height) "
-                + "\(full ? "fills the frame" : "is shown whole"), mean difference from the camera frame "
-                + "\(String(format: "%.2f", difference)) of 255")
+            let what = "export: \(segment.clip.name) \(segment.clip.width)x\(segment.clip.height) "
+                + "\(full ? "fills the frame" : "is shown whole"), mean difference from the "
+            let gamma = await readGamma(segment.clip.url)
+            if film.colour.looks(for: segment.clip.url, gamma: gamma.kind) {
+                graded += 1
+                let look = try gradedFrame(camera, film.colour)
+                let expected = difference(points(look, placed: CGRect(x: (frame.width - placed.width) / 2,
+                    y: (frame.height - placed.height) / 2, width: placed.width, height: placed.height), in: frame), b)
+                let untouched = difference(a, b)
+                check(expected < 4, what + "camera frame through the look \(String(format: "%.2f", expected)) of 255")
+                check(untouched > 4, "export: \(segment.clip.name) carries the look, mean difference from the "
+                    + "untouched camera frame \(String(format: "%.2f", untouched)) of 255")
+            } else {
+                let plain = difference(a, b)
+                check(plain < 4, what + "camera frame \(String(format: "%.2f", plain)) of 255")
+            }
             at += segment.count
         }
+        let asked = film.clips.contains { film.colour.chosen[$0.url] != .asRecorded }
+        check(!asked || graded > 0, "export: \(graded) of \(film.segments.count) pieces get the look")
+    }
+
+    private func difference(_ a: [UInt8], _ b: [UInt8]) -> Double {
+        // The fourth byte of a point is not colour: it stays 0 where nothing is drawn.
+        let colour = a.indices.filter { $0 % 4 != 3 }
+        return Double(colour.reduce(0) { $0 + Swift.abs(Int(a[$1]) - Int(b[$1])) }) / Double(colour.count)
+    }
+
+    /// The camera frame through the film's looks, on the processor with `Cube.sample`, so that
+    /// the export is not held against the compositor that made it. The ARRI look is taken as its
+    /// two steps, not as the app's combined cube. It is graded 768 points across, four times
+    /// what the pictures are compared at.
+    private func gradedFrame(_ image: CGImage, _ colour: FilmColour) throws -> CGImage {
+        let files = LookFiles.installed
+        func text(_ file: URL) throws -> String { try String(contentsOf: file, encoding: .utf8) }
+        let base: (SIMD3<Float>) -> SIMD3<Float>
+        switch colour.base {
+        case .gen5:
+            let cube = try Cube(cube: text(files.gen5))
+            base = { cube.sample($0) }
+        case .arri:
+            let cube = try Cube(dat: text(files.arriRec709))
+            base = { cube.sample(SIMD3<Float>(ArriConversion.logC(blackmagic: SIMD3<Double>($0)))) }
+        }
+        let creative = try colour.creative.map { try Cube(cube: text($0)) }
+        let width = 768, height = 768 * image.height / image.width
+        // In the image's own colour space: the LUT takes the decoded code values as they are.
+        guard let space = image.colorSpace,
+              let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8,
+                                      bytesPerRow: width * 4, space: space,
+                                      bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue),
+              let data = context.data else { throw Failure("no picture to grade") }
+        context.interpolationQuality = .high
+        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        let bytes = data.assumingMemoryBound(to: UInt8.self)
+        for at in stride(from: 0, to: width * height * 4, by: 4) {
+            var value = base(SIMD3(Float(bytes[at]), Float(bytes[at + 1]), Float(bytes[at + 2])) / 255)
+            if let creative { value = creative.sample(value) }
+            for channel in 0..<3 { bytes[at + channel] = UInt8((min(max(value[channel], 0), 1) * 255).rounded()) }
+        }
+        guard let graded = context.makeImage() else { throw Failure("no graded picture") }
+        return graded
     }
 
     /// The pictures a file decodes to.

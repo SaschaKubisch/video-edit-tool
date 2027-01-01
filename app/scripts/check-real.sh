@@ -7,7 +7,8 @@
 # colour reads the gamma of every .braw of the folder, draws one frame of three clips and
 # compares them with the Python tool's picture (colour-compare.py). It needs the Python
 # tool's environment (VE_PYTHON, else .venv of the checkout) and exits 2 without it.
-# VE_LOOK (none, arri) and VE_LUT (a .cube file) set the looks of playback and export.
+# VE_LOOK (none, arri) and VE_LUT (a .cube file) set the looks of playback and export; export
+# also runs with no look in every case.
 # match pairs the folder's clips with its WAV files, prints each offset, and checks on an
 # export of a few seconds that the recording is at that place; it opens all files.
 # open reads the folder, plays and scrubs; export writes a film of a few seconds of the
