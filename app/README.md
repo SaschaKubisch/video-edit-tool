@@ -19,6 +19,7 @@ BRAW_CLIPS=FOLDER app/scripts/check-real.sh playback   # measure playback on rea
 BRAW_CLIPS=FOLDER app/scripts/check-real.sh export     # export a few seconds of real clips
 BRAW_CLIPS=FOLDER app/scripts/check-real.sh match      # match the sound of real clips
 BRAW_CLIPS=FOLDER app/scripts/check-real.sh colour     # compare colours with the Python tool
+BRAW_CLIPS=A MIXED_CLIPS=B app/scripts/check-real.sh mixed  # camera and phone clips on one film
 ```
 
 `.braw` clips need Blackmagic RAW 6.1 and its media extensions turned on in System Settings.
@@ -259,6 +260,8 @@ without a log clip is built as before.
 - H.264 at about 45 Mbit/s and stereo AAC at 256 kbit/s in an MP4, at the film's size
   (3840 x 2160, or 4096 x 2160) and frame rate.
 - Each clip goes into the frame as its picture setting says (above), as in the viewer.
+- Clips with other numbers of channels, as a mono screen recording beside a stereo clip, each
+  keep their own: the composition has one sound track for each number.
 - Camera sound of any channel count becomes stereo: the odd channels (1, 3, ...) go left,
   the even ones right, added up and held within full scale. One channel goes to both sides.
 - The film is written under a temporary name and renamed when it is complete. A cancelled or
