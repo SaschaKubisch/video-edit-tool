@@ -4,9 +4,10 @@
 # Screenshots go to SMOKE_SHOTS (default app/.build/smoke-shots); taking them needs the
 # screen recording permission for the terminal.
 # smoke.sh relink checks saving a film and finding moved clips instead.
+# smoke.sh switching changes from clip to clip VE_CHANGES times (500) and takes no screenshots.
 set -eu
 mode=${1:-states}
-case "$mode" in states | relink) ;; *) echo "usage: smoke.sh [relink]"; exit 64 ;; esac
+case "$mode" in states | relink | switching) ;; *) echo "usage: smoke.sh [relink|switching]"; exit 64 ;; esac
 cd "$(dirname "$0")/.."
 export APP=.build/smoke/VideoEdit.app BUNDLE_ID=local.video-edit.smoke
 ./scripts/build-app.sh
@@ -15,6 +16,15 @@ trap 'rm -rf "$work"' EXIT
 swift run make-clips "$work"
 shots=${SMOKE_SHOTS:-$PWD/.build/smoke-shots}
 mkdir -p "$shots"
+if [ "$mode" = switching ]; then
+    # The generated clips with and without sound, in one folder.
+    mkdir "$work/switching"
+    cp "$work/clips/a.mov" "$work/clips/b.mov" "$work/clips/c.mp4" "$work/sound"/C00?.mov "$work/switching/"
+    VE_SMOKE=switching VE_TIMEOUT=600 VE_FOLDER="$work/switching" \
+        "$APP/Contents/MacOS/VideoEdit" -ApplePersistenceIgnoreState YES || { echo "smoke: FAILED (exit $?)"; exit 1; }
+    echo "smoke: OK"
+    exit 0
+fi
 if [ "$mode" = relink ]; then
     names='26-unsaved 27-close-asks 28-saved 29-save-refused 30-missing 31-wrong-file 32-found 33-film-again
         34-newer-version 35-leaving-unsaved'

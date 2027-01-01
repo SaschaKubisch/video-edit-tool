@@ -202,9 +202,9 @@ private let camera = 0.177  // and of one of 0.25
 
 /// Exports the film and checks that its sound has `level` between the given times, in both
 /// channels.
-private func expectSound(_ film: Film, _ stretches: [(Double, Double, Double)],
+private func expectSound(_ film: Film, _ stretches: [(Double, Double, Double)], into folder: TemporaryFolder? = nil,
                          sourceLocation: SourceLocation = #_sourceLocation) async throws {
-    let out = try TemporaryFolder()
+    let out = try folder ?? TemporaryFolder()
     let target = out.url.appendingPathComponent("film.mp4")
     try await export(film, to: target)
     let heard = try #require(try await Heard(target))
@@ -278,13 +278,14 @@ extension OneAtATime.MatchTests {
 
         var none = try Film.preview(of: a)
         try none.apply(.sound(.matched([a.url: nil])))
-        try await expectSound(none, [(0.05, 1.95, camera)])
+        let out = try folderOfItsOwn()
+        try await expectSound(none, [(0.05, 1.95, camera)], into: out)
 
         var failed = try Film.preview(of: a)
         try failed.apply(.sound(.matched([a.url: SoundMatch(recording: wav, measured: .failed("silent"),
                                                            certainty: 1)])))
         #expect(failed.sounds[a.url]?.offset == nil && failed.sounds.used(for: a.url) == nil)
-        try await expectSound(failed, [(0.05, 1.95, camera)])
+        try await expectSound(failed, [(0.05, 1.95, camera)], into: try folderOfItsOwn())
     }
 
     @Test func nothingIsWrittenBesideARecording() async throws {

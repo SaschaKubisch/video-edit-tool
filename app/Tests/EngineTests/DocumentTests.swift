@@ -115,7 +115,7 @@ extension FilmFileTests {
 
         @Test(arguments: ["top", "clips", "segments", "size"])
         func aFileWithAnUnknownFieldIsRefusedAndLeftAsItIs(place: String) async throws {
-            let clips = try TemporaryFolder(), out = try TemporaryFolder()
+            let clips = try TemporaryFolder(), out = try folderOfItsOwn()
             let url = out.url.appendingPathComponent("unknown.videoedit")
             try await save(try await filmWithEveryField(in: clips), to: url)
             var file = try json(url)

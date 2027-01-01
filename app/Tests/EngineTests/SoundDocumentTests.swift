@@ -110,14 +110,15 @@ extension FilmFileTests {
         }
 
         @Test func whatIsSetBeforeTheFirstClipIsSaved() async throws {
-            let (root, _, a, _, wavs) = try await scene()
+            let (_, _, a, _, wavs) = try await scene()
+            let out = try folderOfItsOwn()
             var book = SoundBook()
             try book.apply(.choose(clip: a.url, recording: wavs[2], measured: .seconds(0.5)))
             try book.apply(.type(clip: a.url, offset: 1.25))
             let document = FilmDocument()
             document.looseSounds = book
             #expect(!document.isBlank, "a hand setting is something that could be lost")
-            let url = root.url.appendingPathComponent("empty.videoedit")
+            let url = out.url.appendingPathComponent("empty.videoedit")
             try await document.save(to: url, ofType: FilmDocument.type, for: .saveAsOperation)
 
             let opened = try FilmDocument(contentsOf: url, ofType: FilmDocument.type)

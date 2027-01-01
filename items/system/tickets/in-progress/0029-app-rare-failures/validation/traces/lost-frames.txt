@@ -1,0 +1,19 @@
+Every "left out" line of the one bounded run under load (lost1.log), in order.
+
+The reader left out frames 22 to 22; 1 of 1 came on a second read.
+    test, on purpose: aFrameTheReaderLeftOutIsReadAgainIntoItsPlace
+The reader left out frames 0 to 0; 1 of 1 came on a second read.
+    test, on purpose: aFrameTheReaderLeftOutIsReadAgainIntoItsPlace
+The reader left out frames 47 to 47; 1 of 1 came on a second read.
+    test, on purpose: aFrameTheReaderLeftOutIsReadAgainIntoItsPlace
+The reader left out frames 5 to 6; 2 of 2 came on a second read.
+    test, on purpose: aFrameTheReaderLeftOutIsReadAgainIntoItsPlace
+The reader left out frames 30 to 30; 1 of 1 came on a second read.
+    test, on purpose: aFrameTheReaderLeftOutIsReadAgainIntoItsPlace
+The reader left out frames 22 to 22; 0 of 1 came on a second read.
+    test, on purpose: aFrameThatDoesNotComeTheSecondTimeStopsTheExport leaves frame 22 out of both reads; the export stops
+The reader left out frames 46 to 46; 1 of 1 came on a second read.
+    REAL loss in an ordinary export of the test suite; recovered on the second read
+
+The same run: 490 exports of the temporary repeat loop, 0 failed; 102 tests passed (3 of them that loop).
+The final runs on 0e89a4f logged only the six lines of the tests.
