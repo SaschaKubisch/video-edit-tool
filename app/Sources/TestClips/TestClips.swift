@@ -33,11 +33,15 @@ public enum TestClips {
     /// `frameDuration` gives a rate `fps` cannot name, such as 1001/30000 s. `times` gives
     /// each frame its own time, for a varying frame rate, and then the length is `end`.
     /// With `numbered`, the frame's number stands in the picture (`numberCells`).
+    /// `turn` is the track's transform, as a phone held sideways writes it: the picture is
+    /// stored as it is drawn here. `marked` puts a white square into its top left corner, to
+    /// see which way up it is shown.
     public static func write(to url: URL, frames: Int, width: Int, height: Int, fps: Int,
                              edges: Bool = false, sound: [Double] = [], moving: Bool = false, track: [Float]? = nil,
                              metadata: [String: String] = [:], tagged: Bool = true,
                              frameDuration: CMTime? = nil, times: [CMTime]? = nil, end: CMTime? = nil,
-                             numbered: Bool = false) async throws {
+                             numbered: Bool = false, turn: CGAffineTransform? = nil,
+                             marked: Bool = false) async throws {
         let step = frameDuration ?? CMTime(value: 1, timescale: Int32(fps))
         let frames = times?.count ?? frames
         func time(_ frame: Int) -> CMTime {
@@ -74,6 +78,7 @@ public enum TestClips {
             kCVPixelBufferWidthKey as String: width,
             kCVPixelBufferHeightKey as String: height,
         ])
+        if let turn { input.transform = turn }
         writer.add(input)
         let channels = track == nil ? sound.count : 1
         let samples = channels == 0 ? nil : try soundInput(channels: channels)
@@ -102,6 +107,9 @@ public enum TestClips {
                     let c = edges && (x < width / 16 || x >= width - width / 16) ? edge : rgb
                     p[0] = UInt8(c.z); p[1] = UInt8(c.y); p[2] = UInt8(c.x); p[3] = 255
                 }
+            }
+            if marked {
+                for y in 0..<height / 4 { memset(base + y * row, 255, width / 4 * 4) }
             }
             if moving {
                 let left = frame * 16 % (width - 32)

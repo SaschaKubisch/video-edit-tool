@@ -32,7 +32,7 @@ struct ClipSource: @unchecked Sendable {
     let asset: AVURLAsset
     let picture: AVAssetTrack
     let range: CMTimeRange
-    let size: CGSize
+    let upright: Upright
     /// The camera sound and its time range, when it was asked for and there is one.
     let sound: (track: AVAssetTrack, range: CMTimeRange)?
 }
@@ -44,12 +44,13 @@ typealias ClipLoader = @Sendable (URL, _ withSound: Bool) async throws -> ClipSo
     guard let picture = try await asset.loadTracks(withMediaType: .video).first else {
         throw Failure("\(url.lastPathComponent) has no video.")
     }
-    let (range, size) = try await picture.load(.timeRange, .naturalSize)
+    let (range, natural, preferred) = try await picture.load(.timeRange, .naturalSize, .preferredTransform)
+    let upright = Upright(of: natural, turned: preferred)
     var sound: (AVAssetTrack, CMTimeRange)?
     if withSound, let track = try await asset.loadTracks(withMediaType: .audio).first {
         sound = (track, try await track.load(.timeRange))
     }
-    return ClipSource(asset: asset, picture: picture, range: range, size: size, sound: sound)
+    return ClipSource(asset: asset, picture: picture, range: range, upright: upright, sound: sound)
 }
 
 /// Builds the composition of a film. The clips are only read.
@@ -68,7 +69,7 @@ func composition(for film: Film, looks: LookFiles = .installed, load: ClipLoader
     var audio: [UInt32: AVMutableCompositionTrack] = [:]
     /// Where each segment lies, how its picture goes into the frame, and whether the film's
     /// frames and the clip's pictures are out of step.
-    var fits: [(CMTimeRange, CGAffineTransform, outOfStep: Bool)] = []
+    var fits: [(CMTimeRange, CGAffineTransform, turned: Bool, outOfStep: Bool)] = []
     var needsFit = false
     var frames = 0
     /// The LUTs of each segment; none for a clip that is shown as recorded.
@@ -88,7 +89,8 @@ func composition(for film: Film, looks: LookFiles = .installed, load: ClipLoader
             return (clip, said)
         }
         if let said { kinds[url] = said }
-        let (picture, range, size) = (clip.picture, clip.range, clip.size)
+        let (picture, range) = (clip.picture, clip.range)
+        let size = clip.upright.size, turned = !clip.upright.transform.isIdentity
         let at = film.rate.time(ofFrame: frames)
         let source = CMTimeRange(start: range.start + film.rate.time(ofFrame: segment.start),
                                  duration: film.rate.time(ofFrame: segment.count))
@@ -133,9 +135,10 @@ func composition(for film: Film, looks: LookFiles = .installed, load: ClipLoader
         let uneven = url.pathExtension.lowercased() != "braw"
             && (shortest != own.time(ofFrame: 1) || abs(Double(average) - own.perSecond) > own.perSecond * 0.0001)
         let outOfStep = own != film.rate || segment.clip.variable || uneven
-        needsFit = needsFit || size != frame || outOfStep
-        fits.append((CMTimeRange(start: at, duration: source.duration),
-                     framingTransform(size, in: film.size, segment.framing), outOfStep))
+        needsFit = needsFit || size != frame || turned || outOfStep
+        // The picture is turned upright first and then put into the frame.
+        let transform = clip.upright.transform.concatenating(framingTransform(size, in: film.size, segment.framing))
+        fits.append((CMTimeRange(start: at, duration: source.duration), transform, turned, outOfStep))
         frames += segment.count
     }
 
@@ -150,14 +153,14 @@ func composition(for film: Film, looks: LookFiles = .installed, load: ClipLoader
         result.colorTransferFunction = AVVideoTransferFunction_ITU_R_709_2
         result.colorYCbCrMatrix = AVVideoYCbCrMatrix_ITU_R_709_2
         result.instructions = zip(fits, graded).map { fit, cubes in
-            LookInstruction(fit.0, track: video.trackID, transform: fit.1, cubes: cubes)
+            LookInstruction(fit.0, track: video.trackID, transform: fit.1, turned: fit.turned, cubes: cubes)
         }
         fitting = (result.copy() as! AVVideoComposition)
     } else if needsFit {
         let result = AVMutableVideoComposition()
         result.renderSize = CGSize(width: film.size.width, height: film.size.height)
         result.frameDuration = film.rate.time(ofFrame: 1)
-        result.instructions = fits.map { range, transform, outOfStep in
+        result.instructions = fits.map { range, transform, _, outOfStep in
             let layer = AVMutableVideoCompositionLayerInstruction(assetTrack: video)
             layer.setTransform(transform, at: range.start)
             if outOfStep {

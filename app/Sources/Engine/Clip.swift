@@ -40,8 +40,9 @@ public struct Clip: Equatable, Sendable {
     }
     let audio = try await asset.loadTracks(withMediaType: .audio)
     let playable = try await asset.load(.isPlayable)
-    let (range, minimum, nominal, size, formats, decodable) = try await video.load(
+    let (range, minimum, nominal, natural, formats, decodable) = try await video.load(
         .timeRange, .minFrameDuration, .nominalFrameRate, .naturalSize, .formatDescriptions, .isDecodable)
+    let size = Upright(of: natural, turned: try await video.load(.preferredTransform)).size
     if let format = formats.first, decoderIsTurnedOff(format) {
         throw Failure("The decoder for this video is turned off.")
     }

@@ -166,6 +166,7 @@ extension Smoke.Run {
         var graded = 0
         for segment in film.segments {
             let source = AVAssetImageGenerator(asset: AVURLAsset(url: segment.clip.url))
+            source.appliesPreferredTrackTransform = true
             source.requestedTimeToleranceBefore = .zero
             source.requestedTimeToleranceAfter = .zero
             let middle = segment.count / 2
