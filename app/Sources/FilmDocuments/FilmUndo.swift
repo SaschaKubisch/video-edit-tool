@@ -29,6 +29,7 @@ extension FilmDocument {
         manager.endUndoGrouping()
         if alone { manager.groupsByEvent = true }
         set(after)
+        updateChangeCount(.changeDone)
     }
 
     /// A result of background work: it changes the film and is no step. With `unsaved` false
@@ -82,6 +83,7 @@ extension FilmDocument {
         let now = state
         keep(now, named: name, in: manager)  // while undoing, this is the redo
         set(restored(earlier, now: now))
+        updateChangeCount(manager.isUndoing ? .changeUndone : .changeRedone)
         stepped?()
     }
 

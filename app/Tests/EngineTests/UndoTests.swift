@@ -22,10 +22,6 @@ extension FilmFileTests {
         let a = clipOnPaper("a.mov", frames: 100), b = clipOnPaper("b.mov", frames: 50)
         let wav = URL(fileURLWithPath: "/nowhere/a.wav"), other = URL(fileURLWithPath: "/nowhere/other.wav")
 
-        /// In the app the run loop turns between two actions of the user. NSDocument starts to
-        /// count the changes of its undo manager only once it has turned.
-        private func turn() { RunLoop.main.run(until: Date().addingTimeInterval(0.02)) }
-
         private func add(_ clip: Clip, to document: FilmDocument) throws {
             try document.perform("Add Clip") { state in
                 var film = try Film.adding(clip, to: state.film)
@@ -59,7 +55,6 @@ extension FilmFileTests {
             var names: [String] = []
             func step(_ name: String, _ change: () throws -> Void) rethrows {
                 try change()
-                turn()
                 states.append(document.state)
                 names.append(name)
                 #expect(manager.undoActionName == name)
@@ -191,12 +186,9 @@ extension FilmFileTests {
 
         @Test func matchingAFilmWithoutClipsLeavesNothingToSave() throws {
             let document = FilmDocument()
-            _ = document.undoManager
-            turn()
             try document.note(unsaved: false) { try $0.loose.apply(.matched([a.url: nil])) }
             #expect(document.looseSounds[a.url] != nil && !document.isDocumentEdited)
             try add(a, to: document)
-            turn()
             #expect(document.isDocumentEdited)
             try matching(document, wav)
             document.undoManager?.undo()

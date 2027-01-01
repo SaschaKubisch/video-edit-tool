@@ -23,6 +23,19 @@ public final class FilmDocument: NSDocument {
     public var stepped: (() -> Void)?
     /// The files found in other places since the film was read.
     var moves: [FileMove] = []
+    /// The steps to undo and redo (FilmUndo.swift). NSDocument does not watch this manager:
+    /// it counted its changes a turn of the run loop late, or not at all, and a film was
+    /// then not autosaved. The changes are counted by hand, as before there was undo.
+    private let steps = UndoManager()
+    public override var undoManager: UndoManager? {
+        get { steps }
+        set {}
+    }
+
+    public override init() {
+        super.init()
+        hasUndoManager = false
+    }
 
     public nonisolated override class var autosavesInPlace: Bool { true }
 
