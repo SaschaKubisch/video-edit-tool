@@ -1,4 +1,5 @@
 import AVFoundation
+import Accelerate
 import AppKit
 import Engine
 import VideoToolbox
@@ -159,22 +160,20 @@ extension Smoke.Run {
         let level = likeness(heard, made).1
         var there = 0.0, best = (lag: due, likeness: 0.0)
         if !heard.isEmpty {
-            there = likeness(heard, shifted(made, due)).0
+            let place = Comparison(heard, made)
+            there = place.alike(lag: due)
             // Where else it would fit better: every place up to 10 ms off by its loudest
             // fifth of a second, and the best of those over the whole piece, as the whole
-            // piece at every place takes minutes in a debug build.
+            // piece at every place takes too long.
             let window = 9600
-            let loudest = stride(from: 480, to: max(heard.count - window - 480, 481), by: window).max { a, b in
-                energy(heard, a, window) < energy(heard, b, window)
-            } ?? 0
-            let head = Array(heard.dropFirst(loudest).prefix(window))
+            let loudest = stride(from: 480, to: max(heard.count - window - 480, 481), by: window)
+                .max { place.energy(from: $0, count: window) < place.energy(from: $1, count: window) } ?? 0
             let found = (-480...480).max {
-                likeness(head, Array(shifted(made, $0).dropFirst(loudest).prefix(window))).0
-                    < likeness(head, Array(shifted(made, $1).dropFirst(loudest).prefix(window))).0
+                place.alike(lag: $0, from: loudest, count: window) < place.alike(lag: $1, from: loudest, count: window)
             }!
             best = (due, there)
             for lag in [due - 2, due - 1, due + 1, due + 2, found] {
-                let alike = likeness(heard, shifted(made, lag)).0
+                let alike = place.alike(lag: lag)
                 // A steady tone fits equally well a whole wave away.
                 if alike > best.likeness + 0.001 { best = (lag, alike) }
             }
@@ -185,10 +184,6 @@ extension Smoke.Run {
             + "(best \(String(format: "%.3f", best.likeness)) at \(best.lag)), level source \(level.0) film \(level.1)")
         check(toldSame == told, "\(clip.name): each frame that can be told apart is that of its time")
         check(heard.isEmpty || (abs(due) <= 1 && best.lag == due && there > 0.9), "\(clip.name): the sound of its time")
-    }
-
-    private func energy(_ sound: [Float], _ from: Int, _ count: Int) -> Float {
-        sound.dropFirst(from).prefix(count).reduce(0) { $0 + $1 * $1 }
     }
 
     /// The picture as the file says to show it.
@@ -272,10 +267,6 @@ extension Smoke.Run {
         return all
     }
 
-    private func shifted(_ sound: [Float], _ lag: Int) -> [Float] {
-        lag >= 0 ? Array(sound.dropFirst(lag)) : [Float](repeating: 0, count: -lag) + sound
-    }
-
     /// How alike two sounds are at the same place, 1 for the same, and their levels.
     private func likeness(_ a: [Float], _ b: [Float]) -> (Double, (String, String)) {
         var ab = 0.0, aa = 0.0, bb = 0.0
@@ -287,5 +278,45 @@ extension Smoke.Run {
         let n = Double(max(min(a.count, b.count), 1))
         return (aa > 0 && bb > 0 ? ab / (aa * bb).squareRoot() : 0,
                 (String(format: "%.4f", (aa / n).squareRoot()), String(format: "%.4f", (bb / n).squareRoot())))
+    }
+}
+
+/// Two sounds against each other at any place up to 10 ms apart, with the system's vector
+/// routines: a loop over the samples takes minutes in a debug build.
+private struct Comparison {
+    private static let margin = 512
+    private let heard: [Float]
+    /// With silence before and after it, so that no place falls outside.
+    private let made: [Float]
+
+    init(_ heard: [Float], _ made: [Float]) {
+        self.heard = heard
+        let silence = [Float](repeating: 0, count: Self.margin)
+        self.made = silence + made + silence
+    }
+
+    private static func dot(_ a: [Float], _ i: Int, _ b: [Float], _ j: Int, _ count: Int) -> Double {
+        var sum: Float = 0
+        a.withUnsafeBufferPointer { a in
+            b.withUnsafeBufferPointer { b in
+                vDSP_dotpr(a.baseAddress! + i, 1, b.baseAddress! + j, 1, &sum, vDSP_Length(count))
+            }
+        }
+        return Double(sum)
+    }
+
+    func energy(from: Int, count: Int) -> Double {
+        let count = min(count, heard.count - from)
+        return count > 0 ? Self.dot(heard, from, heard, from, count) : 0
+    }
+
+    /// How alike `heard` from `from` on is to `made` `lag` samples later, 1 for the same.
+    func alike(lag: Int, from: Int = 0, count: Int = .max) -> Double {
+        let count = min(count, heard.count - from, made.count - 2 * Self.margin - lag - from)
+        guard count > 0 else { return 0 }
+        let at = from + lag + Self.margin
+        let ab = Self.dot(heard, from, made, at, count)
+        let both = energy(from: from, count: count) * Self.dot(made, at, made, at, count)
+        return both > 0 ? ab / both.squareRoot() : 0
     }
 }
