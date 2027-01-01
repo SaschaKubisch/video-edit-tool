@@ -13,6 +13,9 @@ struct ViewerPane: View {
             if viewer.state == .ready {
                 Transport(viewer: viewer, add: add)
             }
+            if let film = viewer.film, let segment = model.framingSubject {
+                PictureBar(model: model, film: film, segment: segment)
+            }
             if let clip = model.colourSubject { ColourBar(model: model, clip: clip) }
             if let clip = model.selected?.clip { SoundBar(model: model, clip: clip).id(clip.url) }
         }

@@ -157,6 +157,20 @@ extension AppModel {
              : .trim(segment.id, start: segment.start, count: before))
     }
 
+    /// How the picture of one clip of the timeline goes into the frame.
+    func setFraming(_ framing: Framing, of id: SegmentID) {
+        guard film?.segment(id)?.framing != framing else { return }
+        showFilm()
+        edit("Set Picture", .framing(id, framing))
+    }
+
+    /// The clip of the timeline the picture setting is about: the selected one, else the one
+    /// on screen. None while the viewer shows a clip of the list.
+    var framingSubject: Segment? {
+        guard viewer.film != nil, let film else { return nil }
+        return selectedSegment.flatMap { film.segment($0) } ?? film.placement(at: playhead)?.segment
+    }
+
     func deleteSelected() {
         guard let selectedSegment else { return }
         showFilm()

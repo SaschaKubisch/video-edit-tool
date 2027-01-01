@@ -54,6 +54,11 @@ struct ClipRow: View {
             Text(entry.name).font(.system(size: 13)).lineLimit(1).truncationMode(.middle)
             if let clip = entry.clip {
                 Text(details(clip)).font(.system(size: 11)).foregroundStyle(Theme.secondary).monospacedDigit()
+                if clip.variable {
+                    Text("Variable frame rate: each picture is shown at its own time")
+                        .font(.system(size: 11)).foregroundStyle(Theme.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             } else {
                 Text(entry.reason ?? "").font(.system(size: 11)).foregroundStyle(Theme.error).lineLimit(3)
             }
@@ -63,7 +68,7 @@ struct ClipRow: View {
     }
 
     private func details(_ clip: Clip) -> String {
-        "\(clip.rate.timecode(ofFrame: clip.frameCount))  \u{00B7}  \(clip.width)x\(clip.height)  \u{00B7}  \(framesPerSecond(clip.rate))"
+        "\(clip.rate.timecode(ofFrame: clip.frameCount))  \u{00B7}  \(clip.width)x\(clip.height)  \u{00B7}  \(clip.variable ? "up to " : "")\(framesPerSecond(clip.rate))"
     }
 }
 
