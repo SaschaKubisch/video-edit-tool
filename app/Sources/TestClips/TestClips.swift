@@ -27,21 +27,34 @@ public enum TestClips {
     /// (0 to 1) per channel: each channel holds a tone of 480 Hz at 48 kHz, linear PCM.
     /// With `moving`, a white bar also moves across, so that no two frames look alike.
     /// `track` gives the samples of one channel at 48 kHz instead of the tones.
+    /// `metadata` are `mdta` keys of the movie, as a camera writes them. Without `tagged`
+    /// the video names no colour space.
     public static func write(to url: URL, frames: Int, width: Int, height: Int, fps: Int,
-                             edges: Bool = false, sound: [Double] = [], moving: Bool = false, track: [Float]? = nil) async throws {
+                             edges: Bool = false, sound: [Double] = [], moving: Bool = false, track: [Float]? = nil,
+                             metadata: [String: String] = [:], tagged: Bool = true) async throws {
         try? FileManager.default.removeItem(at: url)
         let mp4 = url.pathExtension.lowercased() == "mp4"
         let writer = try AVAssetWriter(outputURL: url, fileType: mp4 ? .mp4 : .mov)
-        let input = AVAssetWriterInput(mediaType: .video, outputSettings: [
+        var settings: [String: Any] = [
             AVVideoCodecKey: mp4 ? AVVideoCodecType.h264 : AVVideoCodecType.proRes422,
             AVVideoWidthKey: width,
             AVVideoHeightKey: height,
-            AVVideoColorPropertiesKey: [
+        ]
+        if tagged {
+            settings[AVVideoColorPropertiesKey] = [
                 AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2,
                 AVVideoTransferFunctionKey: AVVideoTransferFunction_ITU_R_709_2,
                 AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2,
-            ],
-        ])
+            ]
+        }
+        let input = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
+        writer.metadata = metadata.sorted { $0.key < $1.key }.map { key, value in
+            let item = AVMutableMetadataItem()
+            item.keySpace = .quickTimeMetadata
+            item.key = key as NSString
+            item.value = value as NSString
+            return item
+        }
         let adaptor = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: [
             kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
             kCVPixelBufferWidthKey as String: width,
@@ -80,9 +93,11 @@ public enum TestClips {
                 for y in 0..<height { memset(base + y * row + left * 4, 255, 32 * 4) }
             }
             CVPixelBufferUnlockBaseAddress(buffer, [])
-            CVBufferSetAttachment(buffer, kCVImageBufferColorPrimariesKey, kCVImageBufferColorPrimaries_ITU_R_709_2, .shouldPropagate)
-            CVBufferSetAttachment(buffer, kCVImageBufferTransferFunctionKey, kCVImageBufferTransferFunction_ITU_R_709_2, .shouldPropagate)
-            CVBufferSetAttachment(buffer, kCVImageBufferYCbCrMatrixKey, kCVImageBufferYCbCrMatrix_ITU_R_709_2, .shouldPropagate)
+            if tagged {
+                CVBufferSetAttachment(buffer, kCVImageBufferColorPrimariesKey, kCVImageBufferColorPrimaries_ITU_R_709_2, .shouldPropagate)
+                CVBufferSetAttachment(buffer, kCVImageBufferTransferFunctionKey, kCVImageBufferTransferFunction_ITU_R_709_2, .shouldPropagate)
+                CVBufferSetAttachment(buffer, kCVImageBufferYCbCrMatrixKey, kCVImageBufferYCbCrMatrix_ITU_R_709_2, .shouldPropagate)
+            }
             guard adaptor.append(buffer, withPresentationTime: CMTime(value: Int64(frame), timescale: Int32(fps))) else {
                 throw writer.error ?? Failed(what: "cannot append frame \(frame)")
             }
