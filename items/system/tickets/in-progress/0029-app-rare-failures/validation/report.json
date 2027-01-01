@@ -4,13 +4,13 @@
  "spec": "context/swift-app.md",
  "branch": "feat/0029-app-rare-failures",
  "started": "2026-12-30T05:59:13Z",
- "ended": "2027-01-01T12:06:03Z",
+ "ended": "2027-01-01T12:06:34Z",
  "ended_by": "completion conditions passed",
  "verdict": {
   "builder": "ready_with_notes",
   "reasons": [
    "Original C046 failure not shown to be the one reproduced",
-   "Playback smoothness with the kept player view not measured"
+   "Step 5 ran fewer repeats than step 3; playback smoothness not measured"
   ],
   "judge": null
  },
@@ -34,7 +34,7 @@
   },
   {
    "n": 5,
-   "summary": "3782 opens, 0 failed; 1810 exports, 0 failed. One real lost frame (46) recovered; six other log lines came from tests"
+   "summary": "Partly done, fewer runs than step 3: 3782 opens, 0 failed; 1810 exports, 0 failed. One real lost frame (46) recovered; six other log lines came from tests"
   },
   {
    "n": 6,
@@ -165,6 +165,10 @@
   }
  ],
  "not_tested": [
+  {
+   "what": "Step 5 in full",
+   "reason": "After the fix 1810 exports and 3782 opens, against about 5600 and 9699 before, under varying load"
+  },
   {
    "what": "Original C046 failure",
    "reason": "Its code was not kept; the system log of that run holds no matching line"
