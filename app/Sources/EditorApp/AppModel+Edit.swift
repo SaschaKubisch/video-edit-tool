@@ -47,7 +47,10 @@ extension AppModel {
     func readDocument() {
         guard let document else { return }
         if film != document.film { film = document.film }
-        if film == nil { setLooseSounds(document.looseSounds) }
+        if film == nil {
+            setLooseSounds(document.looseSounds)
+            setLooseColour(document.looseColour)
+        }
         readUndoTitles()
     }
 
@@ -62,6 +65,7 @@ extension AppModel {
         timelineNotice = nil
         filmEdited(from: old)
         soundChanged()
+        colourChanged()
     }
 
     /// Undo for a text field that is being typed into, else for the film.
@@ -76,7 +80,8 @@ extension AppModel {
 
     /// The viewer goes on from the picture it showed, and keeps playing.
     private func filmEdited(from old: Film?) {
-        guard old?.segments != film?.segments || old?.size != film?.size else { return }
+        guard old?.segments != film?.segments || old?.size != film?.size || old?.colour != film?.colour
+        else { return }
         drag = nil
         if let selectedSegment, film?.segment(selectedSegment) == nil { self.selectedSegment = nil }
         let shown = viewer.film != nil

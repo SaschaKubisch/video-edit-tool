@@ -100,6 +100,7 @@ extension Smoke.Run {
             try film.apply(.append(clip, start: start, count: second))
             print("smoke:        \(clip.name) \(clip.width)x\(clip.height), frames \(start) to \(start + second)")
         }
+        try model.useCheckLook(&film)
         model.useForCheck(film)
         for size in [FrameSize(width: 3840, height: 2160), FrameSize(width: 4096, height: 2160)] {
             let export = ExportModel(model: model)

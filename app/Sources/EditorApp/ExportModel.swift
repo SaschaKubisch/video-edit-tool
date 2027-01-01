@@ -61,6 +61,17 @@ final class ExportModel: Identifiable {
         return refusal(for: target, of: film, protecting: protected)
     }
 
+    /// Said before an export: clips nobody has said anything about go out as recorded.
+    var colourNote: String? {
+        guard let film else { return nil }
+        let unknown = film.clips.filter {
+            film.colour.chosen[$0.url] == nil && model.gamma(of: $0.url)?.kind == .unknown
+        }
+        guard !unknown.isEmpty else { return nil }
+        let names = unknown.map(\.name).joined(separator: ", ")
+        return "Colour unknown, exported as recorded: \(names)."
+    }
+
     var replaces: Bool { FileManager.default.fileExists(atPath: target.path) }
 
     private var protected: [URL] { model.folder.url.map { [$0] } ?? [] }

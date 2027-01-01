@@ -78,6 +78,7 @@ extension Smoke.Run {
                 try film.apply(.append(clip, start: start, count: count))
                 used[clip.url] = start + count
             }
+            try model.useCheckLook(&film)
             let cuts = film.placements.dropFirst().map(\.start)
 
             if environment["VE_COMPARE"] != nil {
@@ -102,7 +103,7 @@ extension Smoke.Run {
             # Playback measurement
 
             \(Date().formatted(.iso8601)), \(framesPerSecond(rate)), window \(Int(window?.frame.width ?? 0))x\(Int(window?.frame.height ?? 0)) points, \
-            picture area \(viewer) pixels, screen \(screen?.maximumFramesPerSecond ?? 0) Hz, film 3840x2160, sound muted.
+            picture area \(viewer) pixels, screen \(screen?.maximumFramesPerSecond ?? 0) Hz, film 3840x2160, look \(environment["VE_LOOK"] ?? "gen5"), sound muted.
 
             | what | clips | start-up | frames due | dropped | late | at start / cuts / elsewhere | worst delay | pictures on screen | longest on screen | held too long | load average |
             |---|---|---|---|---|---|---|---|---|---|---|---|

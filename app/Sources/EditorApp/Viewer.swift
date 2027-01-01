@@ -23,6 +23,8 @@ final class Viewer {
     private(set) var failureDetail: String?
     /// The recording a single clip plays with, nil for its camera sound.
     @ObservationIgnored private(set) var sound: UsedSound?
+    /// The looks a single clip is shown with.
+    @ObservationIgnored private(set) var colour = FilmColour()
     @ObservationIgnored let player = AVPlayer()
     /// The size of the picture area in pixels; the film is rendered no larger than this.
     @ObservationIgnored var viewSize: CGSize? {
@@ -52,11 +54,12 @@ final class Viewer {
         if !seeking, state == .ready { frame = min(max(rate.frame(at: time), 0), max(frameCount - 1, 0)) }
     }
 
-    func show(_ clip: Clip?, sounds: SoundBook = SoundBook(), at frame: Int = 0) {
+    func show(_ clip: Clip?, sounds: SoundBook = SoundBook(), colour: FilmColour = FilmColour(), at frame: Int = 0) {
         reset()
         guard let clip else { return }
         sound = sounds.used(for: clip.url)
-        load(at: frame) { try await Self.composed(Film.preview(of: clip, sounds: sounds)) }
+        self.colour = colour
+        load(at: frame) { try await Self.composed(Film.preview(of: clip, sounds: sounds, colour: colour)) }
     }
 
     func show(film: Film, at frame: Int) {

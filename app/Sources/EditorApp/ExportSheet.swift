@@ -39,6 +39,10 @@ struct ExportSheet: View {
                 }
             }
             .disabled(export.running)
+            if let note = export.colourNote {
+                Text(note).font(.system(size: 11)).padding(Theme.space).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Theme.warning).fixedSize(horizontal: false, vertical: true)
+            }
             status.frame(maxWidth: .infinity, minHeight: 36, alignment: .topLeading)
             HStack {
                 Spacer()
