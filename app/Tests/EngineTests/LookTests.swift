@@ -384,3 +384,19 @@ private func have(_ path: String) -> Bool { FileManager.default.fileExists(atPat
         }
     }
 }
+
+@Test func aLUTOfYourOwnThatCannotBeUsedSaysWhatToDo() throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("lut-words-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    func reason(_ file: URL) -> String {
+        do { _ = try creativeCube(file); return "" } catch { return "\(error)" }
+    }
+    let gone = reason(folder.appendingPathComponent("gone.cube"))
+    #expect(gone.contains("is missing. Choose the file again or remove the LUT."), "\(gone)")
+    #expect(!gone.contains("Resolve"), "\(gone)")
+    let movie = folder.appendingPathComponent("movie.cube")
+    try Data([0xff, 0xfe, 0x00, 0xd8, 0x80]).write(to: movie)
+    let binary = reason(movie)
+    #expect(binary.hasSuffix("is not a text file, so it is no .cube LUT."), "\(binary)")
+}

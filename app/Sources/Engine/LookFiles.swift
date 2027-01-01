@@ -42,7 +42,8 @@ public struct LookFiles: Sendable {
 
 /// A `.cube` file of the user's, read or refused with the reason.
 public func creativeCube(_ file: URL) throws -> Cube {
-    try Cubes.shared.read(file, as: "cube", what: "The LUT \(file.lastPathComponent)") { try Cube(cube: $0) }
+    try Cubes.shared.read(file, as: "cube", what: "The LUT \(file.lastPathComponent)",
+                          whenMissing: "Choose the file again or remove the LUT.") { try Cube(cube: $0) }
 }
 
 /// LUTs that were read, by file, so that a film of many clips reads each once. A changed file
@@ -52,20 +53,24 @@ private final class Cubes: @unchecked Sendable {
     private let lock = NSLock()
     private var read: [String: Cube] = [:]
 
-    func read(_ file: URL, as kind: String, what: String, _ make: (String) throws -> Cube) throws -> Cube {
+    func read(_ file: URL, as kind: String, what: String,
+              whenMissing: String = "Install DaVinci Resolve, or choose another look.",
+              _ make: (String) throws -> Cube) throws -> Cube {
         guard let values = try? file.resolvingSymlinksInPath()
             .resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey]), let size = values.fileSize
         else {
-            throw Failure("\(what) cannot be used: \(file.path) is missing. "
-                + "Install DaVinci Resolve, or choose another look.")
+            throw Failure("\(what) cannot be used: \(file.path) is missing. \(whenMissing)")
         }
         // A 65-point cube is 10 MB of text; far more is not a LUT.
         guard size < 100_000_000 else { throw Failure("\(what) cannot be used: \(file.path) is too large.") }
         let key = "\(kind) \(file.path) \(size) \(values.contentModificationDate?.timeIntervalSince1970 ?? 0)"
         return try lock.withLock {
             if let cube = read[key] { return cube }
+            guard let text = try? String(contentsOf: file, encoding: .utf8) else {
+                throw Failure("\(what) cannot be used: \(file.path) is not a text file, so it is no .cube LUT.")
+            }
             do {
-                let cube = try make(String(contentsOf: file, encoding: .utf8))
+                let cube = try make(text)
                 read[key] = cube
                 return cube
             } catch {
