@@ -63,6 +63,11 @@ enum Smoke {
             case "mixed":
                 guard let out = environment["VE_OUT"] else { throw Failure("VE_OUT is not set") }
                 try await run.mixed(folder: URL(fileURLWithPath: folder), out: URL(fileURLWithPath: out))
+            case "mixedreal":
+                guard let out = environment["VE_OUT"], let other = environment["VE_OTHER"],
+                      let screen = environment["VE_SCREEN"] else { throw Failure("VE_OUT, VE_OTHER or VE_SCREEN is not set") }
+                try await run.mixedReal(braw: URL(fileURLWithPath: folder), other: URL(fileURLWithPath: other),
+                                        screen: URL(fileURLWithPath: screen), out: URL(fileURLWithPath: out))
             case "colours":
                 try await run.colourStates(folder: URL(fileURLWithPath: folder))
             case "crash":

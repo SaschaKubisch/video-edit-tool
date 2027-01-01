@@ -140,7 +140,7 @@ extension Smoke.Run {
         try await Task.sleep(for: .seconds(1))
     }
 
-    private mutating func measure(_ what: String, _ clips: String, film: Film, cuts: [Int], scaled: Bool)
+    mutating func measure(_ what: String, _ clips: String, film: Film, cuts: [Int], scaled: Bool)
         async throws -> String
     {
         model.viewer.show(film: film, at: 0)
@@ -202,7 +202,7 @@ extension Smoke.Run {
 
     /// Jumps while playing: how long until the picture at the new place, and how the second
     /// after it plays.
-    private mutating func jumps(_ clips: String, film: Film) async throws -> String {
+    mutating func jumps(_ clips: String, film: Film) async throws -> String {
         model.viewer.show(film: film, at: 0)
         try await ready(clips)
         let viewer = model.viewer

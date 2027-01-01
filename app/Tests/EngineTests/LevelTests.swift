@@ -493,7 +493,7 @@ struct LevelTests {
 }
 
 /// Collects what the taps hand on and adds the tracks up.
-private final class Heard2: Sendable {
+final class Heard2: Sendable {
     private struct Sound {
         var left: [[Float]], right: [[Float]]
         var seen: [Bool]

@@ -21,6 +21,7 @@ BRAW_CLIPS=FOLDER app/scripts/check-real.sh export     # export a few seconds of
 BRAW_CLIPS=FOLDER app/scripts/check-real.sh match      # match the sound of real clips
 BRAW_CLIPS=FOLDER app/scripts/check-real.sh colour     # compare colours with the Python tool
 BRAW_CLIPS=FOLDER app/scripts/check-real.sh loudness   # export real clips and measure the file
+BRAW_CLIPS=A MIXED_CLIPS=B app/scripts/check-real.sh mixed  # camera and phone clips on one film
 ```
 
 `smoke.sh edit` sends mouse and keys, so it needs an unlocked screen and the front: it waits
@@ -78,6 +79,17 @@ is left. Where a segment says `start` and `count`, these are frames at the film'
 every clip. So all positions, cuts and snapping are whole numbers, and the parts of a split
 show the same pictures as the clip did before.
 
+**A phone's clips.** They are 30 a second in steps that are a little uneven (19, 20 and 21 six
+hundredths of a second). Their rate is taken from the average over the file, not from the
+shortest step, and each film frame is fitted to the picture of its time.
+
+**Rotation.** A clip is shown the way its file says (the video track's transform; a phone writes
+it instead of turning its pixels). Its width and height are those of the upright picture: a
+clip filmed upright is 2160 x 3840, and with nothing chosen it stands in a 16:9 film with
+black beside it. A mirrored or slanted transform, which no camera here writes, is applied as
+it is. A film saved before this with a quarter-turned clip records the size as stored: the app
+then lists the clip as having another picture size and does not take it.
+
 **Size.** The rule is written once, in `Framing.swift`. With nothing chosen nothing is enlarged:
 a larger picture is reduced until all of it is seen, a smaller one keeps its own size with black
 around it (3440 x 1440 in 3840 x 2160 has black on all four sides). A 4096 x 2160 clip in a 16:9
@@ -88,7 +100,9 @@ is one step to undo, is saved, and both parts of a split keep it. Before this, a
 than the film was enlarged to fit; a film saved then opens with such clips at their own size.
 
 **Sound and colour.** A screen recording plays its own sound unless a recording is paired with
-it or chosen for it. It is not camera log, so it gets no look.
+it or chosen for it. It is not camera log, so it gets no look. At 29.97 a film frame begins
+between two samples (every 1601.6 at 48 kHz); each piece's sound is placed at the nearest
+sample, so at most half a sample from its place.
 
 **Varying frame rate.** macOS screen recordings often have one. The app reads the time of each
 picture from the file's index (not for `.braw`). Where the pictures do not follow one step, the
@@ -304,6 +318,9 @@ starting ones, so it sounds different from before.
 - H.264 at about 45 Mbit/s and stereo AAC at 256 kbit/s in an MP4, at the film's size
   (3840 x 2160, or 4096 x 2160) and frame rate.
 - Each clip goes into the frame as its picture setting says (above), as in the viewer.
+- Clips with other numbers of channels, as a mono screen recording beside a stereo clip, each
+  keep their own: the composition has one sound track for each number, and a second one of it
+  where two scenes of that number sound at once.
 - Camera sound of any channel count becomes stereo: the odd channels (1, 3, ...) go left,
   the even ones right, added up. One channel goes to both sides. The levels above are applied
   to that, and the sum is held within full scale.

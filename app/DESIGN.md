@@ -95,6 +95,8 @@ timeline, else the clip on screen. It is not there while the viewer shows a clip
 which is always shown in its own size. A clip of a varying frame rate says so on a further line
 of its row in the clip list.
 
+A clip is shown the way its file says, upright, and the clip list names the upright size.
+
 ## Sound levels
 
 With the film in the viewer, one row under the picture setting, closed at first: "Sound Levels"

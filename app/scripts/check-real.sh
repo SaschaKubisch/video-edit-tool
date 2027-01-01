@@ -1,5 +1,9 @@
 #!/bin/sh
-# Runs the app on real recordings:  BRAW_CLIPS=FOLDER app/scripts/check-real.sh open|playback|export|match|colour
+# Runs the app on real recordings:  BRAW_CLIPS=FOLDER app/scripts/check-real.sh open|playback|export|match|colour|mixed
+# mixed also needs MIXED_CLIPS, a folder with clips of other rates (a phone's, an export). It
+# puts them, two .braw clips and a generated screen recording on one film, says what each was
+# read as, compares every exported film frame with the source picture of its time and counts
+# the frames of playback. Nothing of the clips is stored.
 # colour reads the gamma of every .braw of the folder, draws one frame of three clips and
 # compares them with the Python tool's picture (colour-compare.py). It needs the Python
 # tool's environment (VE_PYTHON, else .venv of the checkout) and exits 2 without it.
@@ -30,7 +34,8 @@ case "$mode" in
     match) patience=1800; LIMIT=${LIMIT:-0} ;;
     colour) patience=900 ;;
     loudness) patience=1800 ;;
-    *) echo "usage: check-real.sh open|playback|export|match|colour|loudness"; exit 64 ;;
+    mixed) patience=1800 ;;
+    *) echo "usage: check-real.sh open|playback|export|match|colour|loudness|mixed"; exit 64 ;;
 esac
 if [ -z "${BRAW_CLIPS:-}" ] || [ ! -d "${BRAW_CLIPS:-}" ]; then
     echo "check-real: the drive is missing. Set BRAW_CLIPS to a folder of real clips (now: '${BRAW_CLIPS:-}')." >&2
@@ -41,6 +46,14 @@ if [ "$mode" = loudness ] && ! command -v ffmpeg >/dev/null; then
     exit 2
 fi
 clips=$(cd "$BRAW_CLIPS" && pwd)
+other=
+if [ "$mode" = mixed ]; then
+    if [ ! -d "${MIXED_CLIPS:-}" ]; then
+        echo "check-real: the drive is missing. Set MIXED_CLIPS to a folder of phone or other clips (now: '${MIXED_CLIPS:-}')." >&2
+        exit 2
+    fi
+    other=$(cd "$MIXED_CLIPS" && pwd)
+fi
 cd "$(dirname "$0")/.."
 if [ "$mode" = colour ]; then
     # A worktree has no environment of its own: the one of the main checkout serves.
@@ -54,12 +67,21 @@ if [ "$mode" = colour ]; then
 fi
 export APP=.build/smoke/VideoEdit.app BUNDLE_ID=local.video-edit.smoke
 ./scripts/build-app.sh
-listing() { ls -ldT "$clips" && ls -laT "$clips"; }
+listing() { for d in "$clips" ${other:+"$other"}; do ls -ldT "$d" && ls -laT "$d"; done; }
 before=$(listing)
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 status=0
-VE_SMOKE="$mode" VE_FOLDER="$clips" VE_OUT="$out" VE_LIMIT="${LIMIT:-8}" VE_TIMEOUT="$patience" \
+smoke=$mode
+if [ "$mode" = mixed ]; then
+    smoke=mixedreal
+    mkdir "$out/screen" "$out/export"
+    swift run make-clips "$out/screen" screen
+    export VE_OTHER="$other" VE_SCREEN="$out/screen"
+fi
+to=$out
+[ "$mode" != mixed ] || to=$out/export
+VE_SMOKE="$smoke" VE_FOLDER="$clips" VE_OUT="$to" VE_LIMIT="${LIMIT:-8}" VE_TIMEOUT="$patience" \
     VE_REPORT="${PLAYBACK_REPORT:-$PWD/.build/playback-report.md}" \
     "$APP/Contents/MacOS/VideoEdit" -ApplePersistenceIgnoreState YES || status=$?
 if [ "$mode" = colour ] && [ "$status" -eq 0 ]; then
@@ -90,7 +112,7 @@ if [ "$mode" = loudness ] && [ "$status" -eq 0 ]; then
         if (i - expected > 0.7 || expected - i > 0.7) { print "check-real: FAILED, not what the app expected"; bad = 1 }
         exit bad }' || status=1
 fi
-[ "$(listing)" = "$before" ] || { echo "check-real: FAILED, the listing of $clips changed"; exit 1; }
-echo "check-real: the listing of the folder is unchanged"
+[ "$(listing)" = "$before" ] || { echo "check-real: FAILED, the listing of $clips ${other:-} changed"; exit 1; }
+echo "check-real: the listing of the folders is unchanged"
 [ "$status" -eq 0 ] || { echo "check-real: FAILED (exit $status)"; exit 1; }
 echo "check-real: OK"

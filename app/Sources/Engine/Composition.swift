@@ -38,7 +38,7 @@ struct ClipSource: @unchecked Sendable {
     let asset: AVURLAsset
     let picture: AVAssetTrack
     let range: CMTimeRange
-    let size: CGSize
+    let upright: Upright
     /// The camera sound and its time range, when it was asked for and there is one.
     let sound: (track: AVAssetTrack, range: CMTimeRange)?
 }
@@ -50,12 +50,13 @@ typealias ClipLoader = @Sendable (URL, _ withSound: Bool) async throws -> ClipSo
     guard let picture = try await asset.loadTracks(withMediaType: .video).first else {
         throw Failure("\(url.lastPathComponent) has no video.")
     }
-    let (range, size) = try await picture.load(.timeRange, .naturalSize)
+    let (range, natural, preferred) = try await picture.load(.timeRange, .naturalSize, .preferredTransform)
+    let upright = Upright(of: natural, turned: preferred)
     var sound: (AVAssetTrack, CMTimeRange)?
     if withSound, let track = try await asset.loadTracks(withMediaType: .audio).first {
         sound = (track, try await track.load(.timeRange))
     }
-    return ClipSource(asset: asset, picture: picture, range: range, size: size, sound: sound)
+    return ClipSource(asset: asset, picture: picture, range: range, upright: upright, sound: sound)
 }
 
 /// Builds the composition of a film. The clips are only read.
@@ -69,10 +70,10 @@ func composition(for film: Film, looks: LookFiles = .installed, load: ClipLoader
     guard let video = composition.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid)
     else { throw Failure("Cannot add a video track.") }
     /// What each segment sounds from, for the scenes below.
-    var heard: [(asset: AVURLAsset?, track: AVAssetTrack, sound: SceneSound)?] = []
+    var heard: [(asset: AVURLAsset?, source: SoundSource)?] = []
     /// Where each segment lies, how its picture goes into the frame, and whether the film's
     /// frames and the clip's pictures are out of step.
-    var fits: [(CMTimeRange, CGAffineTransform, outOfStep: Bool)] = []
+    var fits: [(CMTimeRange, CGAffineTransform, turned: Bool, outOfStep: Bool)] = []
     var needsFit = false
     var frames = 0
     /// The LUTs of each segment; none for a clip that is shown as recorded.
@@ -92,7 +93,8 @@ func composition(for film: Film, looks: LookFiles = .installed, load: ClipLoader
             return (clip, said)
         }
         if let said { kinds[url] = said }
-        let (picture, range, size) = (clip.picture, clip.range, clip.size)
+        let (picture, range) = (clip.picture, clip.range)
+        let size = clip.upright.size, turned = !clip.upright.transform.isIdentity
         let at = film.rate.time(ofFrame: frames)
         let source = CMTimeRange(start: range.start + film.rate.time(ofFrame: segment.start),
                                  duration: film.rate.time(ofFrame: segment.count))
@@ -106,11 +108,11 @@ func composition(for film: Film, looks: LookFiles = .installed, load: ClipLoader
             // The recording takes the place of the camera sound.
             let (recording, track, whole) = try await recordingSource(used, of: segment.clip,
                                                                       bytes: film.sounds.bytes[used.recording])
-            let from = whole.start.seconds + film.rate.time(ofFrame: segment.start).seconds + used.offset
-            heard.append((recording, track, SceneSound(url: used.recording, material: seconds(whole), start: from)))
+            let from = whole.start + film.rate.time(ofFrame: segment.start)
+                + CMTime(seconds: used.offset, preferredTimescale: 96000)
+            heard.append((recording, try await SoundSource(track, of: used.recording, range: whole, from: from)))
         } else if let sound = clip.sound {
-            heard.append((clip.asset, sound.track,
-                          SceneSound(url: url, material: seconds(sound.range), start: source.start.seconds)))
+            heard.append((clip.asset, try await SoundSource(sound.track, of: url, range: sound.range, from: source.start)))
         } else {
             heard.append(nil)
         }
@@ -125,13 +127,20 @@ func composition(for film: Film, looks: LookFiles = .installed, load: ClipLoader
         }
 
         let frame = CGSize(width: film.size.width, height: film.size.height)
-        let outOfStep = segment.clip.rate != film.rate || segment.clip.variable
-        needsFit = needsFit || size != frame || outOfStep
-        fits.append((CMTimeRange(start: at, duration: source.duration),
-                     framingTransform(size, in: film.size, segment.framing), outOfStep))
+        // A phone's pictures are not quite at its own rate either: in steps of 19, 20 and 21
+        // six hundredths of a second, some come after their frame. Blackmagic RAW has one
+        // step, which it may name rounded.
+        let (shortest, average) = try await picture.load(.minFrameDuration, .nominalFrameRate)
+        let own = segment.clip.rate
+        let uneven = url.pathExtension.lowercased() != "braw"
+            && (shortest != own.time(ofFrame: 1) || abs(Double(average) - own.perSecond) > own.perSecond * 0.0001)
+        let outOfStep = own != film.rate || segment.clip.variable || uneven
+        needsFit = needsFit || size != frame || turned || outOfStep
+        // The picture is turned upright first and then put into the frame.
+        let transform = clip.upright.transform.concatenating(framingTransform(size, in: film.size, segment.framing))
+        fits.append((CMTimeRange(start: at, duration: source.duration), transform, turned, outOfStep))
         frames += segment.count
     }
-
     var fitting: AVVideoComposition?
     if luts != nil {
         // A composition has one compositor, so every segment goes through it.
@@ -143,14 +152,14 @@ func composition(for film: Film, looks: LookFiles = .installed, load: ClipLoader
         result.colorTransferFunction = AVVideoTransferFunction_ITU_R_709_2
         result.colorYCbCrMatrix = AVVideoYCbCrMatrix_ITU_R_709_2
         result.instructions = zip(fits, graded).map { fit, cubes in
-            LookInstruction(fit.0, track: video.trackID, transform: fit.1, cubes: cubes)
+            LookInstruction(fit.0, track: video.trackID, transform: fit.1, turned: fit.turned, cubes: cubes)
         }
         fitting = (result.copy() as! AVVideoComposition)
     } else if needsFit {
         let result = AVMutableVideoComposition()
         result.renderSize = CGSize(width: film.size.width, height: film.size.height)
         result.frameDuration = film.rate.time(ofFrame: 1)
-        result.instructions = fits.map { range, transform, outOfStep in
+        result.instructions = fits.map { range, transform, _, outOfStep in
             let layer = AVMutableVideoCompositionLayerInstruction(assetTrack: video)
             layer.setTransform(transform, at: range.start)
             if outOfStep {
@@ -169,23 +178,43 @@ func composition(for film: Film, looks: LookFiles = .installed, load: ClipLoader
         }
         fitting = (result.copy() as! AVVideoComposition)
     }
-    let plan = try insertSound(of: film, from: heard.map { $0.map { ($0.track, $0.sound) } }, into: composition)
+    let plan = try insertSound(of: film, from: heard.map { $0?.source }, into: composition)
     // A track does not keep its asset alive.
     withExtendedLifetime(heard) {}
     return FilmComposition(composition: composition.copy() as! AVComposition, videoComposition: fitting,
                            duration: film.rate.time(ofFrame: frames), sound: plan)
 }
 
-private func seconds(_ range: CMTimeRange) -> ClosedRange<Double> { range.start.seconds...max(range.end, range.start).seconds }
+/// The sound a segment plays: its track, and in the file's own exact times the track's range
+/// and the time that belongs to the segment's first picture. A `Double` does not hold the
+/// times of 29.97 frames, and a sample can then round to the wrong side.
+private struct SoundSource {
+    let track: AVAssetTrack
+    let channels: UInt32
+    let range: CMTimeRange
+    let from: CMTime
+    /// The same for the plan and the meter.
+    let scene: SceneSound
+
+    init(_ track: AVAssetTrack, of url: URL, range: CMTimeRange, from: CMTime) async throws {
+        (self.track, self.range, self.from) = (track, range, from)
+        channels = try await track.load(.formatDescriptions).first?.audioStreamBasicDescription?.mChannelsPerFrame ?? 0
+        scene = SceneSound(url: url, material: range.start.seconds...max(range.end, range.start).seconds,
+                           start: from.seconds)
+    }
+}
 
 /// Whether the segment at `index` goes on where the one before it stops, in the same file.
 private func continues(_ film: Film, _ index: Int) -> Bool {
     index > 0 && film.continues(film.segments[index].id)
 }
 
-/// Puts each scene's sound on the composition, with what it gives to its crossfades, on a
-/// second track where two sound at once.
-private func insertSound(of film: Film, from heard: [(track: AVAssetTrack, sound: SceneSound)?],
+/// Puts each scene's sound on the composition, with what it gives to its crossfades.
+///
+/// A composition track for each number of channels, and a second one of it where two such
+/// scenes sound at once. A track takes the channels of what is put into it first: one channel
+/// after two was heard on the left only, and what came after one channel lost all but its first.
+private func insertSound(of film: Film, from heard: [SoundSource?],
                          into composition: AVMutableComposition) throws -> SoundPlan {
     func sample(ofFrame frame: Int) -> Int64 {
         CMTimeConvertScale(film.rate.time(ofFrame: frame), timescale: CMTimeScale(soundRate),
@@ -200,7 +229,7 @@ private func insertSound(of film: Film, from heard: [(track: AVAssetTrack, sound
                                              crossfade: last.crossfade, sound: last.sound)
         } else {
             scenes.append(Scene(segments: [segment.id], from: sample(ofFrame: frames), to: end,
-                                crossfade: segment.crossfade ?? film.levels.crossfade, sound: heard[index]?.sound))
+                                crossfade: segment.crossfade ?? film.levels.crossfade, sound: heard[index]?.scene))
             firsts.append(index)
         }
         frames += segment.count
@@ -208,27 +237,53 @@ private func insertSound(of film: Film, from heard: [(track: AVAssetTrack, sound
     var plan = SoundPlan(scenes: scenes, total: sample(ofFrame: frames), levels: film.levels)
 
     var tracks: [AVMutableCompositionTrack] = []
+    var held: [(overlap: Int, channels: UInt32)] = []
     let rate = CMTimeScale(soundRate)
     for (number, run) in plan.runs.enumerated() {
         let index = firsts[number]
-        guard let (track, sound) = heard[index], let file = run.file(from: run.start, to: run.end) else { continue }
-        while tracks.count <= run.track {
+        // No track until its sound is put on one.
+        plan.runs[number].track = -1
+        guard let source = heard[index], run.file(from: run.start, to: run.end) != nil else { continue }
+        // The scene's first frame, less the head in samples.
+        let frame = film.rate.time(ofFrame: film.placements[index].start)
+        let wanted = CMTimeRange(start: source.from - CMTime(value: run.head, timescale: rate),
+                                 end: source.from + CMTime(value: run.to - run.from + run.tail, timescale: rate))
+        let range = CMTimeRangeGetIntersection(wanted, otherRange: source.range)
+        guard range.duration.seconds > 0 else { continue }
+        let at = frame - CMTime(value: run.head, timescale: rate) + (range.start - wanted.start)
+        let place = held.firstIndex { $0 == (run.track, source.channels) } ?? held.count
+        if place == held.count {
             guard let made = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)
             else { throw Failure("Cannot add a sound track.") }
             tracks.append(made)
+            held.append((run.track, source.channels))
         }
-        // Exact where the times are: the scene's first frame, less the head in samples.
-        let scene = CMTime(seconds: sound.start, preferredTimescale: 96000)
-        let frame = film.rate.time(ofFrame: film.placements[index].start)
-        let wanted = CMTimeRange(start: scene - CMTime(value: run.head, timescale: rate),
-                                 end: scene + CMTime(value: run.to - run.from + run.tail, timescale: rate))
-        let material = CMTimeRange(start: CMTime(seconds: file.lowerBound, preferredTimescale: 96000),
-                                   end: CMTime(seconds: file.upperBound, preferredTimescale: 96000))
-        let range = CMTimeRangeGetIntersection(wanted, otherRange: material)
-        guard range.duration.seconds > 0 else { continue }
-        let at = frame - CMTime(value: run.head, timescale: rate) + (range.start - wanted.start)
-        try tracks[run.track].insertTimeRange(range, of: track, at: CMTimeMaximum(at, .zero))
+        let placed = onSamples(range, at: CMTimeMaximum(at, .zero))
+        try tracks[place].insertTimeRange(placed.source, of: source.track, at: placed.at)
+        plan.runs[number].track = place
+    }
+    // The last sound's nearest sample may lie after the last picture, by less than a sample.
+    let end = film.rate.time(ofFrame: frames)
+    for track in tracks where track.timeRange.end > end {
+        track.removeTimeRange(CMTimeRange(start: end, end: track.timeRange.end))
     }
     plan.tracks = tracks.map(\.trackID)
     return plan
+}
+
+/// The rate the sound is placed and exported at.
+let sampleRate = CMTimeScale(soundRate)
+
+/// A time as the nearest sample.
+func nearestSample(_ time: CMTime) -> CMTime {
+    CMTimeConvertScale(time, timescale: sampleRate, method: .roundHalfAwayFromZero)
+}
+
+/// A stretch of sound and where it goes, both on whole samples. At 29.97 a film frame begins
+/// between two samples, and so may the stretch of the clip: what is rounded is the distance
+/// between the two, so that the sound is at most half a sample from its place.
+private func onSamples(_ source: CMTimeRange, at: CMTime) -> (source: CMTimeRange, at: CMTime) {
+    let shift = nearestSample(at - source.start)
+    let start = nearestSample(at), end = nearestSample(at + source.duration)
+    return (CMTimeRange(start: start - shift, end: end - shift), start)
 }

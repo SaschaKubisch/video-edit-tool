@@ -101,7 +101,7 @@ struct SoundMixer {
         guard at < plan.total else { return nil }
         let count = Int(min(4096, plan.total - at)), end = at + Int64(count)
         var mixed = [Float](repeating: 0, count: count * 2)
-        for (index, run) in plan.runs.enumerated() where run.sound != nil && run.track < tracks.count {
+        for (index, run) in plan.runs.enumerated() where run.sound != nil && tracks.indices.contains(run.track) {
             guard run.start < end, run.end > at else {
                 if run.end <= at { open.removeValue(forKey: index)?.stop() }
                 continue

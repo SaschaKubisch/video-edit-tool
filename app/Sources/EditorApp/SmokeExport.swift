@@ -138,7 +138,7 @@ extension Smoke.Run {
     /// middle of each piece against the camera frame, cut and placed by the settled rule. A
     /// piece that gets the film's look is held against the camera frame graded here, and has
     /// to differ from the untouched one, so that a missing look is noticed.
-    private mutating func checkExport(_ file: URL, film: Film, seconds: Double, bytes: Int) async throws {
+    mutating func checkExport(_ file: URL, film: Film, seconds: Double, bytes: Int) async throws {
         let asset = AVURLAsset(url: file, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
         guard let video = try await asset.loadTracks(withMediaType: .video).first else {
             return check(false, "export: the file has video")
@@ -166,6 +166,7 @@ extension Smoke.Run {
         var graded = 0
         for segment in film.segments {
             let source = AVAssetImageGenerator(asset: AVURLAsset(url: segment.clip.url))
+            source.appliesPreferredTrackTransform = true
             source.requestedTimeToleranceBefore = .zero
             source.requestedTimeToleranceAfter = .zero
             let middle = segment.count / 2
@@ -262,7 +263,7 @@ extension Smoke.Run {
     }
 
     /// The image placed into a frame, on black, scaled to 192 points across: four bytes a point.
-    private func points(_ image: CGImage, placed: CGRect, in frame: CGSize) -> [UInt8] {
+    func points(_ image: CGImage, placed: CGRect, in frame: CGSize) -> [UInt8] {
         let width = 192, height = Int((192 * frame.height / frame.width).rounded())
         let scale = CGFloat(width) / frame.width
         var bytes = [UInt8](repeating: 0, count: width * height * 4)

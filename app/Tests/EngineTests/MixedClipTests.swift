@@ -225,6 +225,52 @@ extension OneAtATime {
         #expect(!again.contains("framing") && !again.contains("variable"), "\(again)")
     }
 
+    // A frame count times two rates does not fit in a whole number of 64 bits.
+
+    @Test func aFilmFileAtItsBoundsIsReadOrRefusedAndDoesNotCrash() throws {
+        func file(film: (Int, Int), clip: (Int, Int), frames: Int, start: Int = 0) -> Data {
+            Data("""
+            {"format": "video-edit-film", "version": 1, "size": {"width": 3840, "height": 2160},
+             "rate": {"frames": \(film.0), "seconds": \(film.1)},
+             "clips": [{"path": "/nowhere/a.mov", "bytes": 9, "frames": \(frames), "width": 640, "height": 360,
+                        "sound": true, "rate": {"frames": \(clip.0), "seconds": \(clip.1)}}],
+             "segments": [{"id": 1, "clip": 0, "start": \(start), "count": 10}]}
+            """.utf8)
+        }
+        let most = (10_000_000, 1), least = (1, 10_000_000)
+        let film = try #require(try FilmFile.film(from: file(film: most, clip: least, frames: 100_000_000)))
+        let material = film.segments[0].clip.frames(at: film.rate)
+        #expect(material > 0 && film.frameCount == 10)
+        // The last stretch the material allows still has a time.
+        var end = film
+        try end.apply(.trim(1, start: material - 10, count: 10))
+        #expect(end.rate.time(ofFrame: material).isNumeric)
+        for frames in [-100_000_000, Int.min, 0] {
+            #expect(throws: Failure.self) { try FilmFile.film(from: file(film: most, clip: least, frames: frames)) }
+        }
+        #expect(throws: Failure.self) {
+            try FilmFile.film(from: file(film: most, clip: least, frames: 100_000_000, start: Int.max))
+        }
+    }
+
+    @Test func aRateWithALargeTimescaleCountsItsFramesExactly() {
+        // As a file may name 29.97: nanoseconds. One hour of it, times such a rate.
+        let fine = FrameRate(1_000_000_000, 33_366_667)
+        let clip = clipOnPaper("p.mov", frames: 108_000, rate: fine)
+        #expect(clip.frames(at: fine) == 108_000)
+        #expect(clip.frames(at: pal) == 90_090)  // 108000 * 0.033366667 s * 25 = 90090.0009
+    }
+
+    @Test func aRateBelowOnePictureAnHourIsNotTaken() {
+        // A damaged file may name any duration: its number times a rate holds in no integer.
+        let never = CMTime(value: 1 << 62, timescale: 1)
+        #expect(FrameRate(minimumFrameDuration: never, nominal: 0) == nil)
+        #expect(FrameRate(minimumFrameDuration: never, nominal: 25) == pal)
+        #expect(FrameRate(minimumFrameDuration: CMTime(value: 3601, timescale: 1), nominal: 0) == nil)
+        #expect(FrameRate(minimumFrameDuration: CMTime(value: 3600, timescale: 1), nominal: 0) == FrameRate(1, 3600))
+        #expect(FrameRate(minimumFrameDuration: .invalid, nominal: 0.0001) == nil)
+    }
+
     // MARK: - The sizing rule
 
     @Test func withNothingChosenNothingIsEnlarged() {
@@ -435,6 +481,67 @@ extension OneAtATime {
         // The clip alone, as the viewer shows it from the list.
         let preview = try Film.preview(of: clip)
         #expect(preview.rate == screen && preview.frameCount == 240)
+    }
+
+    /// As a phone writes 30 a second: in six hundredths of a second, most steps 20, a few
+    /// 19 or 21, so that the shortest step names a rate the clip does not have.
+    @Test func aPhonesUnevenStepsAreItsRateOnAverage() async throws {
+        let clips = try TemporaryFolder(), out = try TemporaryFolder()
+        // Picture 5 comes early, pictures 10 to 19 late.
+        let times = (0..<60).map { frame in
+            CMTime(value: CMTimeValue(20 * frame + (frame == 5 ? -1 : (10..<20).contains(frame) ? 1 : 0)), timescale: 600)
+        }
+        let thirty = FrameRate(30, 1)
+        let clip = try await numbered(clips, "phone.mov", thirty, frames: times.count, times: times,
+                                      end: CMTime(value: 1200, timescale: 600))
+        #expect(clip.rate == thirty && clip.frameCount == 60 && !clip.variable,
+                "\(clip.rate) \(clip.frameCount) \(clip.variable)")
+
+        // Alone at its own size, where nothing has to be placed, and enlarged at 25 fps.
+        for (name, rate, size) in [("own", thirty, (384, 216)), ("other", pal, (480, 270))] {
+            var film = Film(rate: rate, size: FrameSize(width: size.0, height: size.1))
+            try film.apply(.append(clip, start: 0, count: clip.frames(at: rate)))
+            try film.apply(.framing(1, .fit))
+            let target = out.url.appendingPathComponent("\(name).mp4")
+
+            try await export(film, to: target)
+
+            // The picture on screen at a time is the last one that began by then.
+            let wanted = (0..<film.frameCount).map { frame in times.lastIndex { $0 <= rate.time(ofFrame: frame) }! }
+            let shown = try await numbers(inFile: target)
+            let wrong = zip(shown, wanted).filter { $0 != $1 }.count
+            #expect(shown == wanted, "\(name): \(shown.count) of \(wanted.count) frames, \(wrong) wrong")
+        }
+    }
+
+    /// A screen recording with one channel beside a camera with more, in either order: one
+    /// channel is heard on both sides, and no clip loses channels to the clip before it.
+    @Test(arguments: [[0, 1, 2], [1, 0, 2], [2, 1, 0]])
+    func eachClipsSoundKeepsItsChannelsBesideClipsOfOtherCounts(order: [Int]) async throws {
+        let clips = try TemporaryFolder(), out = try TemporaryFolder()
+        // One channel, two, and four: the tone's loudness of each, and what is due left and right.
+        let sounds: [([Double], Double, Double)] = [
+            ([0.4], 0.4, 0.4), ([0.4, 0.2], 0.4, 0.2), ([0.1, 0.1, 0.3, 0.1], 0.4, 0.2),
+        ]
+        var film = Film(rate: pal, size: FrameSize(width: 160, height: 90))
+        for index in order {
+            let url = clips.url.appendingPathComponent("\(index).mov")
+            try await TestClips.write(to: url, frames: 25, width: 160, height: 90, fps: 25, sound: sounds[index].0)
+            try film.apply(.append(try await openClip(url), start: 0, count: 25))
+        }
+        // The samples are checked at the level they were recorded at.
+        try film.apply(.levels(.off))
+        let target = out.url.appendingPathComponent("film.mp4")
+
+        try await export(film, to: target)
+
+        let heard = try #require(try await Heard(target))
+        for (second, index) in order.enumerated() {
+            for (channel, due) in [sounds[index].1, sounds[index].2].enumerated() {
+                let level = heard.loudness(channel: channel, from: Double(second) + 0.2, to: Double(second) + 0.8)
+                #expect(abs(level - due / 2.0.squareRoot()) < 0.02, "clip \(index), channel \(channel): \(level)")
+            }
+        }
     }
 
     // MARK: - Fit, fill and enlarge
