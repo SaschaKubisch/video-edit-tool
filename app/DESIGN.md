@@ -95,6 +95,26 @@ timeline, else the clip on screen. It is not there while the viewer shows a clip
 which is always shown in its own size. A clip of a varying frame rate says so on a further line
 of its row in the clip list.
 
+## Sound levels
+
+With the film in the viewer, one row under the picture setting, closed at first: "Sound Levels"
+with a chevron, beside it in the secondary colour what is set ("-14 LUFS, fades 1 s and 2 s,
+crossfade 0.5 s"), and at the right "Measuring levels 40%" with a small spinner while the film's
+sound is still being measured. A click opens three rows of number fields:
+
+| Row | Holds |
+|---|---|
+| Loudness | the "Even loudness" checkbox, Target (LUFS), Peak (dBTP) |
+| Scene and ends | Gain up to (dB), Fade in (s), Fade out (s) |
+| Cuts | Crossfade (s) of the film; then the cut before the selected clip of the timeline, else the clip on screen: its crossfade (s), and "As the Film" once it has its own |
+
+The first clip says "No cut before name"; a clip that goes on from the one before it, as the
+second part of a split, says that it has no crossfade. A field takes its number on Return or
+when it is left; Return leaves the field, so that the timeline's keys work again. A value
+outside its range is refused with the range in the error colour under the rows, and the field
+shows the old value. The export sheet says "Measuring the sound levels" with its percent before
+the first frame is written; Cancel Export stops there too.
+
 ## Colour
 
 | Place | Holds |

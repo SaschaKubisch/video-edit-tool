@@ -13,12 +13,14 @@ app/scripts/smoke.sh relink                  # save a film, move its clips, find
 app/scripts/smoke.sh edit                    # edit the timeline by mouse and keys
 app/scripts/smoke.sh mixed                   # a camera clip and a screen recording in one film
 app/scripts/smoke.sh colour                  # looks per clip and the unknown-colour question
+app/scripts/smoke.sh levels                  # sound values and a cut's crossfade, export, measure
 app/scripts/smoke.sh switching               # 500 changes from clip to clip on generated clips
 BRAW_CLIPS=FOLDER app/scripts/check-real.sh open       # open and play real clips
 BRAW_CLIPS=FOLDER app/scripts/check-real.sh playback   # measure playback on real clips
 BRAW_CLIPS=FOLDER app/scripts/check-real.sh export     # export a few seconds of real clips
 BRAW_CLIPS=FOLDER app/scripts/check-real.sh match      # match the sound of real clips
 BRAW_CLIPS=FOLDER app/scripts/check-real.sh colour     # compare colours with the Python tool
+BRAW_CLIPS=FOLDER app/scripts/check-real.sh loudness   # export real clips and measure the file
 ```
 
 `.braw` clips need Blackmagic RAW 6.1 and its media extensions turned on in System Settings.
@@ -93,7 +95,8 @@ begins with it takes that rate.
 Every change of the film is a case of `FilmEdit` (`Film.swift`): `append`, `trim` (the stretch of
 the clip a segment shows), `split` (before a film frame), `move` (before another segment or to
 the end), `delete`, `framing`, `setSize`, `setRate` (only for a film without clips), the sound edits,
-`relink` and `restore` (undo and redo). A segment is named by an id that is saved with the film.
+`levels` (the film's sound values), `crossfade` (of one cut), `relink` and `restore` (undo and
+redo). A segment is named by an id that is saved with the film.
 The first part of a split keeps it; an id is not given out again after a delete (an undone step
 gives its id back). An edit that does not fit, such as a clip with no frame or one beyond its
 material, is refused with a sentence and changes nothing. Times are whole frames.
@@ -125,7 +128,9 @@ holds one film: opening another takes its place.
   ids (a film saved before they had ids opens with them numbered in order) and, of each
   clip, its path, length, picture size, file size and whether it has sound. Of the sound it
   holds, per clip, the recording's path and size in bytes, what matching found (the offset, or
-  why the measurement failed, and the certainty) and what was set by hand. It holds a format
+  why the measurement failed, and the certainty) and what was set by hand. The sound levels
+  (`soundLevels`) and a cut's own crossfade (`crossfade`, on the segment after the cut) are in
+  it only when they differ from the starting ones. It holds a format
   version. A file of a newer version, or with a field this version does not know, is refused
   and left as it is. A ticket that adds something to the film adds it to the file
   (`FilmFile.swift`); `everyStoredPropertyOfAFilmIsOneTheFileKnows` fails until it does.
@@ -249,13 +254,51 @@ as negative light, which the curve and ARRI's LUT clip, and no cube follows that
 the decoded code values go into the LUT as they are, and the result is tagged Rec.709. A film
 without a log clip is built as before.
 
+## Sound levels and fades
+
+Every film has these values, changed under the viewer in "Sound Levels". Each change is an edit
+that can be undone, and is saved with the film. A film saved before there were values gets the
+starting ones, so it sounds different from before.
+
+| Value | Starting | Range |
+|---|---|---|
+| Even loudness | on | |
+| Target loudness, each scene and then the film | -14 LUFS | -40 to -5 |
+| True peak at most | -1 dBTP | -12 to 0 |
+| Gain at most | 12 dB | 0 to 30 |
+| Fade in, fade out | 1 s, 2 s | 0 to 30 |
+| Crossfade at each cut | 0.5 s | 0 to 5; a cut may have its own |
+
+- **Scene.** What plays as one: a segment of the timeline, together with the segments after it
+  that go on in the same file where it ends, as the parts of a split take do. A scene has one
+  gain, and no crossfade inside it. The parts of a split that are moved apart are two scenes.
+- **Crossfade.** Equal power, centred on the cut. It never changes the length of the film or
+  the place of a picture. Each side reaches only as far as the other clip has sound beyond the
+  cut, and at most half of either scene. Where neither has any, the sound fades out before the
+  cut and in after it, without overlap. A crossfade of 0 still ramps 5 ms on each side, so that
+  a cut does not click. A clip without sound is silence.
+- **Film fades.** In from the first sample, out to silence at the last.
+- **Loudness.** ITU-R BS.1770 (gated, integrated) and the true peak, oversampled four times,
+  both measured in the app. A scene's gain brings it to the target, at most the gain limit, and
+  low enough that its true peak stays 0.5 dB under the peak limit. A second, film-wide gain
+  brings the whole to the target as far as those limits allow. A scene with no loudness
+  (silent, or under 0.4 s) gets the film-wide gain only.
+- **No limiter.** Only gain is used. A scene with sharp sounds, or a very quiet one, stays
+  under the target and its sound keeps its shape.
+- **Measuring** runs in the background, per source file in slices of 100 ms, and what was
+  measured is kept while the app runs: a later edit reads only what is new. The window says
+  while it measures; the viewer plays meanwhile with what is known, and an export waits.
+- The viewer and the export take their gains from one plan (`SoundPlan.swift`): the export
+  mixes with it, the player runs it in a tap on the composition's sound tracks.
+
 ## Export
 
 - H.264 at about 45 Mbit/s and stereo AAC at 256 kbit/s in an MP4, at the film's size
   (3840 x 2160, or 4096 x 2160) and frame rate.
 - Each clip goes into the frame as its picture setting says (above), as in the viewer.
 - Camera sound of any channel count becomes stereo: the odd channels (1, 3, ...) go left,
-  the even ones right, added up and held within full scale. One channel goes to both sides.
+  the even ones right, added up. One channel goes to both sides. The levels above are applied
+  to that, and the sum is held within full scale.
 - The film is written under a temporary name and renamed when it is complete. A cancelled or
   failed export leaves no file, and an older file of the same name stays as it was.
 - Nothing is written into a folder that holds originals, or below one: the folder of a clip
