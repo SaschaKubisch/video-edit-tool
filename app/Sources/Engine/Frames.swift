@@ -10,12 +10,17 @@ public struct FrameRate: Equatable, Sendable {
         self.seconds = seconds
     }
 
-    /// From a track's shortest frame duration; `nominal` is used when the track names none.
+    /// From a track's shortest frame duration; `nominal` is used when the track names none,
+    /// or one of less than a picture an hour.
     public init?(minimumFrameDuration duration: CMTime, nominal: Float) {
+        // Slower than this, a duration's number times a rate may hold in no integer.
+        let slowest = 1.0 / 3600
+        let timed = duration.isValid && duration.value > 0
+            && Double(duration.timescale) / Double(duration.value) >= slowest
         let named: Double
-        if duration.isValid, duration.value > 0 {
+        if timed {
             named = Double(duration.timescale) / Double(duration.value)
-        } else if nominal > 0 {
+        } else if Double(nominal) >= slowest {
             named = Double(nominal)
         } else {
             return nil
@@ -27,10 +32,10 @@ public struct FrameRate: Equatable, Sendable {
         let whole = named.rounded()
         if whole >= 1, abs(named - whole * 1000 / 1001) < 0.005 {
             self.init(Int(whole) * 1000, 1001)
-        } else if duration.isValid, duration.value > 0 {
+        } else if timed {
             self.init(Int(duration.timescale), Int(duration.value))
         } else {
-            self.init(Int((named * 1000).rounded()), 1000)
+            self.init(max(1, Int((named * 1000).rounded())), 1000)
         }
     }
 

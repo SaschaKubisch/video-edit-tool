@@ -261,6 +261,16 @@ extension OneAtATime {
         #expect(clip.frames(at: pal) == 90_090)  // 108000 * 0.033366667 s * 25 = 90090.0009
     }
 
+    @Test func aRateBelowOnePictureAnHourIsNotTaken() {
+        // A damaged file may name any duration: its number times a rate holds in no integer.
+        let never = CMTime(value: 1 << 62, timescale: 1)
+        #expect(FrameRate(minimumFrameDuration: never, nominal: 0) == nil)
+        #expect(FrameRate(minimumFrameDuration: never, nominal: 25) == pal)
+        #expect(FrameRate(minimumFrameDuration: CMTime(value: 3601, timescale: 1), nominal: 0) == nil)
+        #expect(FrameRate(minimumFrameDuration: CMTime(value: 3600, timescale: 1), nominal: 0) == FrameRate(1, 3600))
+        #expect(FrameRate(minimumFrameDuration: .invalid, nominal: 0.0001) == nil)
+    }
+
     // MARK: - The sizing rule
 
     @Test func withNothingChosenNothingIsEnlarged() {
