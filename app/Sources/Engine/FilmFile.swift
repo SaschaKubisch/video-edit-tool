@@ -28,6 +28,19 @@ public enum FilmFile {
         let nextSegment: Int?
         /// Missing while nothing about colour was chosen.
         let colour: Colour?
+        /// Missing while the levels are the starting ones, as in a film saved before the app
+        /// had any: such a film gets the starting values.
+        let soundLevels: Levels?
+    }
+
+    private struct Levels: Codable {
+        let levelled: Bool
+        let target: Double
+        let peak: Double
+        let maxGain: Double
+        let fadeIn: Double
+        let fadeOut: Double
+        let crossfade: Double
     }
 
     private struct Colour: Codable {
@@ -104,6 +117,8 @@ public enum FilmFile {
         let count: Int
         /// A `Framing`, missing while the picture is as it is.
         let framing: String?
+        /// The crossfade of the cut before, missing where it is the film's.
+        let crossfade: Double?
     }
 
     /// `loose` and `looseColour` are what was set before the first clip, saved with a film
@@ -117,7 +132,8 @@ public enum FilmFile {
                 return clips.count - 1
             }()
             return Piece(id: segment.id, clip: index, start: segment.start, count: segment.count,
-                         framing: segment.framing == .asIs ? nil : segment.framing.rawValue)
+                         framing: segment.framing == .asIs ? nil : segment.framing.rawValue,
+                         crossfade: segment.crossfade)
         }
         let size = film?.size ?? .new
         let highest = film?.segments.map(\.id).max() ?? 0
@@ -132,7 +148,7 @@ public enum FilmFile {
             },
             segments: segments, sounds: entries(film?.sounds ?? loose),
             nextSegment: film.flatMap { $0.nextSegment == highest + 1 ? nil : $0.nextSegment },
-            colour: stored(film?.colour ?? looseColour))
+            colour: stored(film?.colour ?? looseColour), soundLevels: film.flatMap { stored($0.levels) })
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         return try encoder.encode(content)
@@ -205,13 +221,29 @@ public enum FilmFile {
                 }
                 try film.apply(.framing(added.id, framing))
             }
+            if let seconds = piece.crossfade, let added = film.segments.last {
+                try film.apply(.crossfade(added.id, seconds))
+            }
         }
         let ids = content.segments.compactMap(\.id)
         // All or none: a file with some was not written by this app.
         if !ids.isEmpty || content.nextSegment != nil { try film.number(ids, next: content.nextSegment) }
         try film.apply(.sounds(sounds))
         try film.apply(.colours(colour))
+        if let stored = content.soundLevels {
+            var levels = SoundLevels()
+            (levels.levelled, levels.target, levels.peak, levels.maxGain) =
+                (stored.levelled, stored.target, stored.peak, stored.maxGain)
+            (levels.fadeIn, levels.fadeOut, levels.crossfade) = (stored.fadeIn, stored.fadeOut, stored.crossfade)
+            try film.apply(.levels(levels))
+        }
         return (film, SoundBook(), colour)
+    }
+
+    private static func stored(_ levels: SoundLevels) -> Levels? {
+        guard levels != SoundLevels() else { return nil }
+        return Levels(levelled: levels.levelled, target: levels.target, peak: levels.peak, maxGain: levels.maxGain,
+                      fadeIn: levels.fadeIn, fadeOut: levels.fadeOut, crossfade: levels.crossfade)
     }
 
     private static func stored(_ colour: FilmColour) -> Colour? {

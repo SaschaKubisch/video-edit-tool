@@ -186,22 +186,11 @@ public struct SoundBook: Equatable, Sendable {
     }
 }
 
-/// The part of a recording that sounds during a piece of the film.
-struct RecordingPiece {
-    /// Holds the asset of `track`, which the track alone does not keep alive.
-    let asset: AVURLAsset
-    let track: AVAssetTrack
-    let range: CMTimeRange
-    /// From the start of the piece to the start of `range`.
-    let delay: CMTime
-}
-
-/// `source` is the stretch of the clip that the piece shows, from the clip's first frame.
-/// Video time t sounds as recording time t + offset. Where the recording starts later or
-/// ends earlier than the piece there is silence, as in the Python tool; nil when it does
-/// not reach the piece at all.
-func recordingPiece(_ used: UsedSound, for source: CMTimeRange, of clip: Clip,
-                    bytes: Int64? = nil) async throws -> RecordingPiece? {
+/// A recording the film plays from: its sound track and the track's range. Video time t
+/// sounds as recording time t + offset. Where the recording starts later or ends earlier
+/// than a scene there is silence, as in the Python tool.
+func recordingSource(_ used: UsedSound, of clip: Clip,
+                     bytes: Int64? = nil) async throws -> (asset: AVURLAsset, track: AVAssetTrack, range: CMTimeRange) {
     // Another file at the recording's place must not be heard in its stead.
     if let bytes, let size = fileBytes(used.recording), size != bytes {
         throw Failure("\(used.recording.lastPathComponent) is not the recording of \(clip.name): another file size.")
@@ -210,12 +199,7 @@ func recordingPiece(_ used: UsedSound, for source: CMTimeRange, of clip: Clip,
     guard let track = try? await asset.loadTracks(withMediaType: .audio).first else {
         throw Failure("\(used.recording.lastPathComponent) cannot be read. It holds the sound of \(clip.name).")
     }
-    let whole = try await track.load(.timeRange)
-    let wanted = CMTimeRange(start: whole.start + source.start + CMTime(seconds: used.offset, preferredTimescale: 96000),
-                             duration: source.duration)
-    let range = CMTimeRangeGetIntersection(wanted, otherRange: whole)
-    guard range.duration.seconds > 0 else { return nil }
-    return RecordingPiece(asset: asset, track: track, range: range, delay: range.start - wanted.start)
+    return (asset, track, try await track.load(.timeRange))
 }
 
 private func fileBytes(_ url: URL) -> Int64? {

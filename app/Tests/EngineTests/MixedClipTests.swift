@@ -270,6 +270,8 @@ extension OneAtATime {
         }
         var made = try #require(film)
         try made.apply(.setSize(FrameSize(width: 384, height: 216)))
+        // The samples are checked at the level they were recorded at.
+        try made.apply(.levels(.off))
         // Every piece begins inside its clip, so that a start is converted too.
         let start = made.rate.frame(at: CMTime(value: 3, timescale: 10))
         for segment in made.segments {
@@ -518,6 +520,8 @@ extension OneAtATime {
         let recording = try await openClip(url)
         #expect(try await gamma(of: AVURLAsset(url: url)).kind == .converted)
         var film = Film(rate: pal, size: FrameSize(width: 384, height: 216))
+        // The samples are checked at the level they were recorded at.
+        try film.apply(.levels(.off))
         try film.apply(.append(log, start: 0, count: 25))
         try film.apply(.append(recording, start: 0, count: recording.frames(at: pal)))
         try film.apply(.colour(.clip(log.url, .log)))
@@ -563,6 +567,8 @@ extension OneAtATime {
         var film = try Film.adding(camera, to: nil)
         film = try Film.adding(recording, to: film)
         try film.apply(.setSize(FrameSize(width: 384, height: 216)))
+        // The samples are checked at the level they were recorded at.
+        try film.apply(.levels(.off))
         try film.apply(.sound(.choose(clip: recording.url, recording: wav, measured: .seconds(0.5))))
         // From film frame 10 of the recording on, so that its tone lies at 1 - 0.4 s of it.
         try film.apply(.trim(2, start: 10, count: 65))

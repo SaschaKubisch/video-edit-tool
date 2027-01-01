@@ -38,5 +38,5 @@ public func overlapComposition(
     video.frameDuration = rate.time(ofFrame: 1)
     video.instructions = [instruction]
     return FilmComposition(composition: composition.copy() as! AVComposition,
-                           videoComposition: (video.copy() as! AVVideoComposition), duration: length)
+                           videoComposition: (video.copy() as! AVVideoComposition), duration: length, sound: SoundPlan())
 }

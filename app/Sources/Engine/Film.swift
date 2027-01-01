@@ -27,6 +27,9 @@ public struct Segment: Equatable, Sendable {
     public internal(set) var count: Int
     /// How the picture goes into the film's frame (Framing.swift).
     public internal(set) var framing = Framing.asIs
+    /// The crossfade of the sound at the cut before this segment, in seconds; nil for the
+    /// film's.
+    public internal(set) var crossfade: Double?
 }
 
 /// An operation that changes the film. There is no other way to change one (invariant I3).
@@ -45,6 +48,10 @@ public enum FilmEdit: Sendable {
     case delete(SegmentID)
     case framing(SegmentID, Framing)
     case setSize(FrameSize)
+    /// The film's loudness, fades and crossfade.
+    case levels(SoundLevels)
+    /// The crossfade at the cut before this segment; nil takes the film's again.
+    case crossfade(SegmentID, Double?)
     case sound(SoundEdit)
     /// The sound known before the film's first clip.
     case sounds(SoundBook)
@@ -75,6 +82,8 @@ public struct Film: Equatable, Sendable {
     public private(set) var sounds = SoundBook()
     /// The looks and the user's word on each clip.
     public private(set) var colour = FilmColour()
+    /// Loudness, fades and crossfade.
+    public private(set) var levels = SoundLevels()
 
     public init(rate: FrameRate, size: FrameSize = .new) {
         self.rate = rate
@@ -123,6 +132,17 @@ public struct Film: Equatable, Sendable {
             segments.remove(at: try index(of: id))
         case .framing(let id, let framing):
             segments[try index(of: id)].framing = framing
+        case .levels(let new):
+            try new.check()
+            levels = new
+        case .crossfade(let id, let seconds):
+            let index = try index(of: id)
+            if let seconds, !SoundLevels.crossfades.contains(seconds) {
+                var levels = SoundLevels()
+                levels.crossfade = seconds
+                try levels.check()
+            }
+            segments[index].crossfade = seconds
         case .setSize(let new):
             guard new.width > 0, new.height > 0 else { throw Failure("A film needs a width and a height.") }
             size = new
@@ -144,10 +164,19 @@ public struct Film: Equatable, Sendable {
             (size, rate, segments, nextSegment) = (earlier.size, earlier.rate, earlier.segments, earlier.nextSegment)
             sounds = earlier.sounds.keepingFacts(of: now)
             colour = earlier.colour
+            levels = earlier.levels
         }
     }
 
     public func segment(_ id: SegmentID) -> Segment? { segments.first { $0.id == id } }
+
+    /// The segment goes on in its file exactly where the one before it stops, as the second
+    /// part of a split does: the two sound as one, with no cut to fade.
+    public func continues(_ id: SegmentID) -> Bool {
+        guard let index = segments.firstIndex(where: { $0.id == id }), index > 0 else { return false }
+        let before = segments[index - 1], segment = segments[index]
+        return before.clip.url == segment.clip.url && before.start + before.count == segment.start
+    }
 
     private func index(of id: SegmentID) throws -> Int {
         guard let index = segments.firstIndex(where: { $0.id == id }) else {
@@ -177,7 +206,8 @@ public struct Film: Equatable, Sendable {
         guard ids.count == segments.count, Set(ids).count == ids.count, ids.allSatisfy({ $0 > 0 && $0 < next }), next > 0
         else { throw Failure("The film file is damaged and cannot be read.") }
         segments = zip(ids, segments).map {
-            Segment(id: $0, clip: $1.clip, start: $1.start, count: $1.count, framing: $1.framing)
+            Segment(id: $0, clip: $1.clip, start: $1.start, count: $1.count, framing: $1.framing,
+                    crossfade: $1.crossfade)
         }
         nextSegment = next
     }
@@ -197,6 +227,8 @@ public struct Film: Equatable, Sendable {
     public static func preview(of clip: Clip, sounds: SoundBook = SoundBook(),
                                colour: FilmColour = FilmColour()) throws -> Film {
         var film = Film(rate: clip.rate, size: FrameSize(width: clip.width, height: clip.height))
+        // A clip on its own is heard as it was recorded.
+        try film.apply(.levels(.off))
         try film.apply(.append(clip, start: 0, count: clip.frameCount))
         try film.apply(.sounds(sounds))
         try film.apply(.colours(colour))

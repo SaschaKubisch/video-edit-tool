@@ -19,6 +19,15 @@ final class Viewer {
     private(set) var playing = false
     /// The film in the viewer, nil when the viewer shows a single clip or nothing.
     private(set) var film: Film?
+    /// How far the sound levels of what is shown are measured, nil when nothing is.
+    private(set) var measuring: Double?
+    /// Why they could not be measured; the sound then plays as recorded.
+    private(set) var levelsProblem: String?
+    /// The gains the player's item has now.
+    @ObservationIgnored private(set) var mix: SoundMix?
+    @ObservationIgnored private var levelling: Task<Void, Never>?
+    /// The smoke run uses this to hold the measuring state.
+    @ObservationIgnored var beforeMeasuring: (@MainActor () async -> Void)?
     /// The system's message and codes behind a failed state.
     private(set) var failureDetail: String?
     /// The recording a single clip plays with, nil for its camera sound.
@@ -76,6 +85,10 @@ final class Viewer {
 
     private func reset() {
         opening?.cancel()
+        levelling?.cancel()
+        measuring = nil
+        levelsProblem = nil
+        mix = nil
         player.pause()
         player.replaceCurrentItem(with: nil)
         film = nil
@@ -103,7 +116,11 @@ final class Viewer {
                 let (composed, shownRate, count) = try await making()
                 if Task.isCancelled { return }
                 self.composed = composed
-                let item = composed.playerItem(fitting: viewSize)
+                // What is measured already counts at once; the rest is measured while it plays.
+                let mix = await SoundMeter.shared.mix(for: composed.sound)
+                if Task.isCancelled { return }
+                self.mix = mix
+                let item = composed.playerItem(fitting: viewSize, mix: mix)
                 player.replaceCurrentItem(with: item)
                 while item.status == .unknown { try await Task.sleep(for: .milliseconds(10)) }
                 if item.status == .failed { throw item.error ?? Failure("The clip cannot be played.") }
@@ -112,6 +129,7 @@ final class Viewer {
                 frameCount = count
                 state = .ready
                 if asked > 0 { seek(toFrame: asked) }
+                if !mix.complete { level(composed, item) }
             } catch {
                 if Task.isCancelled { return }
                 // Only clips that were read once get here.
@@ -119,6 +137,34 @@ final class Viewer {
                 let step = composed == nil ? "Building the composition" : "The player"
                 failureDetail = problem.detail.map { "\(step): \($0)" }
                 state = .failed(problem.reason)
+            }
+        }
+    }
+
+    /// Measures in the background and puts the gains on the item when all are known.
+    private func level(_ composed: FilmComposition, _ item: AVPlayerItem) {
+        measuring = 0
+        let (fractions, report) = AsyncStream.makeStream(of: Double.self, bufferingPolicy: .bufferingNewest(1))
+        levelling = Task {
+            let showing = Task {
+                for await fraction in fractions where !Task.isCancelled && measuring != nil { measuring = fraction }
+            }
+            defer {
+                report.finish()
+                showing.cancel()
+            }
+            await beforeMeasuring?()
+            do {
+                try await SoundMeter.shared.measure(composed.sound) { report.yield($0) }
+                let mix = await SoundMeter.shared.mix(for: composed.sound)
+                guard !Task.isCancelled, player.currentItem === item else { return }
+                composed.apply(mix, to: item)
+                self.mix = mix
+                measuring = nil
+            } catch {
+                guard !Task.isCancelled else { return }
+                measuring = nil
+                levelsProblem = "The sound levels could not be measured: \(describe(error))"
             }
         }
     }

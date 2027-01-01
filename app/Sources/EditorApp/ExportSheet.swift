@@ -81,6 +81,12 @@ struct ExportSheet: View {
 
     @ViewBuilder private var status: some View {
         switch export.state {
+        case .measuring(let fraction):
+            VStack(alignment: .leading, spacing: 4) {
+                ProgressView(value: fraction)
+                Text("Measuring the sound levels, \(Int(fraction * 100)) percent").font(.system(size: 11))
+                    .foregroundStyle(Theme.secondary).monospacedDigit()
+            }
         case .running(let fraction):
             VStack(alignment: .leading, spacing: 4) {
                 ProgressView(value: fraction)
