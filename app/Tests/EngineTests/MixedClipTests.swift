@@ -471,6 +471,37 @@ extension OneAtATime {
         #expect(preview.rate == screen && preview.frameCount == 240)
     }
 
+    /// As a phone writes 30 a second: in six hundredths of a second, most steps 20, a few
+    /// 19 or 21, so that the shortest step names a rate the clip does not have.
+    @Test func aPhonesUnevenStepsAreItsRateOnAverage() async throws {
+        let clips = try TemporaryFolder(), out = try TemporaryFolder()
+        // Picture 5 comes early, pictures 10 to 19 late.
+        let times = (0..<60).map { frame in
+            CMTime(value: CMTimeValue(20 * frame + (frame == 5 ? -1 : (10..<20).contains(frame) ? 1 : 0)), timescale: 600)
+        }
+        let thirty = FrameRate(30, 1)
+        let clip = try await numbered(clips, "phone.mov", thirty, frames: times.count, times: times,
+                                      end: CMTime(value: 1200, timescale: 600))
+        #expect(clip.rate == thirty && clip.frameCount == 60 && !clip.variable,
+                "\(clip.rate) \(clip.frameCount) \(clip.variable)")
+
+        // Alone at its own size, where nothing has to be placed, and enlarged at 25 fps.
+        for (name, rate, size) in [("own", thirty, (384, 216)), ("other", pal, (480, 270))] {
+            var film = Film(rate: rate, size: FrameSize(width: size.0, height: size.1))
+            try film.apply(.append(clip, start: 0, count: clip.frames(at: rate)))
+            try film.apply(.framing(1, .fit))
+            let target = out.url.appendingPathComponent("\(name).mp4")
+
+            try await export(film, to: target)
+
+            // The picture on screen at a time is the last one that began by then.
+            let wanted = (0..<film.frameCount).map { frame in times.lastIndex { $0 <= rate.time(ofFrame: frame) }! }
+            let shown = try await numbers(inFile: target)
+            let wrong = zip(shown, wanted).filter { $0 != $1 }.count
+            #expect(shown == wanted, "\(name): \(shown.count) of \(wanted.count) frames, \(wrong) wrong")
+        }
+    }
+
     // MARK: - Fit, fill and enlarge
 
     /// A recording of the ultrawide shape and one larger than the film, at each setting:

@@ -192,7 +192,7 @@ extension Smoke.Run {
     }
 
     /// The image placed into a frame, on black, scaled to 192 points across: four bytes a point.
-    private func points(_ image: CGImage, placed: CGRect, in frame: CGSize) -> [UInt8] {
+    func points(_ image: CGImage, placed: CGRect, in frame: CGSize) -> [UInt8] {
         let width = 192, height = Int((192 * frame.height / frame.width).rounded())
         let scale = CGFloat(width) / frame.width
         var bytes = [UInt8](repeating: 0, count: width * height * 4)

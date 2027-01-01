@@ -119,7 +119,14 @@ func composition(for film: Film, looks: LookFiles = .installed, load: ClipLoader
         }
 
         let frame = CGSize(width: film.size.width, height: film.size.height)
-        let outOfStep = segment.clip.rate != film.rate || segment.clip.variable
+        // A phone's pictures are not quite at its own rate either: in steps of 19, 20 and 21
+        // six hundredths of a second, some come after their frame. Blackmagic RAW has one
+        // step, which it may name rounded.
+        let (shortest, average) = try await picture.load(.minFrameDuration, .nominalFrameRate)
+        let own = segment.clip.rate
+        let uneven = url.pathExtension.lowercased() != "braw"
+            && (shortest != own.time(ofFrame: 1) || abs(Double(average) - own.perSecond) > own.perSecond * 0.0001)
+        let outOfStep = own != film.rate || segment.clip.variable || uneven
         needsFit = needsFit || size != frame || outOfStep
         fits.append((CMTimeRange(start: at, duration: source.duration),
                      framingTransform(size, in: film.size, segment.framing), outOfStep))

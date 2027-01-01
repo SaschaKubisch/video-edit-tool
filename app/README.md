@@ -70,6 +70,11 @@ is left. Where a segment says `start` and `count`, these are frames at the film'
 every clip. So all positions, cuts and snapping are whole numbers, and the parts of a split
 show the same pictures as the clip did before.
 
+**A phone's clips.** They are 30 a second in steps that are a little uneven (19, 20 and 21 six
+hundredths of a second). Their rate is taken from the average over the file, not from the
+shortest step, and each film frame is fitted to the picture of its time. A phone's rotation is
+not applied yet: a clip filmed upright or upside down is shown as its pixels lie.
+
 **Size.** The rule is written once, in `Framing.swift`. With nothing chosen nothing is enlarged:
 a larger picture is reduced until all of it is seen, a smaller one keeps its own size with black
 around it (3440 x 1440 in 3840 x 2160 has black on all four sides). A 4096 x 2160 clip in a 16:9
