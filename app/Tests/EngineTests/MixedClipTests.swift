@@ -225,6 +225,42 @@ extension OneAtATime {
         #expect(!again.contains("framing") && !again.contains("variable"), "\(again)")
     }
 
+    // A frame count times two rates does not fit in a whole number of 64 bits.
+
+    @Test func aFilmFileAtItsBoundsIsReadOrRefusedAndDoesNotCrash() throws {
+        func file(film: (Int, Int), clip: (Int, Int), frames: Int, start: Int = 0) -> Data {
+            Data("""
+            {"format": "video-edit-film", "version": 1, "size": {"width": 3840, "height": 2160},
+             "rate": {"frames": \(film.0), "seconds": \(film.1)},
+             "clips": [{"path": "/nowhere/a.mov", "bytes": 9, "frames": \(frames), "width": 640, "height": 360,
+                        "sound": true, "rate": {"frames": \(clip.0), "seconds": \(clip.1)}}],
+             "segments": [{"id": 1, "clip": 0, "start": \(start), "count": 10}]}
+            """.utf8)
+        }
+        let most = (10_000_000, 1), least = (1, 10_000_000)
+        let film = try #require(try FilmFile.film(from: file(film: most, clip: least, frames: 100_000_000)))
+        let material = film.segments[0].clip.frames(at: film.rate)
+        #expect(material > 0 && film.frameCount == 10)
+        // The last stretch the material allows still has a time.
+        var end = film
+        try end.apply(.trim(1, start: material - 10, count: 10))
+        #expect(end.rate.time(ofFrame: material).isNumeric)
+        for frames in [-100_000_000, Int.min, 0] {
+            #expect(throws: Failure.self) { try FilmFile.film(from: file(film: most, clip: least, frames: frames)) }
+        }
+        #expect(throws: Failure.self) {
+            try FilmFile.film(from: file(film: most, clip: least, frames: 100_000_000, start: Int.max))
+        }
+    }
+
+    @Test func aRateWithALargeTimescaleCountsItsFramesExactly() {
+        // As a file may name 29.97: nanoseconds. One hour of it, times such a rate.
+        let fine = FrameRate(1_000_000_000, 33_366_667)
+        let clip = clipOnPaper("p.mov", frames: 108_000, rate: fine)
+        #expect(clip.frames(at: fine) == 108_000)
+        #expect(clip.frames(at: pal) == 90_090)  // 108000 * 0.033366667 s * 25 = 90090.0009
+    }
+
     // MARK: - The sizing rule
 
     @Test func withNothingChosenNothingIsEnlarged() {

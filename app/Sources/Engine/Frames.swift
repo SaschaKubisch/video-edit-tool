@@ -20,10 +20,12 @@ public struct FrameRate: Equatable, Sendable {
         } else {
             return nil
         }
+        // No video is this fast, and a time's scale holds no such number.
+        guard named <= 1_000_000 else { return nil }
         // 23.976, 29.97 and 59.94 are whole numbers times 1000/1001. A track may name them
         // rounded (the Blackmagic extension says 1000/29970), which would miss frames.
         let whole = named.rounded()
-        if abs(named - whole * 1000 / 1001) < 0.005 {
+        if whole >= 1, abs(named - whole * 1000 / 1001) < 0.005 {
             self.init(Int(whole) * 1000, 1001)
         } else if duration.isValid, duration.value > 0 {
             self.init(Int(duration.timescale), Int(duration.value))
@@ -43,12 +45,12 @@ public struct FrameRate: Equatable, Sendable {
     /// The frame that is on screen at `time`.
     public func frame(at time: CMTime) -> Int {
         guard time.isNumeric else { return 0 }
-        return Int((time.seconds * perSecond + 0.001).rounded(.down))
+        return Int(min((time.seconds * perSecond + 0.001).rounded(.down), Double(Clip.most)))
     }
 
     /// The frame whose start is nearest to `time`, nil for a time that is none.
     func nearestFrame(to time: CMTime) -> Int? {
-        time.isNumeric ? Int((time.seconds * perSecond).rounded()) : nil
+        time.isNumeric ? Int(min((time.seconds * perSecond).rounded(), Double(Clip.most))) : nil
     }
 
     /// Minutes, seconds, frames.
@@ -60,10 +62,19 @@ public struct FrameRate: Equatable, Sendable {
 }
 
 extension Clip {
+    /// The most frames a clip counts: more than a year of any video, and few enough that the
+    /// time of every one of them fits. Only a damaged file comes near it.
+    static let most = 1_000_000_000
+
     /// How many whole frames of a film at `film` the clip can fill: its material on such a
     /// film. The last one ends no later than the clip does. In whole numbers, so that a long
     /// clip does not drift.
     public func frames(at film: FrameRate) -> Int {
-        frameCount * rate.seconds * film.frames / (rate.frames * film.seconds)
+        // A frame count times two rates does not fit in 64 bits, as with an hour of a clip
+        // whose rate is counted in nanoseconds. The product is kept in 128.
+        let divisor = UInt(rate.frames * film.seconds)
+        let product = UInt(max(frameCount, 0)).multipliedFullWidth(by: UInt(rate.seconds * film.frames))
+        guard product.high < divisor else { return Clip.most }
+        return Int(min(divisor.dividingFullWidth(product).quotient, UInt(Clip.most)))
     }
 }

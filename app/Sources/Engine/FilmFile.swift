@@ -193,7 +193,7 @@ public enum FilmFile {
             let own = source.rate.map { FrameRate($0.frames, $0.seconds) } ?? film.rate
             // The bounds keep the sums with frame numbers inside a whole number.
             guard own.frames > 0, own.seconds > 0, own.frames <= 10_000_000, own.seconds <= 10_000_000,
-                  source.frames <= 100_000_000
+                  source.frames > 0, source.frames <= 100_000_000
             else { throw Failure("The film file is damaged and cannot be read.") }
             let clip = Clip(url: URL(fileURLWithPath: source.path), frameCount: source.frames, rate: own,
                             width: source.width, height: source.height, hasAudio: source.sound, bytes: source.bytes,

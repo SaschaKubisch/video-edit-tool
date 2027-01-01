@@ -53,6 +53,7 @@ public struct Clip: Equatable, Sendable {
     let varying = url.pathExtension.lowercased() == "braw" ? nil : try await varyingRate(of: video)
     let shown = varying ?? rate
     let length = range.duration.seconds * shown.perSecond
+    guard length.isFinite, length < Double(Clip.most) else { throw Failure("The video names no length.") }
     // A varying clip ends where its last picture ends, which may be inside a frame.
     let frameCount = Int(varying == nil ? length.rounded() : (length + 0.001).rounded(.down))
     guard frameCount > 0, size.width > 0, size.height > 0 else { throw Failure("The video is empty.") }
