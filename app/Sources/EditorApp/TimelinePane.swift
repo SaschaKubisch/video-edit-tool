@@ -20,6 +20,9 @@ struct TimelinePane: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
+        // The smoke run clicks while another app may be in front; a person's first click on a
+        // window behind only brings it forward, as everywhere on a Mac.
+        .allowsWindowActivationEvents(ProcessInfo.processInfo.environment["VE_SMOKE"] == "edit" ? true : nil)
         .background(Theme.panel)
     }
 
@@ -36,7 +39,7 @@ struct TimelinePane: View {
                         .help("Zoom out (Command -)")
                     Button { model.zoomIn() } label: { Image(systemName: "plus.magnifyingglass") }
                         .disabled(!model.canZoomIn)
-                        .help("Zoom in (Command =)")
+                        .help("Zoom in (Command +)")
                     Button("Fit") { model.zoomToFit() }
                         .disabled(model.zoom == nil)
                         .help("Show the whole film (Command 0)")
@@ -142,6 +145,8 @@ private struct Tracks: View {
                 let at = drag.before.flatMap { film.placement($0)?.start } ?? film.frameCount
                 Theme.text.frame(width: 2, height: blockHeight + 8)
                     .offset(x: min(scale.x(ofFrame: at), width - 2), y: -4)
+                    // Over the dragged clip, which lies over the others.
+                    .zIndex(2)
                     .allowsHitTesting(false)
             }
         }
