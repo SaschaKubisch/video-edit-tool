@@ -216,6 +216,20 @@ struct Envelope: Sendable {
         return result
     }
 
+    /// The part of a stretch's energy that the film keeps of one run, before its gain: the
+    /// mean square of the film's fades, the cut's ramps and the edges of the file's sound.
+    func kept(_ index: Int, from: Double, length: Double) -> Double {
+        let run = plan.runs[index]
+        let audible = run.audible
+        let points = 16
+        return (0..<points).reduce(0.0) { sum, point in
+            let sample = from + length * (Double(point) + 0.5) / Double(points)
+            guard sample >= Double(audible.lowerBound), sample < Double(audible.upperBound) else { return sum }
+            let gain = Double(gain(index, audible, at: sample))
+            return sum + gain * gain
+        } / Double(points)
+    }
+
     /// No ramp touches the stretch.
     private func steady(_ run: SoundRun, _ audible: Range<Int64>, from: Double, to: Double) -> Bool {
         let click = Double(clickFree)

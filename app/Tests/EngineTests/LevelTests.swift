@@ -299,6 +299,31 @@ struct LevelTests {
         #expect(first > -14, "the scene with room makes up for the held one: \(first)")
     }
 
+    /// The film's gain comes from an estimate of its loudness. The ramps of a cut without
+    /// material to overlap take sound away, as much as the film's fades do. The film of
+    /// `smoke.sh levels`, with its values.
+    @Test func theFilmsLoudnessCountsTheRampsOfItsCuts() async throws {
+        let folder = try TemporaryFolder(), out = try TemporaryFolder()
+        let loud = try await sounding(folder, "loud.mov", TestRecordings.claps(at: [1, 2.5, 4, 5], seconds: 6,
+                                                                               loudness: 0.6, noise: 0.3))
+        let quiet = try await sounding(folder, "quiet.mov", TestRecordings.claps(at: [1, 2.5, 4, 5], seconds: 6,
+                                                                                 loudness: 0.06, noise: 0.03))
+        var levels = SoundLevels()
+        (levels.target, levels.fadeIn, levels.fadeOut, levels.crossfade) = (-18, 2, 3, 0.8)
+        var film = try film([loud, quiet], levels: levels)
+        try film.apply(.crossfade(2, 1.5))
+        // Before the encoder: AAC takes some of the highs of full-band noise, and with them
+        // loudness, which is no matter of the gain.
+        let sound = try await mixedSound(film)
+        let target = out.url.appendingPathComponent("mix.wav")
+        try write(sound.left, sound.right, to: target)
+
+        let found = try reference(target)
+        print(String(format: "levels: film with ramps at its cut, as mixed: %.2f LUFS, %.2f dBTP", found.lufs, found.peak))
+        #expect(abs(found.lufs + 18) <= 0.1, "\(found.lufs) LUFS")
+        #expect(found.peak <= -1)
+    }
+
     @Test func aSplitTakeHasOneGain() async throws {
         let folder = try TemporaryFolder()
         // Quiet in its first half, loud in its second: one gain over both.

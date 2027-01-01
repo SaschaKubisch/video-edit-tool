@@ -87,8 +87,13 @@ public actor SoundMeter {
         let limit = levels.peak - 0.5
         mix.ceiling = Float(pow(10, limit / 20))
 
+        // What of each run is left in the film, by 100 ms of film time: for the film's loudness.
+        let envelope = Envelope(plan: plan, mix: .unity(plan.runs.count))
+        let slot = Double(sliceSamples)
+        let slots = Int(plan.total) / sliceSamples
+
         struct Measured {
-            var blocks: [(energy: Double, fade: Double)] = []
+            var inFilm: [(slot: Int, energy: Double)] = []
             var peak: Float = 0
             var own: Double?
         }
@@ -99,7 +104,7 @@ public actor SoundMeter {
                 continue
             }
             var measured = Measured()
-            var energies: [Double] = [], centres: [Double] = []
+            var energies: [Double] = []
             let core = run.file(from: run.from, to: run.to)
             var whole = true
             for number in range {
@@ -108,20 +113,22 @@ public actor SoundMeter {
                 measured.peak = max(measured.peak, slice.peak)
                 // A slice belongs to the scene its middle lies in.
                 let middle = origin + (Double(number) + 0.5) / 10
-                if let core, core.contains(middle) {
-                    energies.append(slice.energy)
-                    centres.append(Double(run.from) + (middle - run.time(at: run.from)) * Double(soundRate))
-                }
+                if let core, core.contains(middle) { energies.append(slice.energy) }
+                // In the film it counts wherever it sounds, under a crossfade too.
+                let at = Double(run.from) + (origin + Double(number) / 10 - run.time(at: run.from)) * Double(soundRate)
+                let energy = slice.energy * envelope.kept(index, from: at, length: slot)
+                guard energy > 0 else { continue }
+                // Shared between the two slots it lies over.
+                let first = Int((at / slot).rounded(.down))
+                let over = at / slot - Double(first)
+                measured.inFilm.append((first, energy * (1 - over)))
+                measured.inFilm.append((first + 1, energy * over))
             }
             guard whole else {
                 mix.complete = false
                 continue
             }
-            measured.blocks = gatingBlocks(energies).enumerated().map { number, energy in
-                let fade = plan.filmFade(at: (centres[number] + centres[number + 3]) / 2)
-                return (energy, fade * fade)
-            }
-            measured.own = integratedLoudness(measured.blocks.map { ($0.energy, 1) })
+            measured.own = integratedLoudness(gatingBlocks(energies).map { ($0, 1) })
             found[index] = measured
         }
 
@@ -138,17 +145,23 @@ public actor SoundMeter {
                 return min(scene + film, highest[index])
             }
         }
+        func filmLoudness(_ gains: [Double]) -> Double? {
+            var sum = [Double](repeating: 0, count: slots)
+            for (index, measured) in found.enumerated() {
+                let power = pow(10, gains[index] / 10)
+                for part in measured?.inFilm ?? [] where sum.indices.contains(part.slot) {
+                    sum[part.slot] += part.energy * power
+                }
+            }
+            return integratedLoudness(gatingBlocks(sum).map { ($0, 1) })
+        }
         // The film as a whole to the target too: one more gain, as far as each scene's limits
-        // let it through. The film's loudness comes from the scenes' blocks, so nothing is
+        // let it through. The film's loudness comes from the measured slices, so nothing is
         // read again.
         var film = 0.0
         if mix.complete {
             for _ in 0..<40 {
-                let now = gains(film: film)
-                let blocks = found.indices.flatMap { index in
-                    (found[index]?.blocks ?? []).map { ($0.energy, $0.fade * pow(10, now[index] / 10)) }
-                }
-                guard let loudness = integratedLoudness(blocks), abs(levels.target - loudness) > 0.01 else { break }
+                guard let loudness = filmLoudness(gains(film: film)), abs(levels.target - loudness) > 0.01 else { break }
                 film = min(max(film + levels.target - loudness, -60), 60)
             }
         }
@@ -163,9 +176,7 @@ public actor SoundMeter {
             return (measured?.own, 20 * log10(Double(measured?.peak ?? 0)), chosen[index],
                     measured != nil && chosen[index] < wanted - 0.05)
         }
-        mix.loudness = integratedLoudness(found.indices.flatMap { index in
-            (found[index]?.blocks ?? []).map { ($0.energy, $0.fade * pow(10, chosen[index] / 10)) }
-        })
+        mix.loudness = filmLoudness(chosen)
         return mix
     }
 
