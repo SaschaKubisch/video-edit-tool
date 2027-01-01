@@ -6,7 +6,7 @@ Kind: feat
 
 ## Type
 
-AFK, after the open decision below is answered
+AFK
 
 ## What to build
 
@@ -40,9 +40,9 @@ NOT CHECKED
 HUMAN CHECK
 - Read small text in an exported screen recording.
 
-## Open decisions
+## Settled decisions
 
-- Whether an ultrawide recording is fitted with bars or cropped when nothing is set.
+- 1 January 2027, the user: with nothing set, an ultrawide recording is shown whole with bars, at its own size. A recording smaller than the film is not enlarged, so a 3440x1440 recording has bars on all four sides. Fill is chosen per clip.
 
 ## Blocked by
 

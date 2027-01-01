@@ -12,6 +12,8 @@ Recorded on 29 December 2026 from the user's answers. Where this file and `conte
 - A 4096x2160 clip fills the 3840x2160 frame with its sides cropped equally. 4096x1720 clips are shown whole, with bars.
 - The frame rate of a film follows its clips. The user's clips since 16 October 2026 and all finished films checked run at 25; clips of early October run at 29.97.
 - A clip with an uncertain sound match plays its camera sound until the user confirms the recording. Settled on 30 December 2026, ticket 0030.
+- An ultrawide screen recording is shown whole with bars, at its own size, until the user chooses to fill the frame. Settled on 1 January 2027, ticket 0027.
+- Tickets 0024 to 0027, 0029 and 0030 are merged into `swift-app` once every check passes and the main session has read the changes. When a check fails or cannot be run, the user is asked first. Settled on 1 January 2027. Nothing is merged into `main`.
 - Voice input comes from system dictation or Superwhisper. The app has no speech code.
 - The order: test `.braw`, edit by hand, edit in words, automatic first cut, words on the film, more pictures.
 
@@ -31,5 +33,4 @@ Tickets 0001 to 0018 were written for the Python tool and are not worked as writ
 
 ## Open decisions
 
-- The question under "Open decisions" in ticket 0027.
 - Whether OpenCode Go may be used from a video editor.
