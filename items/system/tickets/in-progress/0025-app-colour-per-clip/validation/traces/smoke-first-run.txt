@@ -1,0 +1,56 @@
+start Fri Jan  1 21:22:35 +07 2027 load { 48.57 43.28 43.69 } free 18G
+smoke: ok     start: no folder, no clips
+smoke: ok     layout: clip list left of the viewer
+smoke: ok     layout: timeline below
+smoke: ok     layout: timeline across the whole width
+smoke: ok     layout: chat right of the viewer
+smoke: ok     a folder that cannot be read shows its reason
+smoke: ok     empty folder: no rows
+smoke: ok     reading: the first row is there before the rest
+smoke: ok     list: ["a.mov", "b.mov", "c.mp4", "damaged.braw", "damaged.mov"]
+smoke:        a.mov 120 frames 640x360 24 fps
+smoke:        b.mov 90 frames 1024x430 30 fps
+smoke:        c.mp4 48 frames 640x360 24 fps
+smoke:        damaged.braw cannot be opened: The file cannot be read and may be damaged or incomplete.
+smoke:        damaged.mov cannot be opened: The file cannot be read and may be damaged or incomplete.
+smoke: ok     list: the two damaged files are named with a reason
+smoke: ok     one damaged .braw does not raise the extension warning
+smoke: ok     opening: the viewer says so
+smoke: ok     a.mov: plays, moving after 91 ms, then 1.50 s and 37 pictures in 1.5 s, opened in 222 ms
+smoke: ok     a.mov: scrubbed to frame 77, the viewer is on frame 77
+smoke: ok     a.mov: the picture is that of frame 77 (SIMD3<Int>(139, 65, 129), expected SIMD3<Int>(138, 64, 128))
+smoke: ok     a clip that cannot be played shows why: The file was read before but did not open this time. Building the composition: The operation could not be completed. An unknown error occurred (-17913) (AVFoundationErrorDomain -11800, NSOSStatusErrorDomain -17913)
+smoke: ok     layout: clip list left of the viewer
+smoke: ok     layout: timeline below
+smoke: ok     layout: timeline across the whole width
+smoke: ok     layout: chat hidden, viewer takes its width
+smoke: ok     a dropped file is refused and the list stays
+smoke: ok     a.mov can be added to the timeline
+smoke: ok     c.mp4 can be added to the timeline
+smoke: ok     timeline: two clips, 168 frames, 24 fps from the first clip, film 3840x2160
+smoke: ok     timeline: the ruler moves the playhead to frame 130 and the viewer shows the film
+smoke: ok     invariant I2: the viewer plays the film's composition
+smoke: ok     timeline: the film plays across the cut, playhead on frame 135
+smoke: ok     timeline: a clip of another frame rate is refused: b.mov has another frame rate than the film.
+smoke: ok     export: a folder with originals is refused (clips holds original recordings. Choose a folder outside it.)
+smoke: ok     export: ready, 3840 x 2160
+smoke: ok     export: E typed in the sheet adds no clip
+smoke: ok     export: cancelled, nothing left (stopped, [])
+smoke: ok     export: done, 36565365 bytes
+smoke: ok     export: 168 frames, the timeline's film has 168
+smoke: ok     export: the file exists, Replace is offered
+smoke: ok     sound: matching starts when the folder is read (running(done: 0, total: 5))
+smoke:        longest stall of the main thread while matching: 0.14 s
+smoke: ok     sound: the recording of the clip's own name: C001.WAV +0.500
+smoke: ok     sound: the recording with a Zoom name: ZOOM0002.WAV -0.400
+smoke: ok     sound: a silent recording is a failed measurement: No common sound was found: one of the two is silent or too short.
+smoke: ok     sound: a clip without a recording is named
+smoke: ok     invariant I2: the viewer's composition takes its sound from ["C001.WAV"]
+smoke: ok     sound: the clip plays with the recording, frame 36
+smoke: ok     sound: after a failed measurement the camera sound stays
+smoke: ok     uncertain: the recording is named and not used (camera sound)
+smoke: ok     uncertain: the viewer plays the camera sound (["C005.mov"])
+smoke: ok     confirmed: the viewer plays the recording (C005.WAV +1.501, ["C005.WAV"])
+smoke: FAILED: timed out waiting for the clip on the film
+smoke: FAILED (exit 1)
+exit 1 Fri Jan  1 21:24:46 +07 2027

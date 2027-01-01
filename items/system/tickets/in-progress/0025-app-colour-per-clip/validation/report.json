@@ -1,0 +1,840 @@
+{
+ "ticket": "0025-app-colour-per-clip",
+ "title": "Colours per clip",
+ "spec": "context/swift-app.md",
+ "branch": "feat/0025-app-colour-per-clip",
+ "started": "2027-01-01T12:09:01Z",
+ "ended": "2027-01-01T17:01:48Z",
+ "ended_by": "conditions passed; an existing export check fails with a look on",
+ "verdict": {
+  "builder": "not_ready",
+  "reasons": [
+   "check-real.sh export fails with a look on",
+   "smoke.sh and smoke.sh edit failed once each",
+   "Agreement with Resolve not checked"
+  ],
+  "judge": null
+ },
+ "summary": "Camera log clips get the film look; converted clips and screen recordings do not; unknown ones ask. All four completion conditions pass. The older export check on real clips fails once a look is on, because it compares with the ungraded camera frame.",
+ "steps": [
+  {
+   "n": 1,
+   "summary": "Baseline on 131d7ee: 141 tests passed"
+  },
+  {
+   "n": 2,
+   "summary": "Gamma read from the movie's metadata and sidecar; all clips checked are log"
+  },
+  {
+   "n": 3,
+   "summary": "Base look per clip, creative LUT per film, one compositor"
+  },
+  {
+   "n": 4,
+   "summary": "ARRI cube built in memory, 65 points, from published formulas"
+  },
+  {
+   "n": 5,
+   "summary": "Nine real frames against the Python tool: 47.6 to 54.6 dB"
+  },
+  {
+   "n": 6,
+   "summary": "Conditions pass on 97cca3c; README and design brief written"
+  }
+ ],
+ "tests": [
+  {
+   "kind": "unit",
+   "name": "aCameraClipsGammaComesFromItsMetadataAndNeverFromItsTags",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "aSidecarBesideTheClipOverridesItsMetadata",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "normalVideoIsConvertedAndAnythingElseIsAsked",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "theGammaIsReadFromAFile",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "blackmagicsSampleArrivesConvertedAndItsSidecarCounts",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "theUsersWordCountsOverTheFile",
+   "proves": "step 3",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "onlyALogClipGoesThroughTheLooksAndAFilmWithoutOneNeedsNoLUT",
+   "proves": "step 3",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "aBrokenLUTIsRefusedAndNotMisread",
+   "proves": "step 3",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "eachChoiceIsAnEditOfTheFilmThatCanBeUndone",
+   "proves": "invariant I3",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "aMovedClipKeepsWhatWasSaidAboutIt",
+   "proves": "step 3",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "theChoicesAreSavedWithTheFilmAndOlderFilmsStillOpen",
+   "proves": "step 3",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "theBlackmagicCurveGivesThePublishedValues",
+   "proves": "step 4",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "theLogCCurveGivesThePublishedValues",
+   "proves": "step 4",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "greyStaysGreyAndTheGamutsAreTheRightWayRound",
+   "proves": "step 4",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "aDatLUTIsReadWithBlueFastest",
+   "proves": "step 4",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "oneCubeIsCloseToTheTwoStepsDoneOneAfterTheOther",
+   "proves": "step 4",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "thePictureGoesThroughTheLUTAsItsTableSays",
+   "proves": "step 3",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "aLUTOfYourOwnThatCannotBeUsedSaysWhatToDo",
+   "proves": "the message names the file and the way out",
+   "result": "pass",
+   "evidence": null,
+   "bug_fix": true,
+   "proved_failing": true
+  },
+  {
+   "kind": "unit",
+   "name": "withLooksAnExportedFrameIsTheViewersFrame",
+   "proves": "invariant I2",
+   "result": "pass",
+   "evidence": null,
+   "bug_fix": true,
+   "proved_failing": true
+  },
+  {
+   "kind": "end to end",
+   "name": "check-real.sh colour, Recordings_261219, 261207, 261003",
+   "proves": "step 5: 47.6 to 54.6 dB on nine frames, limit 35",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "end to end",
+   "name": "smoke.sh colour",
+   "proves": "the colour states of the window",
+   "result": "pass",
+   "evidence": "walkthrough-60-colour-log-1280x800.png"
+  },
+  {
+   "kind": "end to end",
+   "name": "smoke.sh",
+   "proves": "existing window states, passed on its second run",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "end to end",
+   "name": "smoke.sh edit",
+   "proves": "existing editing by hand, passed on its second run",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "end to end",
+   "name": "smoke.sh relink",
+   "proves": "existing saving and relinking",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "end to end",
+   "name": "smoke.sh switching",
+   "proves": "500 clip changes",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "end to end",
+   "name": "check-real.sh playback, looks none, gen5, arri",
+   "proves": "no frame dropped in any",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "end to end",
+   "name": "check-real.sh export, VE_LOOK=none",
+   "proves": "existing export check without a look",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "end to end",
+   "name": "check-real.sh export, gen5 and arri",
+   "proves": "existing export check with the default look",
+   "result": "fail",
+   "evidence": null
+  }
+ ],
+ "not_tested": [
+  {
+   "what": "Agreement with DaVinci Resolve",
+   "reason": "Ticket says not checked; the human check is open."
+  },
+  {
+   "what": "The menus and LUT chooser by mouse",
+   "reason": "The smoke run calls the model instead."
+  },
+  {
+   "what": "The ARRI look on real clips by eye",
+   "reason": "No still was looked at or kept."
+  },
+  {
+   "what": "Extended Video gamma name on a real file",
+   "reason": "No such clip on the drive."
+  },
+  {
+   "what": "Speed of two overlapping clips with looks",
+   "reason": "That playback row builds its composition without looks."
+  },
+  {
+   "what": "Export with a look on real clips, framing",
+   "reason": "The existing check compares with the ungraded frame."
+  }
+ ],
+ "commands": [
+  {
+   "command": "swift test --package-path app   (baseline, commit 131d7ee, load 43)",
+   "exit_code": 0,
+   "commit": "131d7ee",
+   "whole_suite": true
+  },
+  {
+   "command": "VE_LOOK=none check-real.sh export   (load 39)",
+   "exit_code": 0,
+   "commit": "2e8126a",
+   "whole_suite": false
+  },
+  {
+   "command": "VE_LOOK=gen5 check-real.sh export   (load 48)",
+   "exit_code": 1,
+   "commit": "2e8126a",
+   "whole_suite": false
+  },
+  {
+   "command": "VE_LOOK=arri check-real.sh export   (load 49)",
+   "exit_code": 1,
+   "commit": "2e8126a",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/smoke.sh   (first run, load 49)",
+   "exit_code": 1,
+   "commit": "97cca3c",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/smoke.sh edit   (first run, load 42)",
+   "exit_code": 1,
+   "commit": "97cca3c",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/smoke.sh   (second run, load 63)",
+   "exit_code": 0,
+   "commit": "97cca3c",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/smoke.sh edit   (second run, load 46)",
+   "exit_code": 0,
+   "commit": "97cca3c",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/smoke.sh relink",
+   "exit_code": 0,
+   "commit": "97cca3c",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/smoke.sh switching",
+   "exit_code": 0,
+   "commit": "97cca3c",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/smoke.sh colour",
+   "exit_code": 0,
+   "commit": "97cca3c",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/smoke.sh colour   (again, for its screenshots)",
+   "exit_code": 0,
+   "commit": "97cca3c",
+   "whole_suite": false
+  },
+  {
+   "command": ".venv/bin/python -m unittest discover -s tests",
+   "exit_code": 0,
+   "commit": "97cca3c",
+   "whole_suite": false
+  },
+  {
+   "command": "swift test --package-path app --filter LookTests",
+   "exit_code": 0,
+   "commit": "97cca3c",
+   "whole_suite": false
+  },
+  {
+   "command": "swift test --package-path app --filter SameFrameTests",
+   "exit_code": 0,
+   "commit": "97cca3c",
+   "whole_suite": false
+  },
+  {
+   "command": "swift test --package-path app",
+   "exit_code": 0,
+   "commit": "97cca3c",
+   "whole_suite": true
+  },
+  {
+   "command": "app/scripts/check-real.sh colour",
+   "exit_code": 0,
+   "commit": "97cca3c",
+   "whole_suite": false
+  }
+ ],
+ "screenshots": [
+  {
+   "file": "walkthrough-60-colour-log",
+   "claim": "A log clip gets the Gen 5 look; the bar says why",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-61-colour-asks",
+   "claim": "An unknown clip is shown as recorded and the app asks",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-62-colour-marked",
+   "claim": "Marked as camera log, the same clip gets the look",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-63-colour-arri",
+   "claim": "The film in the ARRI look",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-64-colour-lut",
+   "claim": "A LUT of the user that swaps red and blue lies on top",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-65-colour-lut-missing",
+   "claim": "A missing LUT stops the picture and is named",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-66-colour-export",
+   "claim": "The export sheet names the clip of unknown colour",
+   "sizes": [
+    "1280x800"
+   ]
+  }
+ ],
+ "journeys": [
+  {
+   "role": "owner",
+   "steps": [
+    {
+     "n": 1,
+     "caption": "A camera log clip gets the film look",
+     "screenshot": "walkthrough-60-colour-log",
+     "before": null
+    },
+    {
+     "n": 2,
+     "caption": "An unknown clip is not guessed; the app asks",
+     "screenshot": "walkthrough-61-colour-asks",
+     "before": null
+    },
+    {
+     "n": 3,
+     "caption": "The answer is applied and named in the list",
+     "screenshot": "walkthrough-62-colour-marked",
+     "before": null
+    },
+    {
+     "n": 4,
+     "caption": "One menu changes the look of the film",
+     "screenshot": "walkthrough-63-colour-arri",
+     "before": null
+    },
+    {
+     "n": 5,
+     "caption": "One creative LUT goes on top",
+     "screenshot": "walkthrough-64-colour-lut",
+     "before": null
+    },
+    {
+     "n": 6,
+     "caption": "A missing LUT shows no wrong picture",
+     "screenshot": "walkthrough-65-colour-lut-missing",
+     "before": null
+    },
+    {
+     "n": 7,
+     "caption": "Export says which clips stay as recorded",
+     "screenshot": "walkthrough-66-colour-export",
+     "before": null
+    }
+   ]
+  }
+ ],
+ "changes": [
+  {
+   "file": "app/DESIGN.md",
+   "module": "Documentation",
+   "added": 14,
+   "removed": 1,
+   "risk": "low",
+   "risk_reason": "new or small change"
+  },
+  {
+   "file": "app/README.md",
+   "module": "Documentation",
+   "added": 54,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "new or small change"
+  },
+  {
+   "file": "app/Sources/EditorApp/AppModel+Colour.swift",
+   "module": "App window",
+   "added": 94,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "new or small change"
+  },
+  {
+   "file": "app/Sources/EditorApp/AppModel+Edit.swift",
+   "module": "App window",
+   "added": 7,
+   "removed": 2,
+   "risk": "low",
+   "risk_reason": "new or small change"
+  },
+  {
+   "file": "app/Sources/EditorApp/AppModel+Sound.swift",
+   "module": "App window",
+   "added": 1,
+   "removed": 1,
+   "risk": "low",
+   "risk_reason": "new or small change"
+  },
+  {
+   "file": "app/Sources/EditorApp/AppModel.swift",
+   "module": "App window",
+   "added": 14,
+   "removed": 1,
+   "risk": "low",
+   "risk_reason": "new or small change"
+  },
+  {
+   "file": "app/Sources/EditorApp/ClipList.swift",
+   "module": "App window",
+   "added": 1,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "new or small change"
+  },
+  {
+   "file": "app/Sources/EditorApp/ColourViews.swift",
+   "module": "App window",
+   "added": 93,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "new or small change"
+  },
+  {
+   "file": "app/Sources/EditorApp/ExportModel.swift",
+   "module": "App window",
+   "added": 11,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "new or small change"
+  },
+  {
+   "file": "app/Sources/EditorApp/ExportSheet.swift",
+   "module": "App window",
+   "added": 4,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "new or small change"
+  },
+  {
+   "file": "app/Sources/EditorApp/Smoke.swift",
+   "module": "Smoke checks",
+   "added": 5,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "new or small change"
+  },
+  {
+   "file": "app/Sources/EditorApp/SmokeColour.swift",
+   "module": "Smoke checks",
+   "added": 62,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "new or small change"
+  },
+  {
+   "file": "app/Sources/EditorApp/SmokeColourStates.swift",
+   "module": "Smoke checks",
+   "added": 160,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "new or small change"
+  },
+  {
+   "file": "app/Sources/EditorApp/SmokeExport.swift",
+   "module": "Smoke checks",
+   "added": 1,
+   "removed": 0,
+   "risk": "high",
+   "risk_reason": "existing export check now fails with a look on"
+  },
+  {
+   "file": "app/Sources/EditorApp/SmokePlayback.swift",
+   "module": "Smoke checks",
+   "added": 2,
+   "removed": 1,
+   "risk": "low",
+   "risk_reason": "new or small change"
+  },
+  {
+   "file": "app/Sources/EditorApp/Viewer.swift",
+   "module": "App window",
+   "added": 5,
+   "removed": 2,
+   "risk": "low",
+   "risk_reason": "new or small change"
+  },
+  {
+   "file": "app/Sources/EditorApp/ViewerPane.swift",
+   "module": "App window",
+   "added": 1,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "new or small change"
+  },
+  {
+   "file": "app/Sources/Engine/ArriLook.swift",
+   "module": "Engine",
+   "added": 74,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "new or small change"
+  },
+  {
+   "file": "app/Sources/Engine/Colour.swift",
+   "module": "Engine",
+   "added": 65,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "new or small change"
+  },
+  {
+   "file": "app/Sources/Engine/Composition.swift",
+   "module": "Engine",
+   "added": 37,
+   "removed": 6,
+   "risk": "high",
+   "risk_reason": "viewer and export build every film here"
+  },
+  {
+   "file": "app/Sources/Engine/Cube.swift",
+   "module": "Engine",
+   "added": 120,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "new or small change"
+  },
+  {
+   "file": "app/Sources/Engine/Export.swift",
+   "module": "Engine",
+   "added": 5,
+   "removed": 4,
+   "risk": "low",
+   "risk_reason": "new or small change"
+  },
+  {
+   "file": "app/Sources/Engine/Film.swift",
+   "module": "Engine",
+   "added": 15,
+   "removed": 1,
+   "risk": "medium",
+   "risk_reason": "every edit goes through it"
+  },
+  {
+   "file": "app/Sources/Engine/FilmFile.swift",
+   "module": "Engine",
+   "added": 58,
+   "removed": 6,
+   "risk": "medium",
+   "risk_reason": "the saved film format"
+  },
+  {
+   "file": "app/Sources/Engine/Folder.swift",
+   "module": "Engine",
+   "added": 8,
+   "removed": 3,
+   "risk": "low",
+   "risk_reason": "new or small change"
+  },
+  {
+   "file": "app/Sources/Engine/Gamma.swift",
+   "module": "Engine",
+   "added": 187,
+   "removed": 0,
+   "risk": "medium",
+   "risk_reason": "a wrong reading gives a wrong picture"
+  },
+  {
+   "file": "app/Sources/Engine/LookCompositor.swift",
+   "module": "Engine",
+   "added": 92,
+   "removed": 0,
+   "risk": "medium",
+   "risk_reason": "draws every frame of a film with a look"
+  },
+  {
+   "file": "app/Sources/Engine/LookFiles.swift",
+   "module": "Engine",
+   "added": 81,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "new or small change"
+  },
+  {
+   "file": "app/Sources/FilmDocuments/FilmDocument.swift",
+   "module": "Documents",
+   "added": 10,
+   "removed": 4,
+   "risk": "low",
+   "risk_reason": "new or small change"
+  },
+  {
+   "file": "app/Sources/FilmDocuments/FilmUndo.swift",
+   "module": "Documents",
+   "added": 4,
+   "removed": 2,
+   "risk": "low",
+   "risk_reason": "new or small change"
+  },
+  {
+   "file": "app/Sources/TestClips/TestClips.swift",
+   "module": "Test clips",
+   "added": 23,
+   "removed": 8,
+   "risk": "low",
+   "risk_reason": "new or small change"
+  },
+  {
+   "file": "app/Sources/make-clips/main.swift",
+   "module": "Test clips",
+   "added": 8,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "new or small change"
+  },
+  {
+   "file": "app/Tests/EngineTests/DocumentTests.swift",
+   "module": "Tests",
+   "added": 1,
+   "removed": 1,
+   "risk": "low",
+   "risk_reason": "property list gains colour, as that test demands"
+  },
+  {
+   "file": "app/Tests/EngineTests/LookSupport.swift",
+   "module": "Tests",
+   "added": 39,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "new or small change"
+  },
+  {
+   "file": "app/Tests/EngineTests/LookTests.swift",
+   "module": "Tests",
+   "added": 402,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "new or small change"
+  },
+  {
+   "file": "app/Tests/EngineTests/SameFrameTests.swift",
+   "module": "Tests",
+   "added": 37,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "new or small change"
+  },
+  {
+   "file": "app/scripts/check-real.sh",
+   "module": "Scripts",
+   "added": 20,
+   "removed": 2,
+   "risk": "low",
+   "risk_reason": "new or small change"
+  },
+  {
+   "file": "app/scripts/colour-compare.py",
+   "module": "Scripts",
+   "added": 90,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "new or small change"
+  },
+  {
+   "file": "app/scripts/smoke.sh",
+   "module": "Scripts",
+   "added": 15,
+   "removed": 1,
+   "risk": "low",
+   "risk_reason": "new or small change"
+  }
+ ],
+ "problems": [
+  {
+   "problem": "The colour filter also drew outside the picture; bars turned white.",
+   "cause": "CIColorCube colours the whole plane.",
+   "fix": "Keep the result inside the picture with source-in compositing.",
+   "commit": "2e4f3d2"
+  },
+  {
+   "problem": "A clip could lose its look without a word.",
+   "cause": "A second open of a .braw is sometimes refused.",
+   "fix": "Read the gamma through the open asset; a failed read fails the composition.",
+   "commit": "647530e"
+  },
+  {
+   "problem": "A missing LUT of the user asked to install Resolve.",
+   "cause": "One message for every LUT.",
+   "fix": "Own wording, and a plain one for a file that is no text.",
+   "commit": "2e8126a"
+  }
+ ],
+ "diagrams": [
+  {
+   "title": "Where a clip gets its colour",
+   "text": "flowchart LR\n  F[clip file] --> G[read gamma]:::changed\n  U[user's word per clip]:::changed --> C{log?}\n  G --> C\n  C -- yes --> L[base look, then creative LUT]:::changed\n  C -- no or unknown --> R[as recorded]\n  L --> P[one composition]\n  R --> P\n  P --> V[viewer]\n  P --> E[export]\n  subgraph legend\n    K[changed by this ticket]:::changed\n  end\n  classDef changed fill:#ffe8b0,stroke:#8a6100"
+  }
+ ],
+ "rounds": [],
+ "traces": [
+  {
+   "test": "check-real.sh export, gen5 and arri",
+   "file": "traces/export-gen5.txt",
+   "retried": false
+  },
+  {
+   "test": "check-real.sh export, gen5 and arri",
+   "file": "traces/export-arri.txt",
+   "retried": false
+  },
+  {
+   "test": "smoke.sh",
+   "file": "traces/smoke-first-run.txt",
+   "retried": true
+  },
+  {
+   "test": "smoke.sh edit",
+   "file": "traces/smoke-edit-first-run.txt",
+   "retried": true
+  }
+ ]
+}

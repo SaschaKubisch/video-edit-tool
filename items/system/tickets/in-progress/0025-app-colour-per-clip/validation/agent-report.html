@@ -1,0 +1,775 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>0025 Colours per clip: validation report</title>
+<style>
+/* Validation report. Light and dark by prefers-color-scheme; print is
+   always light. Self-contained: no web fonts, no images. */
+
+:root {
+  color-scheme: light dark;
+  --bg: #ece7da;
+  --surface: #fffdf6;
+  --surface-2: #f5f0e2;
+  --ink: #1c1a14;
+  --muted: #655f50;
+  --line: #d8d0ba;
+  --line-strong: #b9af93;
+  --ok: #1a7344;
+  --ok-soft: #dcefe3;
+  --warn: #a35f00;
+  --warn-soft: #f8e7c0;
+  --bad: #b3261e;
+  --bad-soft: #f6d8d3;
+  --accent: #24406f;
+  --add: #2f9460;
+  --del: #cc4a3f;
+  --changed-fill: #fff0b3;
+  --changed-stroke: #a67c00;
+  --role-0: #2f5d9e;
+  --role-1: #8a4a9e;
+  --role-2: #0e7c86;
+  --role-3: #a65a2e;
+  --shadow: 0 1px 0 rgba(60, 50, 20, .05), 0 14px 28px -18px rgba(60, 50, 20, .35);
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --sans: "Avenir Next", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+}
+
+@media screen and (prefers-color-scheme: dark) {
+  :root {
+    --bg: #121418;
+    --surface: #1b1e24;
+    --surface-2: #232730;
+    --ink: #ebe7dc;
+    --muted: #a09b8c;
+    --line: #2f343e;
+    --line-strong: #474d5a;
+    --ok: #2f9d63;
+    --ok-soft: #153626;
+    --warn: #d9962b;
+    --warn-soft: #3b2c0e;
+    --bad: #e0574d;
+    --bad-soft: #3d1b18;
+    --accent: #8fb1ee;
+    --add: #3cb878;
+    --del: #e5675c;
+    --changed-fill: #5a4600;
+    --changed-stroke: #e3b81d;
+    --role-0: #7aa6e8;
+    --role-1: #c18ad6;
+    --role-2: #4fc2cb;
+    --role-3: #e39a6a;
+    --shadow: 0 1px 0 rgba(0, 0, 0, .3), 0 14px 28px -18px rgba(0, 0, 0, .8);
+  }
+}
+
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 15px/1.5 var(--sans);
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+body.v-ready { --v: var(--ok); --v-soft: var(--ok-soft); --vb: #1a7344; }
+body.v-ready_with_notes { --v: var(--warn); --v-soft: var(--warn-soft); --vb: #9a5a00; }
+body.v-not_ready { --v: var(--bad); --v-soft: var(--bad-soft); --vb: #a8231b; }
+body.v-none { --v: #5b5b66; --v-soft: var(--surface-2); --vb: #55555f; }
+
+a { color: var(--accent); text-decoration-thickness: 1px; text-underline-offset: 2px; }
+code, .mono { font-family: var(--mono); font-size: .88em; }
+h1, h2, h3, h4, p { margin: 0; }
+svg { display: block; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 0 20px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+
+/* ---- top bar (sticky) ---- */
+.top {
+  position: sticky; top: 0; z-index: 30;
+  background: color-mix(in srgb, var(--bg) 90%, transparent);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--line);
+}
+.top .wrap { display: flex; align-items: center; gap: 18px; min-height: 46px; }
+.top-id { display: flex; align-items: center; gap: 9px; font-weight: 650; white-space: nowrap; min-width: 0; }
+.top-id .dot { width: 11px; height: 11px; border-radius: 50%; background: var(--v); flex: none; box-shadow: 0 0 0 3px var(--v-soft); }
+.top-id .num { font-family: var(--mono); font-size: .85em; color: var(--muted); font-weight: 500; }
+.top-id .ttl { overflow: hidden; text-overflow: ellipsis; }
+.top nav { margin-left: auto; display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; }
+.top nav::-webkit-scrollbar { display: none; }
+.top nav a {
+  color: var(--muted); text-decoration: none; padding: 6px 10px; border-radius: 6px;
+  font-size: .86rem; font-weight: 550; white-space: nowrap;
+}
+.top nav a:hover { color: var(--ink); background: var(--surface-2); }
+.top nav a.on { color: var(--ink); background: var(--surface); box-shadow: inset 0 -2px 0 var(--v); }
+
+main { padding-bottom: 64px; }
+
+/* ---- verdict banner ---- */
+.banner {
+  margin-top: 18px;
+  color: #fff;
+  background:
+    repeating-linear-gradient(135deg, rgba(255, 255, 255, .055) 0 2px, transparent 2px 14px),
+    linear-gradient(120deg, color-mix(in srgb, var(--vb) 82%, #000), var(--vb));
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+  padding: 26px 28px;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 18px 36px;
+  align-items: center;
+  animation: rise .5s ease both;
+}
+.banner-main { display: flex; align-items: center; gap: 20px; min-width: 0; }
+.stamp {
+  flex: none; width: 76px; height: 76px; border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, .92);
+  box-shadow: 0 0 0 5px rgba(255, 255, 255, .18);
+  display: grid; place-items: center; transform: rotate(-6deg);
+}
+.stamp svg { width: 40px; height: 40px; }
+.eyebrow { font-size: .74rem; letter-spacing: .14em; text-transform: uppercase; font-weight: 650; opacity: .85; }
+.verdict-word {
+  font: 700 clamp(2.1rem, 5.4vw, 3.5rem)/1 var(--serif);
+  letter-spacing: -.01em; margin-top: 6px;
+}
+.banner-side { display: grid; gap: 12px; min-width: 0; }
+.reasons { margin: 0; padding: 0; list-style: none; display: grid; gap: 7px; }
+.reasons li {
+  display: flex; gap: 10px; align-items: flex-start;
+  font-size: 1rem; line-height: 1.35; font-weight: 520;
+}
+.reasons li::before {
+  content: ""; flex: none; width: 8px; height: 8px; margin-top: .45em;
+  border-radius: 2px; background: rgba(255, 255, 255, .9); transform: rotate(45deg);
+}
+.judge {
+  border: 1px solid rgba(255, 255, 255, .45); border-radius: 10px;
+  padding: 9px 12px; background: rgba(0, 0, 0, .14);
+  display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; align-items: baseline;
+}
+.judge .eyebrow { grid-column: 1 / -1; }
+.judge .res { font-weight: 800; letter-spacing: .06em; font-size: .8rem; text-transform: uppercase;
+  padding: 1px 8px; border-radius: 999px; background: #fff; color: #222; }
+.judge .res.pass { color: #14663a; }
+.judge .res.fail { color: #a3201a; }
+.judge .line { font-size: .92rem; line-height: 1.35; }
+.banner-meta {
+  grid-column: 1 / -1; border-top: 1px solid rgba(255, 255, 255, .28); padding-top: 10px;
+  display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: .8rem; opacity: .92;
+}
+.banner-meta span { font-family: var(--mono); font-size: .78rem; overflow-wrap: anywhere; }
+
+/* ---- tiles + summary ---- */
+.tiles {
+  margin-top: 16px; display: grid; gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(6.6rem, 1fr));
+}
+.tile {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
+  padding: 11px 13px 10px; position: relative; overflow: hidden;
+  animation: rise .5s ease both;
+}
+.tile::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--line-strong); }
+.tile.t-ok::before { background: var(--ok); }
+.tile.t-warn::before { background: var(--warn); }
+.tile.t-bad::before { background: var(--bad); }
+.tile:nth-child(1) { animation-delay: .04s; } .tile:nth-child(2) { animation-delay: .08s; }
+.tile:nth-child(3) { animation-delay: .12s; } .tile:nth-child(4) { animation-delay: .16s; }
+.tile:nth-child(5) { animation-delay: .2s; }  .tile:nth-child(6) { animation-delay: .24s; }
+.tile:nth-child(7) { animation-delay: .28s; }
+.tile-num { font: 700 1.9rem/1 var(--serif); letter-spacing: -.01em; }
+.tile-num small { font-size: .55em; color: var(--muted); font-weight: 600; }
+.tile-label { font-size: .78rem; color: var(--muted); font-weight: 600; margin-top: 4px; line-height: 1.2; }
+.tile-sub { font-size: .74rem; margin-top: 3px; color: var(--muted); }
+.tile-sub.bad { color: var(--bad); font-weight: 700; }
+.seg { display: flex; height: 5px; border-radius: 3px; overflow: hidden; background: var(--surface-2); margin-top: 8px; }
+.seg i { display: block; height: 100%; }
+.seg .g { background: var(--ok); } .seg .r { background: var(--bad); } .seg .b { background: var(--accent); }
+.dots { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 8px; }
+.dots i { width: 9px; height: 9px; border-radius: 2px; background: var(--ok); }
+.dots i.r { background: var(--bad); }
+.dots i.d { border-radius: 50%; }
+
+.summary {
+  margin: 14px 0 0; padding: 4px 0 4px 16px; border-left: 3px solid var(--v);
+  font: 1.12rem/1.45 var(--serif); max-width: 70ch;
+}
+.summary p + p { margin-top: 4px; }
+.summary b { font: 650 .8rem var(--mono); color: var(--muted); margin-right: 6px; }
+
+/* ---- sections ---- */
+.sec { margin-top: 44px; scroll-margin-top: 58px; }
+.sec-h { display: flex; align-items: baseline; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+.sec-n { font: 600 .8rem var(--mono); color: var(--muted); }
+.sec-h h2 { font: 700 1.55rem/1.1 var(--serif); letter-spacing: -.005em; }
+.sec-h .aside { margin-left: auto; display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: .78rem; color: var(--muted); }
+.empty { color: var(--muted); font-size: .9rem; padding: 12px 14px; border: 1px dashed var(--line-strong); border-radius: 8px; }
+.note { color: var(--muted); font-size: .88rem; max-width: 70ch; margin-top: 8px; }
+
+/* ---- storyboard ---- */
+.video { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 18px; box-shadow: var(--shadow); }
+.video + .video { margin-top: -6px; }
+.video-h { display: flex; flex-wrap: wrap; gap: 6px 8px; align-items: center; margin-bottom: 10px; }
+.video-h .vt { font-weight: 650; font-size: .86rem; margin-right: 6px; }
+.chap {
+  display: inline-flex; gap: 7px; align-items: baseline; text-decoration: none; color: var(--ink);
+  background: var(--surface-2); border: 1px solid var(--line); border-radius: 999px; padding: 3px 11px 3px 9px; font-size: .82rem;
+}
+.chap:hover { border-color: var(--accent); }
+.chap .t { font-family: var(--mono); font-size: .72rem; color: var(--muted); }
+.video video { display: block; width: 100%; max-height: 340px; background: #000; border-radius: 8px; }
+.video-print { display: none; }
+
+.ticket-head { font: 700 1.1rem var(--serif); margin: 26px 0 10px; padding-bottom: 6px; border-bottom: 2px solid var(--ink); display: flex; gap: 10px; align-items: baseline; }
+.ticket-head .num { font: 600 .82rem var(--mono); color: var(--muted); }
+.role { margin-top: 18px; }
+.role:first-child { margin-top: 0; }
+.role-h { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.role-chip {
+  --c: var(--role-0);
+  display: inline-flex; align-items: center; gap: 8px; font-weight: 700; font-size: .9rem;
+  text-transform: capitalize; color: var(--c);
+}
+.role-chip::before { content: ""; width: 12px; height: 12px; border-radius: 3px; background: var(--c); }
+.role-h .cnt { color: var(--muted); font-size: .8rem; }
+.role-h::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.steps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.step {
+  --c: var(--role-0);
+  background: var(--surface); border: 1px solid var(--line); border-top: 3px solid var(--c);
+  border-radius: 10px; padding: 11px 12px 12px; box-shadow: var(--shadow); min-width: 0;
+  scroll-margin-top: 62px;
+}
+.step.has-before { grid-column: 1 / -1; }
+.step:target { outline: 3px solid var(--c); outline-offset: 2px; }
+.step-h { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; }
+.step-h .num {
+  flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--c); color: var(--surface);
+  display: grid; place-items: center; font: 700 .85rem var(--sans);
+}
+.step-h h4 { font-size: .98rem; font-weight: 620; line-height: 1.25; }
+.frames { display: flex; gap: 14px; align-items: flex-start; }
+.fg { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 5px; }
+.fg-l { font-size: .68rem; letter-spacing: .12em; text-transform: uppercase; font-weight: 700; color: var(--muted); }
+.fg-before .fg-l { color: var(--del); }
+.fg-after .fg-l { color: var(--ok); }
+.has-before .fg-before { opacity: .92; }
+.has-before .frames .fg + .fg { padding-left: 14px; border-left: 1px dashed var(--line-strong); }
+.shots { display: flex; gap: 8px; align-items: flex-start; }
+.shot { display: block; min-width: 0; text-decoration: none; color: var(--muted); cursor: zoom-in; }
+.shot img {
+  display: block; width: 100%; height: auto; border: 1px solid var(--line-strong); border-radius: 6px;
+  background: var(--surface-2); transition: transform .15s ease, box-shadow .15s ease;
+}
+.shot:hover img { box-shadow: 0 6px 18px -8px rgba(0, 0, 0, .5); transform: translateY(-1px); }
+.sz { display: block; font: .66rem var(--mono); margin-top: 3px; text-align: center; }
+
+.cmds { display: grid; gap: 8px; }
+.cmd { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; display: flex; gap: 12px; align-items: center; }
+.cmd code { flex: 1; overflow-x: auto; white-space: pre; }
+
+/* ---- journeys ---- */
+.jcard { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px 10px; box-shadow: var(--shadow); }
+.jcard + .jcard { margin-top: 12px; }
+.jcard .role-h { margin-bottom: 4px; }
+.chart-scroll { overflow-x: auto; }
+.journey-chart svg { min-width: calc(var(--n, 3) * 8.2rem); max-width: calc(var(--n, 3) * 15rem) !important; height: auto; margin: 0 auto; }
+.jlinks { display: flex; gap: 5px; flex-wrap: wrap; align-items: center; font-size: .76rem; color: var(--muted); margin-top: 4px; }
+.jlinks a {
+  min-width: 24px; text-align: center; padding: 1px 6px; border-radius: 5px;
+  background: var(--surface-2); border: 1px solid var(--line); color: var(--ink); text-decoration: none; font-weight: 650;
+}
+.jlinks a:hover { border-color: var(--accent); }
+.mermaid:not([data-processed]) {
+  font: .76rem/1.4 var(--mono); white-space: pre; color: var(--muted); overflow-x: auto;
+  background: var(--surface-2); border-radius: 8px; padding: 10px 12px;
+}
+.mermaid[data-processed] { background: none; padding: 0; }
+.mermaid svg { max-width: 100%; height: auto; }
+.node, .node .label, g.node { transition: filter .12s; }
+.journey-chart g.node { cursor: pointer; }
+.journey-chart g.node:hover { filter: brightness(1.08) drop-shadow(0 2px 3px rgba(0, 0, 0, .3)); }
+
+/* ---- what changed ---- */
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { width: 16px; height: 11px; border-radius: 3px; border: 1.5px solid var(--line-strong); background: var(--surface); }
+.legend i.ch { background: var(--changed-fill); border-color: var(--changed-stroke); }
+.legend i.rm { border-style: dashed; background: transparent; }
+.dgrams { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-bottom: 20px; }
+.dgrams.one { grid-template-columns: 1fr; }
+.dcard { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; box-shadow: var(--shadow); min-width: 0; }
+.dcard h3 { font: 700 .92rem var(--sans); margin-bottom: 8px; }
+.dcard .chart-scroll { max-height: 560px; }
+
+.mods { display: grid; gap: 12px; }
+.mod { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.mod-h { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 9px 12px; background: var(--surface-2); border-bottom: 1px solid var(--line); }
+.mod-h .name { font: 700 .95rem var(--mono); }
+.mod-h .why { color: var(--muted); font-size: .8rem; flex: 1 1 14rem; min-width: 0; }
+.mod-h .tot { font: 600 .8rem var(--mono); margin-left: auto; white-space: nowrap; }
+.risk { font-size: .68rem; letter-spacing: .1em; text-transform: uppercase; font-weight: 800; padding: 2px 8px; border-radius: 999px; color: #fff; }
+.risk.high { background: var(--bad); }
+.risk.medium { background: var(--warn); }
+.risk.low { background: var(--ok); }
+.frow { display: grid; grid-template-columns: minmax(0, 22rem) minmax(5rem, 1fr) 7rem; gap: 12px; align-items: center; padding: 6px 12px; }
+.frow + .frow { border-top: 1px solid var(--line); }
+.fname { font: .8rem var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
+.fname bdi { direction: ltr; unicode-bidi: plaintext; }
+.fname .dir { color: var(--muted); }
+.bar { display: flex; height: 10px; border-radius: 3px; overflow: hidden; background: var(--surface-2); }
+.bar i { display: block; height: 100%; min-width: 2px; }
+.bar .a { background: var(--add); } .bar .d { background: var(--del); }
+.num2 { font: 600 .78rem var(--mono); text-align: right; white-space: nowrap; }
+.num2 .a { color: var(--add); } .num2 .d { color: var(--del); }
+
+/* ---- traceability grid ---- */
+.grid-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--shadow); }
+table.matrix { border-collapse: separate; border-spacing: 4px; margin: 6px; }
+.matrix th, .matrix td { padding: 0; font-weight: 400; text-align: left; }
+.matrix thead th { vertical-align: bottom; height: 11.2rem; }
+.matrix .colh {
+  writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  max-height: 11rem; width: 2.6rem; font: .74rem var(--mono); color: var(--muted); padding: 2px 0; text-align: left;
+}
+.matrix th.rowh {
+  position: sticky; left: 0; z-index: 2; background: var(--surface); min-width: 12rem; max-width: 18rem;
+  padding: 4px 10px 4px 4px; box-shadow: 6px 0 8px -8px rgba(0, 0, 0, .35);
+}
+.inv { display: flex; align-items: center; gap: 9px; }
+.inv .id {
+  flex: none; min-width: 2.2rem; text-align: center; font: 700 .85rem var(--mono); padding: 3px 7px; border-radius: 6px;
+  background: var(--ink); color: var(--surface);
+}
+.inv .id.design { background: transparent; color: var(--ink); border: 1.5px solid var(--ink); }
+.inv .tt { font-size: .82rem; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+tr.gap .inv .id { background: var(--bad); border-color: var(--bad); color: #fff; }
+tr.gap td.gapcell { background: var(--bad-soft); color: var(--bad); font-weight: 700; font-size: .84rem; padding: 0 12px; border-radius: 6px; border: 1.5px solid var(--bad); }
+.cellbox { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; width: 2.6rem; min-height: 2.6rem; border-radius: 6px; }
+.cellbox.empty { background: var(--surface-2); }
+.cellbox.empty::after { content: ""; width: 8px; height: 2px; background: var(--line-strong); }
+a.cellbox, span.cellbox { text-decoration: none; color: #fff; }
+.cellbox.ok { background: var(--ok); }
+.cellbox.bad { background: var(--bad); }
+.cellbox svg { width: 18px; height: 18px; }
+.cellbox .flaky {
+  font: 800 .54rem/1 var(--sans); letter-spacing: .06em; text-transform: uppercase; background: rgba(0, 0, 0, .32); color: #fff;
+  padding: 2px 4px; border-radius: 3px; text-decoration: none; margin-bottom: 3px;
+}
+.cellbox .flaky { background: var(--warn); }
+.tracelink { display: block; text-align: center; margin-top: 2px; font: 800 .54rem/1 var(--sans); letter-spacing: .06em; text-transform: uppercase; background: var(--ink); color: var(--surface); padding: 3px 4px; border-radius: 3px; text-decoration: none; }
+a.cellbox:hover { filter: brightness(1.12); outline: 2px solid var(--ink); outline-offset: 1px; }
+.peek { display: none; position: absolute; z-index: 9; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); width: 260px;
+  background: var(--surface); border: 1px solid var(--line-strong); border-radius: 8px; padding: 4px; box-shadow: 0 14px 30px -8px rgba(0, 0, 0, .55); pointer-events: none; }
+.peek img { display: block; width: 100%; height: auto; border-radius: 5px; }
+a.cellbox:hover .peek, a.cellbox:focus-visible .peek { display: block; }
+
+/* ---- cards ---- */
+.two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; align-items: start; }
+.col-h { display: flex; align-items: baseline; gap: 8px; margin-bottom: 10px; }
+.col-h h3 { font: 700 1.1rem var(--serif); }
+.col-h .c { font: 700 .8rem var(--mono); color: var(--muted); }
+.stack { display: grid; gap: 8px; }
+.nt { background: var(--warn-soft); border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent); border-left: 4px solid var(--warn); border-radius: 8px; padding: 8px 12px; font-size: .9rem; line-height: 1.35; }
+.nt b { font-weight: 700; }
+.nt .tk, .pf .tk { font: 600 .7rem var(--mono); color: var(--muted); margin-right: 6px; }
+.pf { background: var(--surface); border: 1px solid var(--line); border-left: 4px solid var(--ok); border-radius: 8px; padding: 9px 12px; font-size: .88rem; line-height: 1.35; display: grid; gap: 3px; }
+.pf .p { font-weight: 700; font-size: .93rem; }
+.pf dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 1px 10px; }
+.pf dt { color: var(--muted); font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; font-weight: 700; padding-top: .18em; }
+.pf dd { margin: 0; }
+.pf .commit { justify-self: start; font: 600 .74rem var(--mono); background: var(--surface-2); border: 1px solid var(--line); border-radius: 5px; padding: 0 7px; }
+.none { color: var(--muted); font-size: .9rem; border: 1px dashed var(--line-strong); border-radius: 8px; padding: 10px 12px; }
+
+/* ---- folded details ---- */
+.folds { display: grid; gap: 10px; }
+details.fold { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+details.fold > summary {
+  list-style: none; cursor: pointer; padding: 11px 14px; display: flex; align-items: center; gap: 10px; font-weight: 650;
+}
+details.fold > summary::-webkit-details-marker { display: none; }
+details.fold > summary::before {
+  content: ""; width: 7px; height: 7px; border-right: 2px solid var(--muted); border-bottom: 2px solid var(--muted);
+  transform: rotate(-45deg); transition: transform .15s; flex: none; margin: 0 3px 0 2px;
+}
+details.fold[open] > summary::before { transform: rotate(45deg); }
+details.fold > summary .c { font: 600 .76rem var(--mono); color: var(--muted); margin-left: auto; }
+details.fold > summary:hover { background: var(--surface-2); border-radius: 10px; }
+.fold-body { padding: 4px 14px 14px; overflow-x: auto; }
+.fold-body h4 { font: 700 .8rem var(--sans); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin: 14px 0 8px; }
+table.plain { border-collapse: collapse; width: 100%; font-size: .84rem; }
+table.plain th { text-align: left; font-size: .7rem; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); padding: 6px 8px; border-bottom: 2px solid var(--line-strong); white-space: nowrap; }
+table.plain td { padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+td.r-pass { color: var(--ok); font-weight: 700; } td.r-fail { color: var(--bad); font-weight: 700; }
+.tag { font: 800 .6rem var(--sans); letter-spacing: .08em; text-transform: uppercase; padding: 1px 6px; border-radius: 4px; background: var(--warn); color: #fff; margin-left: 6px; }
+.exit { font: 700 .72rem var(--mono); padding: 1px 8px; border-radius: 999px; background: var(--ok-soft); color: var(--ok); white-space: nowrap; }
+.exit.bad { background: var(--bad-soft); color: var(--bad); }
+.whole { font-size: .68rem; color: var(--muted); }
+.rounds { margin: 0; padding-left: 1.2rem; display: grid; gap: 6px; font-size: .88rem; }
+.rounds ul { margin: 2px 0 0; padding-left: 1.1rem; }
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+.gallery figure { margin: 0; }
+.gallery figcaption { font-size: .74rem; color: var(--muted); margin-top: 3px; line-height: 1.25; }
+.gallery .shots { gap: 4px; }
+.steplist { margin: 0; padding-left: 1.3rem; font-size: .9rem; display: grid; gap: 3px; }
+.foot { margin-top: 36px; color: var(--muted); font-size: .76rem; font-family: var(--mono); }
+
+/* ---- lightbox ---- */
+dialog#lightbox { border: 0; padding: 0; background: transparent; max-width: 96vw; max-height: 96vh; color: #fff; overflow: visible; }
+dialog#lightbox::backdrop { background: rgba(8, 9, 12, .86); }
+dialog#lightbox img { display: block; max-width: 96vw; max-height: 88vh; width: auto; height: auto; margin: 0 auto; border-radius: 6px; background: #fff; }
+.lb-cap { text-align: center; font-size: .85rem; margin-top: 8px; }
+.lb-close { position: absolute; right: 0; top: -34px; background: rgba(255, 255, 255, .15); color: #fff; border: 1px solid rgba(255, 255, 255, .4); border-radius: 6px; padding: 4px 12px; font: 600 .8rem var(--sans); cursor: pointer; }
+
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
+a:focus-visible, summary:focus-visible, button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+/* ---- narrow ---- */
+@media (max-width: 900px) {
+  .steps { grid-template-columns: 1fr; }
+  .dgrams { grid-template-columns: 1fr; }
+  .two { grid-template-columns: 1fr; gap: 28px; }
+  .banner { grid-template-columns: 1fr; padding: 20px 18px; }
+  .frow { grid-template-columns: minmax(0, 1fr) 6rem; }
+  .frow .bar { grid-column: 1 / -1; grid-row: 2; }
+  .fname { direction: ltr; }
+}
+@media (max-width: 640px) {
+  .wrap { padding: 0 16px; }
+  .top-id { flex: none; max-width: 62%; }
+  .top-id .ttl { max-width: 8rem; }
+  .top nav { min-width: 0; }
+  .stamp { width: 56px; height: 56px; }
+  .stamp svg { width: 30px; height: 30px; }
+  .banner-main { gap: 14px; }
+  .has-before .frames { flex-direction: column; gap: 12px; }
+  .has-before .frames .fg + .fg { padding-left: 0; border-left: 0; padding-top: 12px; border-top: 1px dashed var(--line-strong); }
+  .sec { margin-top: 34px; }
+  .sec-h h2 { font-size: 1.35rem; }
+  .sec-h .aside { margin-left: 0; width: 100%; }
+  .matrix th.rowh { min-width: 9rem; max-width: 11rem; }
+  .tile-num { font-size: 1.6rem; }
+}
+
+/* ---- print: light, details open (script), no sticky, a page per section ---- */
+@media print {
+  :root {
+    color-scheme: light;
+    --bg: #fff; --surface: #fff; --surface-2: #f5f2e9; --ink: #1c1a14; --muted: #5a5546; --line: #d8d0ba; --line-strong: #b9af93;
+    --ok: #1a7344; --ok-soft: #dcefe3; --warn: #a35f00; --warn-soft: #f8e7c0; --bad: #b3261e; --bad-soft: #f6d8d3; --accent: #24406f;
+    --changed-fill: #fff0b3; --changed-stroke: #a67c00;
+    --role-0: #2f5d9e; --role-1: #8a4a9e; --role-2: #0e7c86; --role-3: #a65a2e; --shadow: none;
+  }
+  @page { size: A4; margin: 12mm; }
+  html { scroll-behavior: auto; }
+  body { font-size: 12px; background: #fff; }
+  .top { position: static; background: none; border: 0; backdrop-filter: none; -webkit-backdrop-filter: none; }
+  .top nav { display: none; }
+  .top .wrap, .wrap { max-width: none; padding: 0; }
+  .banner, .tile { animation: none; }
+  .sec { break-before: page; margin-top: 0; }
+  .sec-h, .step-h, .col-h { break-after: avoid; }
+  .step, .dcard, .mod, .pf, .nt, .jcard, .video, tr, figure { break-inside: avoid; }
+  .banner, .tiles, .summary { break-inside: avoid; }
+  .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .dgrams { grid-template-columns: 1fr; }
+  .two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .video video, .video-h .vt { display: none; }
+  .video-print { display: block; font-size: .85rem; }
+  .chap { background: none; }
+  .grid-wrap, .fold-body, .chart-scroll { overflow: visible; max-height: none; }
+  .matrix th.rowh { position: static; box-shadow: none; }
+  .peek, .lb-close, dialog { display: none !important; }
+  a { color: inherit; text-decoration: none; }
+  details.fold > summary::before { display: none; }
+  details.fold::details-content { content-visibility: visible; display: block; }
+  .shot:hover img { transform: none; box-shadow: none; }
+}
+
+</style>
+</head>
+<body class="v-not_ready">
+<header class="top"><div class="wrap"><div class="top-id"><span class="dot" title="Not ready"></span><span class="num">0025</span><span class="ttl">Colours per clip</span></div><nav aria-label="Sections"><a href="#storyboard">Walkthrough</a><a href="#journeys">Journeys</a><a href="#changes">Changes</a><a href="#grid">Traceability</a><a href="#cards">Gaps</a><a href="#details">Details</a></nav></div></header>
+<main class="wrap">
+<section class="banner" id="verdict" aria-label="Verdict">
+  <div class="banner-main">
+    <div class="stamp"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></div>
+    <div><p class="eyebrow">Verdict &middot; 0025 Colours per clip</p><h1 class="verdict-word">Not ready</h1></div>
+  </div>
+  <div class="banner-side"><ul class="reasons"><li>check-real.sh export fails with a look on</li><li>smoke.sh and smoke.sh edit failed once each</li><li>Agreement with Resolve not checked</li></ul></div>
+  <div class="banner-meta"><span>branch feat/0025-app-colour-per-clip</span><span>spec context/swift-app.md</span><span>2027-01-01 12:09 UTC to 2027-01-01 17:01 UTC (4 h 53 min)</span><span>ended by conditions passed; an existing export check fails with a look on</span></div>
+</section>
+<section id="tiles" aria-label="Numbers"><div class="tiles"><div class="tile "><div class="tile-num">6</div><div class="tile-label">steps done</div></div><div class="tile t-bad"><div class="tile-num">27</div><div class="tile-label">tests passed</div><div class="tile-sub bad">1 failed</div><div class="seg"><i class="g" style="width:96.42857142857143%"></i><i class="r" style="width:3.571428571428571%"></i></div></div><div class="tile t-ok"><div class="tile-num">2<small>/2</small></div><div class="tile-label">invariants covered</div><div class="tile-sub">0/0 numbered, 2/2 design</div><div class="dots"><i class=" d" title="I2"></i><i class=" d" title="I3"></i></div></div><div class="tile t-warn"><div class="tile-num">6</div><div class="tile-label">not tested</div></div><div class="tile "><div class="tile-num">3</div><div class="tile-label">problems fixed</div></div><div class="tile "><div class="tile-num">0</div><div class="tile-label">review rounds</div></div></div><div class="summary"><p>Camera log clips get the film look; converted clips and screen recordings do not; unknown ones ask. All four completion conditions pass. The older export check on real clips fails once a look is on, because it compares with the ungraded camera frame.</p></div></section>
+<section class="sec" id="storyboard"><header class="sec-h"><span class="sec-n">02</span><h2>Walkthrough</h2></header>
+
+<div class="role"><div class="role-h"><span class="role-chip" style="--c:var(--role-0)">owner</span><span class="cnt">7 steps</span></div><div class="steps"><article class="step" id="st0r0n1" style="--c:var(--role-0)">
+  <div class="step-h"><span class="num">1</span><h4>A camera log clip gets the film look</h4></div>
+  <div class="frames"><div class="fg fg-after"><div class="shots"><a class="shot" href="screenshots/walkthrough-60-colour-log-1280x800.png" data-cap="A camera log clip gets the film look, 1280x800" style="flex:1.600 1 0"><img loading="lazy" src="screenshots/walkthrough-60-colour-log-1280x800.png" alt="A camera log clip gets the film look, 1280x800" width="1280" height="800"><span class="sz">1280x800</span></a></div></div></div>
+</article>
+<article class="step" id="st0r0n2" style="--c:var(--role-0)">
+  <div class="step-h"><span class="num">2</span><h4>An unknown clip is not guessed; the app asks</h4></div>
+  <div class="frames"><div class="fg fg-after"><div class="shots"><a class="shot" href="screenshots/walkthrough-61-colour-asks-1280x800.png" data-cap="An unknown clip is not guessed; the app asks, 1280x800" style="flex:1.600 1 0"><img loading="lazy" src="screenshots/walkthrough-61-colour-asks-1280x800.png" alt="An unknown clip is not guessed; the app asks, 1280x800" width="1280" height="800"><span class="sz">1280x800</span></a></div></div></div>
+</article>
+<article class="step" id="st0r0n3" style="--c:var(--role-0)">
+  <div class="step-h"><span class="num">3</span><h4>The answer is applied and named in the list</h4></div>
+  <div class="frames"><div class="fg fg-after"><div class="shots"><a class="shot" href="screenshots/walkthrough-62-colour-marked-1280x800.png" data-cap="The answer is applied and named in the list, 1280x800" style="flex:1.600 1 0"><img loading="lazy" src="screenshots/walkthrough-62-colour-marked-1280x800.png" alt="The answer is applied and named in the list, 1280x800" width="1280" height="800"><span class="sz">1280x800</span></a></div></div></div>
+</article>
+<article class="step" id="st0r0n4" style="--c:var(--role-0)">
+  <div class="step-h"><span class="num">4</span><h4>One menu changes the look of the film</h4></div>
+  <div class="frames"><div class="fg fg-after"><div class="shots"><a class="shot" href="screenshots/walkthrough-63-colour-arri-1280x800.png" data-cap="One menu changes the look of the film, 1280x800" style="flex:1.600 1 0"><img loading="lazy" src="screenshots/walkthrough-63-colour-arri-1280x800.png" alt="One menu changes the look of the film, 1280x800" width="1280" height="800"><span class="sz">1280x800</span></a></div></div></div>
+</article>
+<article class="step" id="st0r0n5" style="--c:var(--role-0)">
+  <div class="step-h"><span class="num">5</span><h4>One creative LUT goes on top</h4></div>
+  <div class="frames"><div class="fg fg-after"><div class="shots"><a class="shot" href="screenshots/walkthrough-64-colour-lut-1280x800.png" data-cap="One creative LUT goes on top, 1280x800" style="flex:1.600 1 0"><img loading="lazy" src="screenshots/walkthrough-64-colour-lut-1280x800.png" alt="One creative LUT goes on top, 1280x800" width="1280" height="800"><span class="sz">1280x800</span></a></div></div></div>
+</article>
+<article class="step" id="st0r0n6" style="--c:var(--role-0)">
+  <div class="step-h"><span class="num">6</span><h4>A missing LUT shows no wrong picture</h4></div>
+  <div class="frames"><div class="fg fg-after"><div class="shots"><a class="shot" href="screenshots/walkthrough-65-colour-lut-missing-1280x800.png" data-cap="A missing LUT shows no wrong picture, 1280x800" style="flex:1.600 1 0"><img loading="lazy" src="screenshots/walkthrough-65-colour-lut-missing-1280x800.png" alt="A missing LUT shows no wrong picture, 1280x800" width="1280" height="800"><span class="sz">1280x800</span></a></div></div></div>
+</article>
+<article class="step" id="st0r0n7" style="--c:var(--role-0)">
+  <div class="step-h"><span class="num">7</span><h4>Export says which clips stay as recorded</h4></div>
+  <div class="frames"><div class="fg fg-after"><div class="shots"><a class="shot" href="screenshots/walkthrough-66-colour-export-1280x800.png" data-cap="Export says which clips stay as recorded, 1280x800" style="flex:1.600 1 0"><img loading="lazy" src="screenshots/walkthrough-66-colour-export-1280x800.png" alt="Export says which clips stay as recorded, 1280x800" width="1280" height="800"><span class="sz">1280x800</span></a></div></div></div>
+</article></div></div>
+
+</section>
+<section class="sec" id="journeys"><header class="sec-h"><span class="sec-n">03</span><h2>Journeys</h2></header>
+<div class="jcard"><div class="role-h"><span class="role-chip" style="--c:var(--role-0)">owner</span><span class="cnt">7 steps</span></div>
+<div class="chart-scroll journey-chart" style="--n:7"><pre class="mermaid">flowchart LR
+  st0r0n1([&quot;1 A camera log clip gets the film look&quot;])
+  st0r0n2([&quot;2 An unknown clip is not guessed; the app asks&quot;])
+  st0r0n3([&quot;3 The answer is applied and named in the list&quot;])
+  st0r0n4([&quot;4 One menu changes the look of the film&quot;])
+  st0r0n5([&quot;5 One creative LUT goes on top&quot;])
+  st0r0n6([&quot;6 A missing LUT shows no wrong picture&quot;])
+  st0r0n7([&quot;7 Export says which clips stay as recorded&quot;])
+  st0r0n1 --&gt; st0r0n2
+  st0r0n2 --&gt; st0r0n3
+  st0r0n3 --&gt; st0r0n4
+  st0r0n4 --&gt; st0r0n5
+  st0r0n5 --&gt; st0r0n6
+  st0r0n6 --&gt; st0r0n7
+  classDef role stroke:#2f5d9e,stroke-width:2.5px
+  class st0r0n1,st0r0n2,st0r0n3,st0r0n4,st0r0n5,st0r0n6,st0r0n7 role</pre></div>
+<nav class="jlinks" aria-label="Steps of owner"><span>Go to step</span><a href="#st0r0n1">1</a><a href="#st0r0n2">2</a><a href="#st0r0n3">3</a><a href="#st0r0n4">4</a><a href="#st0r0n5">5</a><a href="#st0r0n6">6</a><a href="#st0r0n7">7</a></nav></div>
+</section>
+<section class="sec" id="changes"><header class="sec-h"><span class="sec-n">04</span><h2>What changed</h2><div class="aside"><div class="legend"><span><i class="ch"></i>changed by this ticket</span><span><i></i>unchanged</span><span><i class="rm"></i>removed</span></div></div></header>
+<div class="dgrams one"><div class="dcard"><h3>Where a clip gets its colour</h3><div class="chart-scroll"><pre class="mermaid">flowchart LR
+  F[clip file] --&gt; G[read gamma]:::changed
+  U[user&#39;s word per clip]:::changed --&gt; C{log?}
+  G --&gt; C
+  C -- yes --&gt; L[base look, then creative LUT]:::changed
+  C -- no or unknown --&gt; R[as recorded]
+  L --&gt; P[one composition]
+  R --&gt; P
+  P --&gt; V[viewer]
+  P --&gt; E[export]
+  subgraph legend
+    K[changed by this ticket]:::changed
+  end
+  classDef changed fill:#ffe8b0,stroke:#8a6100</pre></div></div></div>
+<div class="mods"><div class="mod"><div class="mod-h"><span class="name">Engine</span><span class="risk high">high risk</span><span class="why">viewer and export build every film here</span><span class="tot"><span style="color:var(--add)">+742</span> <span style="color:var(--del)">-20</span></span></div><div class="frow"><span class="fname" title="app/Sources/Engine/ArriLook.swift"><bdi><span class="dir">app/Sources/Engine/</span>ArriLook.swift</bdi></span><span class="bar" role="img" aria-label="74 added, 0 removed"><i class="a" style="width:18.407960199004975%"></i><i class="d" style="width:0%"></i></span><span class="num2"><span class="a">+74</span> <span class="d">-0</span></span></div><div class="frow"><span class="fname" title="app/Sources/Engine/Colour.swift"><bdi><span class="dir">app/Sources/Engine/</span>Colour.swift</bdi></span><span class="bar" role="img" aria-label="65 added, 0 removed"><i class="a" style="width:16.169154228855724%"></i><i class="d" style="width:0%"></i></span><span class="num2"><span class="a">+65</span> <span class="d">-0</span></span></div><div class="frow"><span class="fname" title="app/Sources/Engine/Composition.swift"><bdi><span class="dir">app/Sources/Engine/</span>Composition.swift</bdi></span><span class="bar" role="img" aria-label="37 added, 6 removed"><i class="a" style="width:9.203980099502488%"></i><i class="d" style="width:1.4925373134328357%"></i></span><span class="num2"><span class="a">+37</span> <span class="d">-6</span></span></div><div class="frow"><span class="fname" title="app/Sources/Engine/Cube.swift"><bdi><span class="dir">app/Sources/Engine/</span>Cube.swift</bdi></span><span class="bar" role="img" aria-label="120 added, 0 removed"><i class="a" style="width:29.850746268656714%"></i><i class="d" style="width:0%"></i></span><span class="num2"><span class="a">+120</span> <span class="d">-0</span></span></div><div class="frow"><span class="fname" title="app/Sources/Engine/Export.swift"><bdi><span class="dir">app/Sources/Engine/</span>Export.swift</bdi></span><span class="bar" role="img" aria-label="5 added, 4 removed"><i class="a" style="width:1.2437810945273633%"></i><i class="d" style="width:0.9950248756218906%"></i></span><span class="num2"><span class="a">+5</span> <span class="d">-4</span></span></div><div class="frow"><span class="fname" title="app/Sources/Engine/Film.swift"><bdi><span class="dir">app/Sources/Engine/</span>Film.swift</bdi></span><span class="bar" role="img" aria-label="15 added, 1 removed"><i class="a" style="width:3.731343283582089%"></i><i class="d" style="width:0.24875621890547264%"></i></span><span class="num2"><span class="a">+15</span> <span class="d">-1</span></span></div><div class="frow"><span class="fname" title="app/Sources/Engine/FilmFile.swift"><bdi><span class="dir">app/Sources/Engine/</span>FilmFile.swift</bdi></span><span class="bar" role="img" aria-label="58 added, 6 removed"><i class="a" style="width:14.427860696517413%"></i><i class="d" style="width:1.4925373134328357%"></i></span><span class="num2"><span class="a">+58</span> <span class="d">-6</span></span></div><div class="frow"><span class="fname" title="app/Sources/Engine/Folder.swift"><bdi><span class="dir">app/Sources/Engine/</span>Folder.swift</bdi></span><span class="bar" role="img" aria-label="8 added, 3 removed"><i class="a" style="width:1.9900497512437811%"></i><i class="d" style="width:0.7462686567164178%"></i></span><span class="num2"><span class="a">+8</span> <span class="d">-3</span></span></div><div class="frow"><span class="fname" title="app/Sources/Engine/Gamma.swift"><bdi><span class="dir">app/Sources/Engine/</span>Gamma.swift</bdi></span><span class="bar" role="img" aria-label="187 added, 0 removed"><i class="a" style="width:46.517412935323385%"></i><i class="d" style="width:0%"></i></span><span class="num2"><span class="a">+187</span> <span class="d">-0</span></span></div><div class="frow"><span class="fname" title="app/Sources/Engine/LookCompositor.swift"><bdi><span class="dir">app/Sources/Engine/</span>LookCompositor.swift</bdi></span><span class="bar" role="img" aria-label="92 added, 0 removed"><i class="a" style="width:22.885572139303484%"></i><i class="d" style="width:0%"></i></span><span class="num2"><span class="a">+92</span> <span class="d">-0</span></span></div><div class="frow"><span class="fname" title="app/Sources/Engine/LookFiles.swift"><bdi><span class="dir">app/Sources/Engine/</span>LookFiles.swift</bdi></span><span class="bar" role="img" aria-label="81 added, 0 removed"><i class="a" style="width:20.149253731343283%"></i><i class="d" style="width:0%"></i></span><span class="num2"><span class="a">+81</span> <span class="d">-0</span></span></div></div><div class="mod"><div class="mod-h"><span class="name">Smoke checks</span><span class="risk high">high risk</span><span class="why">existing export check now fails with a look on</span><span class="tot"><span style="color:var(--add)">+230</span> <span style="color:var(--del)">-1</span></span></div><div class="frow"><span class="fname" title="app/Sources/EditorApp/Smoke.swift"><bdi><span class="dir">app/Sources/EditorApp/</span>Smoke.swift</bdi></span><span class="bar" role="img" aria-label="5 added, 0 removed"><i class="a" style="width:1.2437810945273633%"></i><i class="d" style="width:0%"></i></span><span class="num2"><span class="a">+5</span> <span class="d">-0</span></span></div><div class="frow"><span class="fname" title="app/Sources/EditorApp/SmokeColour.swift"><bdi><span class="dir">app/Sources/EditorApp/</span>SmokeColour.swift</bdi></span><span class="bar" role="img" aria-label="62 added, 0 removed"><i class="a" style="width:15.422885572139302%"></i><i class="d" style="width:0%"></i></span><span class="num2"><span class="a">+62</span> <span class="d">-0</span></span></div><div class="frow"><span class="fname" title="app/Sources/EditorApp/SmokeColourStates.swift"><bdi><span class="dir">app/Sources/EditorApp/</span>SmokeColourStates.swift</bdi></span><span class="bar" role="img" aria-label="160 added, 0 removed"><i class="a" style="width:39.800995024875625%"></i><i class="d" style="width:0%"></i></span><span class="num2"><span class="a">+160</span> <span class="d">-0</span></span></div><div class="frow"><span class="fname" title="app/Sources/EditorApp/SmokeExport.swift"><bdi><span class="dir">app/Sources/EditorApp/</span>SmokeExport.swift</bdi></span><span class="bar" role="img" aria-label="1 added, 0 removed"><i class="a" style="width:0.24875621890547264%"></i><i class="d" style="width:0%"></i></span><span class="num2"><span class="a">+1</span> <span class="d">-0</span></span></div><div class="frow"><span class="fname" title="app/Sources/EditorApp/SmokePlayback.swift"><bdi><span class="dir">app/Sources/EditorApp/</span>SmokePlayback.swift</bdi></span><span class="bar" role="img" aria-label="2 added, 1 removed"><i class="a" style="width:0.4975124378109453%"></i><i class="d" style="width:0.24875621890547264%"></i></span><span class="num2"><span class="a">+2</span> <span class="d">-1</span></span></div></div><div class="mod"><div class="mod-h"><span class="name">Tests</span><span class="risk low">low risk</span><span class="why">property list gains colour, as that test demands</span><span class="tot"><span style="color:var(--add)">+479</span> <span style="color:var(--del)">-1</span></span></div><div class="frow"><span class="fname" title="app/Tests/EngineTests/DocumentTests.swift"><bdi><span class="dir">app/Tests/EngineTests/</span>DocumentTests.swift</bdi></span><span class="bar" role="img" aria-label="1 added, 1 removed"><i class="a" style="width:0.24875621890547264%"></i><i class="d" style="width:0.24875621890547264%"></i></span><span class="num2"><span class="a">+1</span> <span class="d">-1</span></span></div><div class="frow"><span class="fname" title="app/Tests/EngineTests/LookSupport.swift"><bdi><span class="dir">app/Tests/EngineTests/</span>LookSupport.swift</bdi></span><span class="bar" role="img" aria-label="39 added, 0 removed"><i class="a" style="width:9.701492537313433%"></i><i class="d" style="width:0%"></i></span><span class="num2"><span class="a">+39</span> <span class="d">-0</span></span></div><div class="frow"><span class="fname" title="app/Tests/EngineTests/LookTests.swift"><bdi><span class="dir">app/Tests/EngineTests/</span>LookTests.swift</bdi></span><span class="bar" role="img" aria-label="402 added, 0 removed"><i class="a" style="width:100%"></i><i class="d" style="width:0%"></i></span><span class="num2"><span class="a">+402</span> <span class="d">-0</span></span></div><div class="frow"><span class="fname" title="app/Tests/EngineTests/SameFrameTests.swift"><bdi><span class="dir">app/Tests/EngineTests/</span>SameFrameTests.swift</bdi></span><span class="bar" role="img" aria-label="37 added, 0 removed"><i class="a" style="width:9.203980099502488%"></i><i class="d" style="width:0%"></i></span><span class="num2"><span class="a">+37</span> <span class="d">-0</span></span></div></div><div class="mod"><div class="mod-h"><span class="name">App window</span><span class="risk low">low risk</span><span class="why">new or small change</span><span class="tot"><span style="color:var(--add)">+231</span> <span style="color:var(--del)">-6</span></span></div><div class="frow"><span class="fname" title="app/Sources/EditorApp/AppModel+Colour.swift"><bdi><span class="dir">app/Sources/EditorApp/</span>AppModel+Colour.swift</bdi></span><span class="bar" role="img" aria-label="94 added, 0 removed"><i class="a" style="width:23.383084577114428%"></i><i class="d" style="width:0%"></i></span><span class="num2"><span class="a">+94</span> <span class="d">-0</span></span></div><div class="frow"><span class="fname" title="app/Sources/EditorApp/AppModel+Edit.swift"><bdi><span class="dir">app/Sources/EditorApp/</span>AppModel+Edit.swift</bdi></span><span class="bar" role="img" aria-label="7 added, 2 removed"><i class="a" style="width:1.7412935323383085%"></i><i class="d" style="width:0.4975124378109453%"></i></span><span class="num2"><span class="a">+7</span> <span class="d">-2</span></span></div><div class="frow"><span class="fname" title="app/Sources/EditorApp/AppModel+Sound.swift"><bdi><span class="dir">app/Sources/EditorApp/</span>AppModel+Sound.swift</bdi></span><span class="bar" role="img" aria-label="1 added, 1 removed"><i class="a" style="width:0.24875621890547264%"></i><i class="d" style="width:0.24875621890547264%"></i></span><span class="num2"><span class="a">+1</span> <span class="d">-1</span></span></div><div class="frow"><span class="fname" title="app/Sources/EditorApp/AppModel.swift"><bdi><span class="dir">app/Sources/EditorApp/</span>AppModel.swift</bdi></span><span class="bar" role="img" aria-label="14 added, 1 removed"><i class="a" style="width:3.482587064676617%"></i><i class="d" style="width:0.24875621890547264%"></i></span><span class="num2"><span class="a">+14</span> <span class="d">-1</span></span></div><div class="frow"><span class="fname" title="app/Sources/EditorApp/ClipList.swift"><bdi><span class="dir">app/Sources/EditorApp/</span>ClipList.swift</bdi></span><span class="bar" role="img" aria-label="1 added, 0 removed"><i class="a" style="width:0.24875621890547264%"></i><i class="d" style="width:0%"></i></span><span class="num2"><span class="a">+1</span> <span class="d">-0</span></span></div><div class="frow"><span class="fname" title="app/Sources/EditorApp/ColourViews.swift"><bdi><span class="dir">app/Sources/EditorApp/</span>ColourViews.swift</bdi></span><span class="bar" role="img" aria-label="93 added, 0 removed"><i class="a" style="width:23.134328358208954%"></i><i class="d" style="width:0%"></i></span><span class="num2"><span class="a">+93</span> <span class="d">-0</span></span></div><div class="frow"><span class="fname" title="app/Sources/EditorApp/ExportModel.swift"><bdi><span class="dir">app/Sources/EditorApp/</span>ExportModel.swift</bdi></span><span class="bar" role="img" aria-label="11 added, 0 removed"><i class="a" style="width:2.736318407960199%"></i><i class="d" style="width:0%"></i></span><span class="num2"><span class="a">+11</span> <span class="d">-0</span></span></div><div class="frow"><span class="fname" title="app/Sources/EditorApp/ExportSheet.swift"><bdi><span class="dir">app/Sources/EditorApp/</span>ExportSheet.swift</bdi></span><span class="bar" role="img" aria-label="4 added, 0 removed"><i class="a" style="width:0.9950248756218906%"></i><i class="d" style="width:0%"></i></span><span class="num2"><span class="a">+4</span> <span class="d">-0</span></span></div><div class="frow"><span class="fname" title="app/Sources/EditorApp/Viewer.swift"><bdi><span class="dir">app/Sources/EditorApp/</span>Viewer.swift</bdi></span><span class="bar" role="img" aria-label="5 added, 2 removed"><i class="a" style="width:1.2437810945273633%"></i><i class="d" style="width:0.4975124378109453%"></i></span><span class="num2"><span class="a">+5</span> <span class="d">-2</span></span></div><div class="frow"><span class="fname" title="app/Sources/EditorApp/ViewerPane.swift"><bdi><span class="dir">app/Sources/EditorApp/</span>ViewerPane.swift</bdi></span><span class="bar" role="img" aria-label="1 added, 0 removed"><i class="a" style="width:0.24875621890547264%"></i><i class="d" style="width:0%"></i></span><span class="num2"><span class="a">+1</span> <span class="d">-0</span></span></div></div><div class="mod"><div class="mod-h"><span class="name">Scripts</span><span class="risk low">low risk</span><span class="why">new or small change</span><span class="tot"><span style="color:var(--add)">+125</span> <span style="color:var(--del)">-3</span></span></div><div class="frow"><span class="fname" title="app/scripts/check-real.sh"><bdi><span class="dir">app/scripts/</span>check-real.sh</bdi></span><span class="bar" role="img" aria-label="20 added, 2 removed"><i class="a" style="width:4.975124378109453%"></i><i class="d" style="width:0.4975124378109453%"></i></span><span class="num2"><span class="a">+20</span> <span class="d">-2</span></span></div><div class="frow"><span class="fname" title="app/scripts/colour-compare.py"><bdi><span class="dir">app/scripts/</span>colour-compare.py</bdi></span><span class="bar" role="img" aria-label="90 added, 0 removed"><i class="a" style="width:22.388059701492537%"></i><i class="d" style="width:0%"></i></span><span class="num2"><span class="a">+90</span> <span class="d">-0</span></span></div><div class="frow"><span class="fname" title="app/scripts/smoke.sh"><bdi><span class="dir">app/scripts/</span>smoke.sh</bdi></span><span class="bar" role="img" aria-label="15 added, 1 removed"><i class="a" style="width:3.731343283582089%"></i><i class="d" style="width:0.24875621890547264%"></i></span><span class="num2"><span class="a">+15</span> <span class="d">-1</span></span></div></div><div class="mod"><div class="mod-h"><span class="name">Documentation</span><span class="risk low">low risk</span><span class="why">new or small change</span><span class="tot"><span style="color:var(--add)">+68</span> <span style="color:var(--del)">-1</span></span></div><div class="frow"><span class="fname" title="app/DESIGN.md"><bdi><span class="dir">app/</span>DESIGN.md</bdi></span><span class="bar" role="img" aria-label="14 added, 1 removed"><i class="a" style="width:3.482587064676617%"></i><i class="d" style="width:0.24875621890547264%"></i></span><span class="num2"><span class="a">+14</span> <span class="d">-1</span></span></div><div class="frow"><span class="fname" title="app/README.md"><bdi><span class="dir">app/</span>README.md</bdi></span><span class="bar" role="img" aria-label="54 added, 0 removed"><i class="a" style="width:13.432835820895523%"></i><i class="d" style="width:0%"></i></span><span class="num2"><span class="a">+54</span> <span class="d">-0</span></span></div></div><div class="mod"><div class="mod-h"><span class="name">Test clips</span><span class="risk low">low risk</span><span class="why">new or small change</span><span class="tot"><span style="color:var(--add)">+31</span> <span style="color:var(--del)">-8</span></span></div><div class="frow"><span class="fname" title="app/Sources/TestClips/TestClips.swift"><bdi><span class="dir">app/Sources/TestClips/</span>TestClips.swift</bdi></span><span class="bar" role="img" aria-label="23 added, 8 removed"><i class="a" style="width:5.721393034825871%"></i><i class="d" style="width:1.9900497512437811%"></i></span><span class="num2"><span class="a">+23</span> <span class="d">-8</span></span></div><div class="frow"><span class="fname" title="app/Sources/make-clips/main.swift"><bdi><span class="dir">app/Sources/make-clips/</span>main.swift</bdi></span><span class="bar" role="img" aria-label="8 added, 0 removed"><i class="a" style="width:1.9900497512437811%"></i><i class="d" style="width:0%"></i></span><span class="num2"><span class="a">+8</span> <span class="d">-0</span></span></div></div><div class="mod"><div class="mod-h"><span class="name">Documents</span><span class="risk low">low risk</span><span class="why">new or small change</span><span class="tot"><span style="color:var(--add)">+14</span> <span style="color:var(--del)">-6</span></span></div><div class="frow"><span class="fname" title="app/Sources/FilmDocuments/FilmDocument.swift"><bdi><span class="dir">app/Sources/FilmDocuments/</span>FilmDocument.swift</bdi></span><span class="bar" role="img" aria-label="10 added, 4 removed"><i class="a" style="width:2.4875621890547266%"></i><i class="d" style="width:0.9950248756218906%"></i></span><span class="num2"><span class="a">+10</span> <span class="d">-4</span></span></div><div class="frow"><span class="fname" title="app/Sources/FilmDocuments/FilmUndo.swift"><bdi><span class="dir">app/Sources/FilmDocuments/</span>FilmUndo.swift</bdi></span><span class="bar" role="img" aria-label="4 added, 2 removed"><i class="a" style="width:0.9950248756218906%"></i><i class="d" style="width:0.4975124378109453%"></i></span><span class="num2"><span class="a">+4</span> <span class="d">-2</span></span></div></div></div>
+</section>
+<section class="sec" id="grid"><header class="sec-h"><span class="sec-n">05</span><h2>Traceability</h2><div class="aside"><div class="legend"><span><i style="background:var(--ok);border-color:var(--ok)"></i>test passes</span><span><i style="background:var(--bad);border-color:var(--bad)"></i>fails or not proved</span></div></div></header>
+<div class="grid-wrap"><table class="matrix"><thead><tr><th scope="col"></th><th scope="col"><div class="colh" title="eachChoiceIsAnEditOfTheFilmThatCanBeUndone">eachChoiceIsAnEditOfTheFilmThatCanBeUndone</div></th><th scope="col"><div class="colh" title="withLooksAnExportedFrameIsTheViewersFrame">withLooksAnExportedFrameIsTheViewersFrame</div></th></tr></thead><tbody>
+<tr><th scope="row" class="rowh"><div class="inv"><span class="id design">I2</span><span class="tt"></span></div></th><td><span class="cellbox empty"></span></td><td><span class="cellbox ok" title="withLooksAnExportedFrameIsTheViewersFrame: pass" aria-label="withLooksAnExportedFrameIsTheViewersFrame: pass"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.6l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></td></tr>
+<tr><th scope="row" class="rowh"><div class="inv"><span class="id design">I3</span><span class="tt"></span></div></th><td><span class="cellbox ok" title="eachChoiceIsAnEditOfTheFilmThatCanBeUndone: pass" aria-label="eachChoiceIsAnEditOfTheFilmThatCanBeUndone: pass"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.6l3.2 3.2L13 4.8" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></span></td><td><span class="cellbox empty"></span></td></tr>
+</tbody></table></div>
+</section>
+<section class="sec" id="cards"><header class="sec-h"><span class="sec-n">06</span><h2>Gaps and fixes</h2></header>
+<div class="two">
+  <div><div class="col-h"><h3>Not tested</h3><span class="c">6</span></div><div class="stack"><div class="nt"><b>Agreement with DaVinci Resolve</b> Ticket says not checked; the human check is open.</div><div class="nt"><b>The menus and LUT chooser by mouse</b> The smoke run calls the model instead.</div><div class="nt"><b>The ARRI look on real clips by eye</b> No still was looked at or kept.</div><div class="nt"><b>Extended Video gamma name on a real file</b> No such clip on the drive.</div><div class="nt"><b>Speed of two overlapping clips with looks</b> That playback row builds its composition without looks.</div><div class="nt"><b>Export with a look on real clips, framing</b> The existing check compares with the ungraded frame.</div></div></div>
+  <div><div class="col-h"><h3>Problems fixed</h3><span class="c">3</span></div><div class="stack"><div class="pf"><div class="p">The colour filter also drew outside the picture; bars turned white.</div><dl><dt>Cause</dt><dd>CIColorCube colours the whole plane.</dd><dt>Fix</dt><dd>Keep the result inside the picture with source-in compositing.</dd></dl><span class="commit">2e4f3d2</span></div><div class="pf"><div class="p">A clip could lose its look without a word.</div><dl><dt>Cause</dt><dd>A second open of a .braw is sometimes refused.</dd><dt>Fix</dt><dd>Read the gamma through the open asset; a failed read fails the composition.</dd></dl><span class="commit">647530e</span></div><div class="pf"><div class="p">A missing LUT of the user asked to install Resolve.</div><dl><dt>Cause</dt><dd>One message for every LUT.</dd><dt>Fix</dt><dd>Own wording, and a plain one for a file that is no text.</dd></dl><span class="commit">2e8126a</span></div></div></div>
+</div>
+</section>
+<section class="sec" id="details"><header class="sec-h"><span class="sec-n">07</span><h2>Details</h2></header>
+<div class="folds">
+<details class="fold"><summary>Full test table<span class="c">28 tests</span></summary><div class="fold-body"><table class="plain"><thead><tr><th>Kind</th><th>Test</th><th>Proves</th><th>Result</th><th>Evidence</th></tr></thead><tbody><tr><td>unit</td><td>aCameraClipsGammaComesFromItsMetadataAndNeverFromItsTags</td><td>step 2</td><td class="r-pass">pass</td><td></td></tr>
+<tr><td>unit</td><td>aSidecarBesideTheClipOverridesItsMetadata</td><td>step 2</td><td class="r-pass">pass</td><td></td></tr>
+<tr><td>unit</td><td>normalVideoIsConvertedAndAnythingElseIsAsked</td><td>step 2</td><td class="r-pass">pass</td><td></td></tr>
+<tr><td>unit</td><td>theGammaIsReadFromAFile</td><td>step 2</td><td class="r-pass">pass</td><td></td></tr>
+<tr><td>unit</td><td>blackmagicsSampleArrivesConvertedAndItsSidecarCounts</td><td>step 2</td><td class="r-pass">pass</td><td></td></tr>
+<tr><td>unit</td><td>theUsersWordCountsOverTheFile</td><td>step 3</td><td class="r-pass">pass</td><td></td></tr>
+<tr><td>unit</td><td>onlyALogClipGoesThroughTheLooksAndAFilmWithoutOneNeedsNoLUT</td><td>step 3</td><td class="r-pass">pass</td><td></td></tr>
+<tr><td>unit</td><td>aBrokenLUTIsRefusedAndNotMisread</td><td>step 3</td><td class="r-pass">pass</td><td></td></tr>
+<tr><td>unit</td><td>eachChoiceIsAnEditOfTheFilmThatCanBeUndone</td><td>invariant I3</td><td class="r-pass">pass</td><td></td></tr>
+<tr><td>unit</td><td>aMovedClipKeepsWhatWasSaidAboutIt</td><td>step 3</td><td class="r-pass">pass</td><td></td></tr>
+<tr><td>unit</td><td>theChoicesAreSavedWithTheFilmAndOlderFilmsStillOpen</td><td>step 3</td><td class="r-pass">pass</td><td></td></tr>
+<tr><td>unit</td><td>theBlackmagicCurveGivesThePublishedValues</td><td>step 4</td><td class="r-pass">pass</td><td></td></tr>
+<tr><td>unit</td><td>theLogCCurveGivesThePublishedValues</td><td>step 4</td><td class="r-pass">pass</td><td></td></tr>
+<tr><td>unit</td><td>greyStaysGreyAndTheGamutsAreTheRightWayRound</td><td>step 4</td><td class="r-pass">pass</td><td></td></tr>
+<tr><td>unit</td><td>aDatLUTIsReadWithBlueFastest</td><td>step 4</td><td class="r-pass">pass</td><td></td></tr>
+<tr><td>unit</td><td>oneCubeIsCloseToTheTwoStepsDoneOneAfterTheOther</td><td>step 4</td><td class="r-pass">pass</td><td></td></tr>
+<tr><td>unit</td><td>thePictureGoesThroughTheLUTAsItsTableSays</td><td>step 3</td><td class="r-pass">pass</td><td></td></tr>
+<tr><td>unit</td><td>aLUTOfYourOwnThatCannotBeUsedSaysWhatToDo</td><td>the message names the file and the way out</td><td class="r-pass">pass</td><td></td></tr>
+<tr><td>unit</td><td>withLooksAnExportedFrameIsTheViewersFrame</td><td>invariant I2</td><td class="r-pass">pass</td><td></td></tr>
+<tr><td>end to end</td><td>check-real.sh colour, Recordings_261219, 261207, 261003</td><td>step 5: 47.6 to 54.6 dB on nine frames, limit 35</td><td class="r-pass">pass</td><td></td></tr>
+<tr><td>end to end</td><td>smoke.sh colour</td><td>the colour states of the window</td><td class="r-pass">pass</td><td><a href="screenshots/walkthrough-60-colour-log-1280x800.png">screenshot</a></td></tr>
+<tr><td>end to end</td><td>smoke.sh<span class="tag">flaky</span></td><td>existing window states, passed on its second run</td><td class="r-pass">pass</td><td> <a href="traces/smoke-first-run.txt">trace</a></td></tr>
+<tr><td>end to end</td><td>smoke.sh edit<span class="tag">flaky</span></td><td>existing editing by hand, passed on its second run</td><td class="r-pass">pass</td><td> <a href="traces/smoke-edit-first-run.txt">trace</a></td></tr>
+<tr><td>end to end</td><td>smoke.sh relink</td><td>existing saving and relinking</td><td class="r-pass">pass</td><td></td></tr>
+<tr><td>end to end</td><td>smoke.sh switching</td><td>500 clip changes</td><td class="r-pass">pass</td><td></td></tr>
+<tr><td>end to end</td><td>check-real.sh playback, looks none, gen5, arri</td><td>no frame dropped in any</td><td class="r-pass">pass</td><td></td></tr>
+<tr><td>end to end</td><td>check-real.sh export, VE_LOOK=none</td><td>existing export check without a look</td><td class="r-pass">pass</td><td></td></tr>
+<tr><td>end to end</td><td>check-real.sh export, gen5 and arri</td><td>existing export check with the default look</td><td class="r-fail">fail</td><td> <a href="traces/export-gen5.txt">trace</a></td></tr></tbody></table></div></details>
+<details class="fold"><summary>Commands and exit codes<span class="c">17 commands</span></summary><div class="fold-body"><table class="plain"><thead><tr><th>Command</th><th>Exit</th><th>Commit</th></tr></thead><tbody><tr><td><code>swift test --package-path app   (baseline, commit 131d7ee, load 43)</code> <span class="whole">whole suite</span></td><td><span class="exit ">exit 0</span></td><td class="mono">131d7ee</td></tr><tr><td><code>VE_LOOK=none check-real.sh export   (load 39)</code></td><td><span class="exit ">exit 0</span></td><td class="mono">2e8126a</td></tr><tr><td><code>VE_LOOK=gen5 check-real.sh export   (load 48)</code></td><td><span class="exit bad">exit 1</span></td><td class="mono">2e8126a</td></tr><tr><td><code>VE_LOOK=arri check-real.sh export   (load 49)</code></td><td><span class="exit bad">exit 1</span></td><td class="mono">2e8126a</td></tr><tr><td><code>app/scripts/smoke.sh   (first run, load 49)</code></td><td><span class="exit bad">exit 1</span></td><td class="mono">97cca3c</td></tr><tr><td><code>app/scripts/smoke.sh edit   (first run, load 42)</code></td><td><span class="exit bad">exit 1</span></td><td class="mono">97cca3c</td></tr><tr><td><code>app/scripts/smoke.sh   (second run, load 63)</code></td><td><span class="exit ">exit 0</span></td><td class="mono">97cca3c</td></tr><tr><td><code>app/scripts/smoke.sh edit   (second run, load 46)</code></td><td><span class="exit ">exit 0</span></td><td class="mono">97cca3c</td></tr><tr><td><code>app/scripts/smoke.sh relink</code></td><td><span class="exit ">exit 0</span></td><td class="mono">97cca3c</td></tr><tr><td><code>app/scripts/smoke.sh switching</code></td><td><span class="exit ">exit 0</span></td><td class="mono">97cca3c</td></tr><tr><td><code>app/scripts/smoke.sh colour</code></td><td><span class="exit ">exit 0</span></td><td class="mono">97cca3c</td></tr><tr><td><code>app/scripts/smoke.sh colour   (again, for its screenshots)</code></td><td><span class="exit ">exit 0</span></td><td class="mono">97cca3c</td></tr><tr><td><code>.venv/bin/python -m unittest discover -s tests</code></td><td><span class="exit ">exit 0</span></td><td class="mono">97cca3c</td></tr><tr><td><code>swift test --package-path app --filter LookTests</code></td><td><span class="exit ">exit 0</span></td><td class="mono">97cca3c</td></tr><tr><td><code>swift test --package-path app --filter SameFrameTests</code></td><td><span class="exit ">exit 0</span></td><td class="mono">97cca3c</td></tr><tr><td><code>swift test --package-path app</code> <span class="whole">whole suite</span></td><td><span class="exit ">exit 0</span></td><td class="mono">97cca3c</td></tr><tr><td><code>app/scripts/check-real.sh colour</code></td><td><span class="exit ">exit 0</span></td><td class="mono">97cca3c</td></tr></tbody></table></div></details>
+<details class="fold"><summary>Review rounds<span class="c">0 rounds</span></summary><div class="fold-body"><p class="none">No review round yet.</p></div></details>
+<details class="fold"><summary>Other screenshots<span class="c">0</span></summary><div class="fold-body"><p class="none">The grid shows every invariant and exit screenshot.</p></div></details>
+<details class="fold"><summary>Steps built<span class="c">6</span></summary><div class="fold-body"><ol class="steplist"><li>Baseline on 131d7ee: 141 tests passed</li><li>Gamma read from the movie&#39;s metadata and sidecar; all clips checked are log</li><li>Base look per clip, creative LUT per film, one compositor</li><li>ARRI cube built in memory, 65 points, from published formulas</li><li>Nine real frames against the Python tool: 47.6 to 54.6 dB</li><li>Conditions pass on 97cca3c; README and design brief written</li></ol></div></details>
+</div>
+</section>
+<p class="foot">Rendered from validation/report.json.</p>
+</main>
+<dialog id="lightbox" aria-label="Screenshot">
+  <form method="dialog"><button class="lb-close" aria-label="Close">Close</button></form>
+  <img alt="">
+  <p class="lb-cap"></p>
+</dialog>
+<script>
+/* Validation report, client side. Everything here is an enhancement: the
+   page reads without it (images, anchors and the video all work as plain
+   links). Mermaid is the one external asset, loaded from the CDN. */
+(function () {
+  "use strict";
+  var MERMAID_URL = "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+
+  // ---- screenshots open large in a dialog ----
+  var box = document.getElementById("lightbox");
+  document.addEventListener("click", function (ev) {
+    var a = ev.target.closest && ev.target.closest("a.shot");
+    if (!a || !box || typeof box.showModal !== "function") return;
+    ev.preventDefault();
+    box.querySelector("img").src = a.getAttribute("href");
+    box.querySelector(".lb-cap").textContent = a.getAttribute("data-cap") || "";
+    box.showModal();
+  });
+  if (box) {
+    box.addEventListener("click", function (ev) {
+      if (ev.target === box || ev.target.tagName === "IMG") box.close();
+    });
+  }
+
+  // ---- chapter links seek the video ----
+  document.addEventListener("click", function (ev) {
+    var a = ev.target.closest && ev.target.closest("a.chap");
+    if (!a) return;
+    var video = a.closest(".video") && a.closest(".video").querySelector("video");
+    if (!video) return;
+    ev.preventDefault();
+    video.currentTime = Number(a.getAttribute("data-t")) || 0;
+    video.play().catch(function () {});
+  });
+
+  // ---- details open for printing, and close again afterwards ----
+  var opened = [];
+  function openAll() {
+    opened = [];
+    document.querySelectorAll("details").forEach(function (d) {
+      if (!d.open) { d.open = true; opened.push(d); }
+    });
+  }
+  function restore() {
+    opened.forEach(function (d) { d.open = false; });
+    opened = [];
+  }
+  window.addEventListener("beforeprint", openAll);
+  window.addEventListener("afterprint", restore);
+  var printQuery = window.matchMedia && window.matchMedia("print");
+  if (printQuery && printQuery.addEventListener) {
+    printQuery.addEventListener("change", function (e) { (e.matches ? openAll : restore)(); });
+  }
+
+  // ---- current section in the top bar ----
+  var links = {};
+  document.querySelectorAll(".top nav a").forEach(function (a) { links[a.getAttribute("href").slice(1)] = a; });
+  if ("IntersectionObserver" in window) {
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (!e.isIntersecting || !links[e.target.id]) return;
+        Object.keys(links).forEach(function (k) { links[k].classList.remove("on"); });
+        links[e.target.id].classList.add("on");
+      });
+    }, { rootMargin: "-20% 0px -70% 0px" });
+    Object.keys(links).forEach(function (id) { var s = document.getElementById(id); if (s) io.observe(s); });
+  }
+
+  // ---- diagrams ----
+  function cssVar(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+
+  function theme() {
+    var ink = cssVar("--ink"), surface = cssVar("--surface"), surface2 = cssVar("--surface-2"), line = cssVar("--line-strong"), muted = cssVar("--muted");
+    return {
+      background: surface, primaryColor: surface2, primaryTextColor: ink, primaryBorderColor: line,
+      secondaryColor: surface2, tertiaryColor: surface, lineColor: muted, textColor: ink,
+      noteBkgColor: cssVar("--warn-soft"), noteTextColor: ink, noteBorderColor: cssVar("--warn"),
+      actorBkg: surface2, actorBorder: line, actorTextColor: ink, signalColor: muted, signalTextColor: ink,
+      labelBoxBkgColor: surface2, labelBoxBorderColor: line, labelTextColor: ink, loopTextColor: ink,
+      activationBkgColor: surface2, sequenceNumberColor: surface,
+      fontFamily: cssVar("--sans")
+    };
+  }
+
+  function restyleChanged() {
+    var fill = cssVar("--changed-fill"), stroke = cssVar("--changed-stroke");
+    document.querySelectorAll(".dcard svg .changed").forEach(function (g) {
+      g.querySelectorAll("rect, polygon, path, circle, ellipse").forEach(function (s) {
+        if (s.closest(".label, .edgeLabel, marker")) return;
+        s.style.setProperty("fill", fill, "important");
+        s.style.setProperty("stroke", stroke, "important");
+      });
+    });
+    // sequence diagrams highlight with rect blocks
+    document.querySelectorAll(".dcard svg rect.rect").forEach(function (r) {
+      r.style.setProperty("fill", fill, "important");
+      r.style.setProperty("fill-opacity", ".55", "important");
+    });
+  }
+
+  function wireJourneys() {
+    document.querySelectorAll(".journey-chart svg g.node").forEach(function (g) {
+      var m = /^flowchart-(.+)-\d+$/.exec(g.id || "");
+      if (!m || !document.getElementById(m[1])) return;
+      g.setAttribute("tabindex", "0");
+      g.setAttribute("role", "link");
+      function go() { location.hash = m[1]; }
+      g.addEventListener("click", go);
+      g.addEventListener("keydown", function (e) { if (e.key === "Enter") go(); });
+    });
+  }
+
+  var done = false;
+  function ready() { if (!done) { done = true; window.__reportReady = true; } }
+
+  var blocks = document.querySelectorAll(".mermaid");
+  if (!blocks.length) { ready(); return; }
+  import(MERMAID_URL).then(function (mod) {
+    var mermaid = mod.default;
+    mermaid.initialize({
+      startOnLoad: false, securityLevel: "strict", theme: "base", themeVariables: theme(),
+      flowchart: { curve: "basis", padding: 12, htmlLabels: true },
+      sequence: { mirrorActors: false, useMaxWidth: true }
+    });
+    return mermaid.run({ querySelector: ".mermaid", suppressErrors: true });
+  }).then(function () {
+    restyleChanged();
+    wireJourneys();
+  }).catch(function () {
+    document.documentElement.setAttribute("data-diagrams", "unavailable");
+  }).then(ready);
+})();
+
+</script>
+</body>
+</html>
