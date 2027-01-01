@@ -127,9 +127,11 @@ extension Smoke.Run {
         let place = CGRect(x: (frame.width - placed.width) / 2, y: (frame.height - placed.height) / 2,
                            width: placed.width, height: placed.height)
         var times: [Double] = [], source: [[Double]] = []
+        // The reader hands out the stored picture: it is turned here, by what the file says.
+        let turn = try await video.load(.preferredTransform)
         try await pictures(of: asset, from: begin + max(from - 0.3, 0), to: begin + from + length + 0.2) { image, time in
             times.append(time - begin)
-            source.append(normal(points(image, placed: place, in: frame)))
+            source.append(normal(points(turned(image, by: turn), placed: place, in: frame)))
         }
         var same = 0, told = 0, toldSame = 0, worst = 0
         for f in 0..<segment.count where at + f < written.count {
@@ -146,22 +148,67 @@ extension Smoke.Run {
                 if best == due { toldSame += 1 }
             }
         }
-        let heard = try await mono(asset, from: from, length: length)
-        let made = try await mono(file, from: film.rate.time(ofFrame: at).seconds, length: length)
-        let (alike, levels) = likeness(heard, made)
-        // Where else it would fit better, up to 10 ms early or late, by its first fifth of a
-        // second: the whole piece at every place takes minutes in a debug build.
-        var lag = 0
-        if alike < 0.99 {
-            let head = Array(heard.prefix(9600))
-            lag = (-480...480).max { likeness(head, shifted(made, $0)).0 < likeness(head, shifted(made, $1)).0 }!
+        // A piece of the film and of the clip may begin between two samples, at 29.97 every
+        // 1601.6. The export takes the sound from the nearest sample to its place, so where
+        // it is best found is known beforehand: at most one sample from where both are read.
+        let start = film.rate.time(ofFrame: at).seconds
+        let samples = { (seconds: Double) in Int((seconds * 48000).rounded()) }
+        let due = samples(begin + from) + samples(start - begin - from) - samples(start)
+        let heard = try await mono(asset, from: samples(begin + from), count: samples(length))
+        let made = try await mono(file, from: samples(start), count: samples(length))
+        let level = likeness(heard, made).1
+        var there = 0.0, best = (lag: due, likeness: 0.0)
+        if !heard.isEmpty {
+            there = likeness(heard, shifted(made, due)).0
+            // Where else it would fit better: every place up to 10 ms off by its loudest
+            // fifth of a second, and the best of those over the whole piece, as the whole
+            // piece at every place takes minutes in a debug build.
+            let window = 9600
+            let loudest = stride(from: 480, to: max(heard.count - window - 480, 481), by: window).max { a, b in
+                energy(heard, a, window) < energy(heard, b, window)
+            } ?? 0
+            let head = Array(heard.dropFirst(loudest).prefix(window))
+            let found = (-480...480).max {
+                likeness(head, Array(shifted(made, $0).dropFirst(loudest).prefix(window))).0
+                    < likeness(head, Array(shifted(made, $1).dropFirst(loudest).prefix(window))).0
+            }!
+            best = (due, there)
+            for lag in [due - 2, due - 1, due + 1, due + 2, found] {
+                let alike = likeness(heard, shifted(made, lag)).0
+                // A steady tone fits equally well a whole wave away.
+                if alike > best.likeness + 0.001 { best = (lag, alike) }
+            }
         }
         print("smoke:        \(clip.name) from film frame \(segment.start): \(same) of \(segment.count) frames "
             + "nearest the picture of their time (farthest off \(worst)), \(toldSame) of \(told) that can be told apart; "
-            + "sound likeness \(String(format: "%.3f", alike)) (best \(String(format: "%.3f", likeness(heard, shifted(made, lag)).0)) "
-            + "at \(lag) samples), level source \(levels.0) film \(levels.1)")
+            + "sound likeness \(String(format: "%.3f", there)) at the calculated \(due) samples "
+            + "(best \(String(format: "%.3f", best.likeness)) at \(best.lag)), level source \(level.0) film \(level.1)")
         check(toldSame == told, "\(clip.name): each frame that can be told apart is that of its time")
-        check(heard.isEmpty || alike > 0.9, "\(clip.name): the sound of its time")
+        check(heard.isEmpty || (abs(due) <= 1 && best.lag == due && there > 0.9), "\(clip.name): the sound of its time")
+    }
+
+    private func energy(_ sound: [Float], _ from: Int, _ count: Int) -> Float {
+        sound.dropFirst(from).prefix(count).reduce(0) { $0 + $1 * $1 }
+    }
+
+    /// The picture as the file says to show it.
+    private func turned(_ image: CGImage, by transform: CGAffineTransform) -> CGImage {
+        let stored = CGRect(x: 0, y: 0, width: image.width, height: image.height)
+        let box = stored.applying(transform)
+        guard !transform.isIdentity, let space = image.colorSpace,
+              let context = CGContext(data: nil, width: Int(box.width), height: Int(box.height), bitsPerComponent: 8,
+                                      bytesPerRow: Int(box.width) * 4, space: space,
+                                      bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+        else { return image }
+        // The transform counts from the top, the context from the bottom.
+        context.translateBy(x: 0, y: box.height)
+        context.scaleBy(x: 1, y: -1)
+        context.translateBy(x: -box.minX, y: -box.minY)
+        context.concatenate(transform)
+        context.translateBy(x: 0, y: stored.height)
+        context.scaleBy(x: 1, y: -1)
+        context.draw(image, in: stored)
+        return context.makeImage() ?? image
     }
 
     /// The pictures of the file between two times of its track, one after the other.
@@ -202,17 +249,16 @@ extension Smoke.Run {
     }
 
     /// The sound of a stretch as one channel at 48 kHz.
-    private func mono(_ asset: AVAsset, from: Double, length: Double) async throws -> [Float] {
+    private func mono(_ asset: AVAsset, from: Int, count: Int) async throws -> [Float] {
         guard let track = try await asset.loadTracks(withMediaType: .audio).first else { return [] }
         let channels = Int(try await track.load(.formatDescriptions).first?.audioStreamBasicDescription?.mChannelsPerFrame ?? 1)
-        let begin = try await asset.loadTracks(withMediaType: .video).first?.load(.timeRange).start.seconds ?? 0
         let reader = try AVAssetReader(asset: asset)
         let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
             AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: 48000, AVLinearPCMBitDepthKey: 32,
             AVLinearPCMIsFloatKey: true, AVLinearPCMIsNonInterleaved: false, AVLinearPCMIsBigEndianKey: false,
         ])
-        reader.timeRange = CMTimeRange(start: CMTime(seconds: begin + from, preferredTimescale: 48000),
-                                       duration: CMTime(seconds: length, preferredTimescale: 48000))
+        reader.timeRange = CMTimeRange(start: CMTime(value: CMTimeValue(from), timescale: 48000),
+                                       duration: CMTime(value: CMTimeValue(count), timescale: 48000))
         reader.add(output)
         reader.startReading()
         var all: [Float] = []
@@ -227,7 +273,7 @@ extension Smoke.Run {
     }
 
     private func shifted(_ sound: [Float], _ lag: Int) -> [Float] {
-        lag >= 0 ? Array(sound.dropFirst(lag).prefix(96000)) : [Float](repeating: 0, count: -lag) + sound.prefix(96000)
+        lag >= 0 ? Array(sound.dropFirst(lag)) : [Float](repeating: 0, count: -lag) + sound
     }
 
     /// How alike two sounds are at the same place, 1 for the same, and their levels.
