@@ -38,8 +38,8 @@ extension Smoke.Run {
         try await shown()
         guard let block = model.areas["clip-2"] else { throw Failure("the clip is not on screen") }
         try await click(CGPoint(x: block.midX + 20, y: block.midY))
+        await settles { model.selectedSegment == 2 }
         check(model.selectedSegment == 2, "mixed: a click selects the recording on the timeline")
-
         // Film frame 75 is 1 s into the recording: its frame 60.
         var seen = try await viewerPicture()
         check(seen.number(in: CGRect(x: 200, y: 360, width: 3440, height: 1440)) == 60,
@@ -62,11 +62,9 @@ extension Smoke.Run {
         try await shot("walkthrough-72-mixed-fill")
 
         check(model.undoTitle == "Undo Set Picture", "mixed: \(model.undoTitle)")
-        try await shortcut(["z"], .maskCommand)
-        try await shown()
+        try await step(["z"], .maskCommand, to: .fit)
         check(framing() == .fit, "mixed: undo goes back to fit")
-        try await shortcut(["z"], .maskCommand)
-        try await shown()
+        try await step(["z"], .maskCommand, to: .asIs)
         seen = try await viewerPicture()
         check(framing() == .asIs && seen.isBlack(40, 1080) && seen.isBlack(1920, 100),
               "mixed: a second undo shows it at its own size")
@@ -85,15 +83,27 @@ extension Smoke.Run {
         check(off < 2, "invariant I2: viewer and export show the same frame, mean difference \(String(format: "%.2f", off)) of 255")
         try await shot("invariant-I2-mixed-one-composition")
 
-        try await shortcut(["z"], [.maskCommand, .maskShift])
-        try await shortcut(["z"], [.maskCommand, .maskShift])
-        try await shown()
+        try await step(["z"], [.maskCommand, .maskShift], to: .fit)
+        try await step(["z"], [.maskCommand, .maskShift], to: .fill)
         check(framing() == .fill, "mixed: redo twice is fill again")
         let second = try await exported("filled", to: out, shot: nil)
         try await check(second, framing: .fill)
     }
 
     private func framing() -> Framing? { model.film?.segment(2)?.framing }
+
+    /// A key or a click takes effect when the app gets to it, which on a busy Mac can be
+    /// after any pause: wait for the effect itself. The check that follows says if it never came.
+    private func settles(_ done: () -> Bool) async {
+        try? await wait("the effect", until: done)
+    }
+
+    /// Undo or redo by its keys, until the recording has the setting that is expected.
+    private func step(_ signs: Set<String>, _ flags: CGEventFlags, to expected: Framing) async throws {
+        try await shortcut(signs, flags)
+        await settles { framing() == expected }
+        try await shown()
+    }
 
     private func shown() async throws {
         // The viewer starts to rebuild at once; give it the turn to say so.
@@ -108,6 +118,7 @@ extension Smoke.Run {
         // The control's label lies left of its three segments.
         let label = 52.0, segment = (picker.width - label) / 3
         try await click(CGPoint(x: picker.minX + label + segment * (index + 0.5), y: picker.midY))
+        await settles { self.framing() == framing }
         try await shown()
         check(self.framing() == framing, "mixed: a click chooses \(framing.rawValue) (\(self.framing()?.rawValue ?? "-"))")
     }
