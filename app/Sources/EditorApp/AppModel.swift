@@ -83,7 +83,7 @@ final class AppModel {
         }
         switch edit {
         case .matched:
-            try document?.note(apply)
+            try document?.note(unsaved: film != nil, apply)
             readDocument()
         case .relink(let missing, let file):
             try document?.found(.recording(missing: missing, file: file))

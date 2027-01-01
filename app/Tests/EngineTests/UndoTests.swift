@@ -189,6 +189,20 @@ extension FilmFileTests {
             #expect(document.film?.sounds.used(for: a.url)?.recording == wav)
         }
 
+        @Test func matchingAFilmWithoutClipsLeavesNothingToSave() throws {
+            let document = FilmDocument()
+            _ = document.undoManager
+            turn()
+            try document.note(unsaved: false) { try $0.loose.apply(.matched([a.url: nil])) }
+            #expect(document.looseSounds[a.url] != nil && !document.isDocumentEdited)
+            try add(a, to: document)
+            turn()
+            #expect(document.isDocumentEdited)
+            try matching(document, wav)
+            document.undoManager?.undo()
+            #expect(document.film == nil && document.looseSounds.used(for: a.url)?.recording == wav)
+        }
+
         @Test func aMatchThatWasReplacedIsNotBroughtBack() throws {
             let document = FilmDocument()
             let manager = try #require(document.undoManager)

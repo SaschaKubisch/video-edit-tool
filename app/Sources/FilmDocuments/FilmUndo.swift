@@ -31,13 +31,15 @@ extension FilmDocument {
         set(after)
     }
 
-    /// A result of background work: it changes the film and is no step.
-    public func note(_ change: (inout FilmState) throws -> Void) rethrows {
+    /// A result of background work: it changes the film and is no step. With `unsaved` false
+    /// the document is not marked for it: what matching found for a film without clips can
+    /// be found again.
+    public func note(unsaved: Bool = true, _ change: (inout FilmState) throws -> Void) rethrows {
         var after = state
         try change(&after)
         guard after != state else { return }
         set(after)
-        updateChangeCount(.changeDone)
+        if unsaved { updateChangeCount(.changeDone) }
     }
 
     /// A file that was found elsewhere: the film and every earlier state of it use it.
@@ -87,11 +89,13 @@ extension FilmDocument {
         let sounds = now.film?.sounds ?? now.loose
         guard let target = earlier.film else {
             var loose = earlier.loose
-            for case .recording(let missing, let file) in moves { loose.moveRecording(missing, to: file) }
-            var facts = sounds
-            // Keyed by the clip's file, which may have moved since.
-            for case .clip(let missing, let file) in moves { facts.moveClip(file.url, to: missing) }
-            return FilmState(film: nil, loose: loose.keepingFacts(of: facts))
+            for move in moves {
+                switch move {
+                case .clip(let missing, let file): loose.moveClip(missing, to: file.url)
+                case .recording(let missing, let file): loose.moveRecording(missing, to: file)
+                }
+            }
+            return FilmState(film: nil, loose: loose.keepingFacts(of: sounds))
         }
         var film = now.film
         if film == nil {
