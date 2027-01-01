@@ -137,9 +137,17 @@ extension Smoke.Run {
         let heard = try await mono(asset, from: from, length: length)
         let made = try await mono(file, from: film.rate.time(ofFrame: at).seconds, length: length)
         let (alike, levels) = likeness(heard, made)
+        // Where else it would fit better, up to 10 ms early or late, by its first fifth of a
+        // second: the whole piece at every place takes minutes in a debug build.
+        var lag = 0
+        if alike < 0.99 {
+            let head = Array(heard.prefix(9600))
+            lag = (-480...480).max { likeness(head, shifted(made, $0)).0 < likeness(head, shifted(made, $1)).0 }!
+        }
         print("smoke:        \(clip.name) from film frame \(segment.start): \(same) of \(segment.count) frames "
             + "nearest the picture of their time (farthest off \(worst)), \(toldSame) of \(told) that can be told apart; "
-            + "sound likeness \(String(format: "%.3f", alike)), level source \(levels.0) film \(levels.1)")
+            + "sound likeness \(String(format: "%.3f", alike)) (best \(String(format: "%.3f", likeness(heard, shifted(made, lag)).0)) "
+            + "at \(lag) samples), level source \(levels.0) film \(levels.1)")
         check(toldSame == told, "\(clip.name): each frame that can be told apart is that of its time")
         check(heard.isEmpty || alike > 0.9, "\(clip.name): the sound of its time")
     }
@@ -204,6 +212,10 @@ extension Smoke.Run {
             }
         }
         return all
+    }
+
+    private func shifted(_ sound: [Float], _ lag: Int) -> [Float] {
+        lag >= 0 ? Array(sound.dropFirst(lag).prefix(96000)) : [Float](repeating: 0, count: -lag) + sound.prefix(96000)
     }
 
     /// How alike two sounds are at the same place, 1 for the same, and their levels.
