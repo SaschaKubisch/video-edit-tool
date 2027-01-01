@@ -45,6 +45,8 @@ public struct SoundMatching: Sendable {
     public let unreadable: [URL]
     /// Every pair that was measured, for the report of a run on real recordings.
     public let compared: [Comparison]
+    /// The most recordings that were held whole at one time.
+    let recordingsHeld: Int
 }
 
 /// What the pieces of a clip found in one recording.
@@ -184,9 +186,27 @@ private struct Camera: Sendable {
 }
 
 /// All that is searched of a recording, high-passed, and that at half the rate.
-private struct Whole: Sendable {
+private final class Whole: Sendable {
     let pieces: [Float]
     let search: Searched
+
+    init(pieces: [Float], search: Searched) {
+        self.pieces = pieces
+        self.search = search
+    }
+}
+
+/// Counts the recordings that are still held whole.
+private struct Held {
+    private struct Entry { weak var whole: Whole? }
+    private var entries: [Entry] = []
+    private(set) var most = 0
+
+    mutating func add(_ whole: Whole?) {
+        guard let whole else { return }
+        if !entries.contains(where: { $0.whole === whole }) { entries.append(Entry(whole: whole)) }
+        most = max(most, entries.count { $0.whole != nil })
+    }
 }
 
 private func search(_ camera: Camera, _ all: Whole) -> Agreement {
@@ -199,7 +219,7 @@ private final class Take {
     let url: URL
     let start: [Float]
     let near: [Float]
-    private var whole: Whole?
+    private(set) var whole: Whole?
 
     init?(_ url: URL) async {
         guard let sound = try? await monoSound(of: url, seconds: nearSeconds) else { return nil }
@@ -284,8 +304,8 @@ private func measureAmongMany(_ camera: Camera, start: [Float], _ all: Whole) ->
     return measurement(peak: offsetPeak(camera: camera.sound, recording: start), agreement, sure: true)
 }
 
-/// Recordings compared at the same time: the work is arithmetic on sound already read, and each
-/// comparison holds about 100 MB while it runs.
+/// Comparisons run at the same time, and recordings held whole while they are searched: the
+/// work is arithmetic on sound already read, and memory grows with both.
 private let atOnce = max(1, min(4, ProcessInfo.processInfo.activeProcessorCount / 2))
 
 /// Measures one clip against one recording, for a recording chosen by hand.
@@ -335,52 +355,19 @@ public func matchSounds(
         cameras[row] = found
         return found
     }
-    var takes: [Int: Take] = [:]
-    func recording(_ column: Int) async -> Take? {
-        if let found = takes[column] { return found }
-        let found = await Take(files[column])
-        takes[column] = found
-        return found
-    }
     var compared: [Comparison] = []
+    var held = Held()
     func note(_ row: Int, _ column: Int, _ found: Measurement) {
         compared.append(Comparison(clip: clips[row].url, recording: files[column],
                                    agreement: found.agreement, sure: found.sure))
     }
     func compare(_ row: Int, _ column: Int) async throws -> Measurement {
         try Task.checkCancellation()
-        let found = await measure(await camera(row), await recording(column))
+        let take = await Take(files[column])
+        let found = await measure(await camera(row), take)
+        held.add(take?.whole)
         note(row, column, found)
         return found
-    }
-    /// The clip against each of these recordings, several at a time.
-    func compareAmongMany(_ row: Int, _ columns: [Int]) async throws -> [(column: Int, found: Measurement)] {
-        guard let heard = await camera(row) else { return [] }
-        var sounds: [(column: Int, start: [Float], all: Whole)] = []
-        for column in columns {
-            try Task.checkCancellation()
-            guard let take = await recording(column) else { continue }
-            sounds.append((column, take.start, await take.everything()))
-        }
-        var results: [(column: Int, found: Measurement)] = []
-        await withTaskGroup(of: (Int, Measurement)?.self) { group in
-            var waiting = sounds.makeIterator()
-            func startNext() {
-                guard let next = waiting.next() else { return }
-                group.addTask {
-                    Task.isCancelled ? nil : (next.column, measureAmongMany(heard, start: next.start, next.all))
-                }
-            }
-            for _ in 0..<atOnce { startNext() }
-            for await result in group {
-                if let result { results.append(result) }
-                startNext()
-            }
-        }
-        try Task.checkCancellation()
-        results.sort { $0.column < $1.column }
-        for result in results { note(row, result.column, result.found) }
-        return results
     }
 
     // A recording with the clip's own name stays with that clip.
@@ -397,12 +384,17 @@ public func matchSounds(
     let cost = durationCost(videos: rows.map { clips[$0].seconds }, recordings: columns.map { lengths[$0] })
     var pairs = alignInOrder(cost, skipPenalty: skipCost)
     var scores: [Int: [Int: Double]] = [:]
-    for (row, close) in ambiguousCandidates(cost, pairs).sorted(by: { $0.key < $1.key }) {
-        try Task.checkCancellation()
-        guard let heard = await camera(rows[row]) else { continue }
-        for column in close {
-            guard let take = await recording(columns[column]) else { continue }
-            scores[row, default: [:]][column] = similarity(heard.sound, take.start)
+    do {
+        // Only the starts are kept, and only until the choice is made.
+        var starts: [Int: [Float]] = [:]
+        for (row, close) in ambiguousCandidates(cost, pairs).sorted(by: { $0.key < $1.key }) {
+            try Task.checkCancellation()
+            guard let heard = await camera(rows[row]) else { continue }
+            for column in close {
+                if starts[column] == nil { starts[column] = await Take(files[columns[column]])?.start }
+                guard let start = starts[column] else { continue }
+                scores[row, default: [:]][column] = similarity(heard.sound, start)
+            }
         }
     }
     if !scores.isEmpty { pairs = resolve(cost, scores: scores) }
@@ -429,13 +421,55 @@ public func matchSounds(
 
     // What is still open is searched for in every recording no clip is sure of.
     let taken = Set(own.values).union(chosen.values.map(\.column))
-    var candidates: [(row: Int, column: Int, found: Measurement)] = []
+    // Recording by recording, a few at a time, each let go after every open clip has been
+    // compared with it: the sound of a searched recording is large.
+    var listening: [(row: Int, heard: Camera)] = []
     for row in open {
-        let others = files.indices.filter { !taken.contains($0) && first[row] != $0 }
-        for (column, found) in try await compareAmongMany(row, others) where found.sure {
-            candidates.append((row, column, found))
+        if let heard = await camera(row) { listening.append((row, heard)) }
+    }
+    let free = files.indices.filter { column in
+        !taken.contains(column) && listening.contains { first[$0.row] != column }
+    }
+    var results: [(row: Int, column: Int, found: Measurement)] = []
+    let settledBefore = done
+    for lower in stride(from: 0, to: free.count, by: atOnce) {
+        let batch = free[lower..<min(lower + atOnce, free.count)]
+        var work: [(row: Int, column: Int, heard: Camera, start: [Float], all: Whole)] = []
+        for column in batch {
+            try Task.checkCancellation()
+            guard let take = await Take(files[column]) else { continue }
+            let all = await take.everything()
+            held.add(all)
+            for (row, heard) in listening where first[row] != column {
+                work.append((row, column, heard, take.start, all))
+            }
         }
-        await settled()
+        await withTaskGroup(of: (Int, Int, Measurement)?.self) { group in
+            var waiting = work.makeIterator()
+            func startNext() {
+                guard let next = waiting.next() else { return }
+                group.addTask {
+                    Task.isCancelled
+                        ? nil : (next.row, next.column, measureAmongMany(next.heard, start: next.start, next.all))
+                }
+            }
+            for _ in 0..<atOnce { startNext() }
+            for await result in group {
+                if let result { results.append(result) }
+                startNext()
+            }
+        }
+        try Task.checkCancellation()
+        // The clips done, as far as the recordings searched amount to whole clips.
+        while done < settledBefore + open.count * (lower + batch.count) / free.count { await settled() }
+    }
+    while done < clips.count { await settled() }
+    // In the order of the clips, so that nothing depends on which comparison ended first.
+    results.sort { ($0.row, $0.column) < ($1.row, $1.column) }
+    var candidates: [(row: Int, column: Int, found: Measurement)] = []
+    for result in results {
+        note(result.row, result.column, result.found)
+        if result.found.sure { candidates.append(result) }
     }
     // The best agreement first; each recording goes to one clip.
     candidates.sort {
@@ -460,5 +494,5 @@ public func matchSounds(
         }
         matches.updateValue(match, forKey: clip.url)
     }
-    return SoundMatching(matches: matches, unreadable: unreadable, compared: compared)
+    return SoundMatching(matches: matches, unreadable: unreadable, compared: compared, recordingsHeld: held.most)
 }
