@@ -51,6 +51,13 @@ enum Smoke {
             case "colour":
                 guard let out = environment["VE_OUT"] else { throw Failure("VE_OUT is not set") }
                 try await run.colourReal(folder: URL(fileURLWithPath: folder), out: URL(fileURLWithPath: out))
+            case "levels":
+                guard let out = environment["VE_OUT"] else { throw Failure("VE_OUT is not set") }
+                try await run.levels(folder: URL(fileURLWithPath: folder), out: URL(fileURLWithPath: out))
+            case "loudness":
+                guard let out = environment["VE_OUT"] else { throw Failure("VE_OUT is not set") }
+                try await run.loudnessReal(folder: URL(fileURLWithPath: folder),
+                                           limit: environment["VE_LIMIT"].flatMap(Int.init), out: URL(fileURLWithPath: out))
             case "mixed":
                 guard let out = environment["VE_OUT"] else { throw Failure("VE_OUT is not set") }
                 try await run.mixed(folder: URL(fileURLWithPath: folder), out: URL(fileURLWithPath: out))

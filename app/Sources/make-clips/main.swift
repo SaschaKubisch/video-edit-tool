@@ -11,8 +11,14 @@ if CommandLine.arguments.count == 3, CommandLine.arguments[2] == "mixed" {
     try await writeMixedClips(to: folder)
     exit(0)
 }
+// `make-clips FOLDER levels` writes only the clips of `smoke.sh levels`, into FOLDER/levels.
+if CommandLine.arguments.count == 3, CommandLine.arguments[2] == "levels" {
+    let folder = URL(fileURLWithPath: CommandLine.arguments[1]).appendingPathComponent("levels")
+    try await writeLevelClips(to: folder)
+    exit(0)
+}
 guard CommandLine.arguments.count == 2 || playback else {
-    print("usage: make-clips FOLDER [playback|mixed]")
+    print("usage: make-clips FOLDER [playback|mixed|levels]")
     exit(2)
 }
 let root = URL(fileURLWithPath: CommandLine.arguments[1])

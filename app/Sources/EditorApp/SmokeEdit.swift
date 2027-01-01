@@ -61,7 +61,7 @@ extension Smoke.Run {
         try await pause()
     }
 
-    private func key(_ characters: String, code: UInt16, _ modifiers: NSEvent.ModifierFlags = []) async throws {
+    func key(_ characters: String, code: UInt16, _ modifiers: NSEvent.ModifierFlags = []) async throws {
         // A sheet or a field has its own window state; the first responder stays as it is.
         try await front()
         var made = window.flatMap { window in
