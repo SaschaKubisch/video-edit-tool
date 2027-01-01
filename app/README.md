@@ -287,7 +287,9 @@ starting ones, so it sounds different from before.
 - **Loudness.** ITU-R BS.1770 (gated, integrated) and the true peak, oversampled four times,
   both measured in the app. A scene's gain brings it to the target, at most the gain limit, and
   low enough that its true peak stays 0.5 dB under the peak limit. A second, film-wide gain
-  brings the whole to the target as far as those limits allow. A scene with no loudness
+  brings the whole to the target as far as those limits allow. The whole is estimated from
+  the measured slices with the fades and ramps applied, before the encoder: AAC drops some highs,
+  and a file of full-band noise read 0.55 LU under the mix. A scene with no loudness
   (silent, or under 0.4 s) gets the film-wide gain only.
 - **No limiter.** Only gain is used. A scene with sharp sounds, or a very quiet one, stays
   under the target and its sound keeps its shape.
