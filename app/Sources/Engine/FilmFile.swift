@@ -24,6 +24,8 @@ public enum FilmFile {
         let segments: [Piece]
         /// The sound of the clips; missing when nothing is known about any.
         let sounds: [ClipEntry]?
+        /// Missing when it is one more than the highest id of a segment.
+        let nextSegment: Int?
     }
 
     private struct ClipEntry: Codable {
@@ -75,6 +77,8 @@ public enum FilmFile {
     }
 
     private struct Piece: Codable {
+        /// Missing in a film saved before segments had ids: they are then numbered in order.
+        let id: Int?
         /// Index into `clips`.
         let clip: Int
         let start: Int
@@ -89,9 +93,10 @@ public enum FilmFile {
                 clips.append(segment.clip)
                 return clips.count - 1
             }()
-            return Piece(clip: index, start: segment.start, count: segment.count)
+            return Piece(id: segment.id, clip: index, start: segment.start, count: segment.count)
         }
         let size = film?.size ?? .new
+        let highest = film?.segments.map(\.id).max() ?? 0
         let content = Content(
             format: format, version: version, size: Size(width: size.width, height: size.height),
             rate: film.map { Rate(frames: $0.rate.frames, seconds: $0.rate.seconds) },
@@ -99,7 +104,8 @@ public enum FilmFile {
                 Source(path: $0.url.path, bytes: $0.bytes, frames: $0.frameCount, width: $0.width,
                        height: $0.height, sound: $0.hasAudio)
             },
-            segments: segments, sounds: entries(film?.sounds ?? loose))
+            segments: segments, sounds: entries(film?.sounds ?? loose),
+            nextSegment: film.flatMap { $0.nextSegment == highest + 1 ? nil : $0.nextSegment })
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         return try encoder.encode(content)
@@ -154,6 +160,9 @@ public enum FilmFile {
                             width: source.width, height: source.height, hasAudio: source.sound, bytes: source.bytes)
             try film.apply(.append(clip, start: piece.start, count: piece.count))
         }
+        let ids = content.segments.compactMap(\.id)
+        // All or none: a file with some was not written by this app.
+        if !ids.isEmpty || content.nextSegment != nil { try film.number(ids, next: content.nextSegment) }
         try film.apply(.sounds(sounds))
         return (film, SoundBook())
     }

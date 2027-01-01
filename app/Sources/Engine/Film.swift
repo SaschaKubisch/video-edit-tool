@@ -13,8 +13,12 @@ public struct FrameSize: Hashable, Sendable {
     public static let new = FrameSize(width: 3840, height: 2160)
 }
 
+/// Names a segment for as long as the film holds it: two segments may show the same clip.
+public typealias SegmentID = Int
+
 /// A stretch of one clip on the film: `count` frames from frame `start` of the clip.
 public struct Segment: Equatable, Sendable {
+    public let id: SegmentID
     public let clip: Clip
     public let start: Int
     public let count: Int
@@ -23,19 +27,41 @@ public struct Segment: Equatable, Sendable {
 /// An operation that changes the film. There is no other way to change one (invariant I3).
 public enum FilmEdit: Sendable {
     case append(Clip, start: Int, count: Int)
+    /// The frame rate of a film that has no segments; with segments it is theirs.
+    case setRate(FrameRate)
+    /// The stretch of its clip that the segment shows. The film has no gaps, so what
+    /// follows moves up or back.
+    case trim(SegmentID, start: Int, count: Int)
+    /// Cuts the segment before film frame `at`. The first part keeps the id, the second
+    /// gets a new one.
+    case split(SegmentID, at: Int)
+    /// Puts the segment before another one, or at the end for nil.
+    case move(SegmentID, before: SegmentID?)
+    case delete(SegmentID)
     case setSize(FrameSize)
     case sound(SoundEdit)
     /// The sound known before the film's first clip.
     case sounds(SoundBook)
     /// The same clip in another place: every segment of the file at `missing` uses `file`.
     case relink(missing: URL, file: Clip)
+    /// Undo and redo: the film as it was, except for the facts that are not the user's
+    /// doing. What matching found and where moved files are stay as they are now.
+    case restore(Film, moved: [FileMove])
+}
+
+/// A file that was found in another place. Earlier states of the film follow it.
+public enum FileMove: Equatable, Sendable {
+    case clip(missing: URL, file: Clip)
+    case recording(missing: URL, file: URL)
 }
 
 /// The document: the clips it uses, the segments in order, and the film's size and rate.
 public struct Film: Equatable, Sendable {
     public private(set) var size: FrameSize
-    public let rate: FrameRate
+    public private(set) var rate: FrameRate
     public private(set) var segments: [Segment] = []
+    /// The id of the next new segment. An id is not given out again after a delete.
+    private(set) var nextSegment: SegmentID = 1
     /// The recording and offset of each clip.
     public private(set) var sounds = SoundBook()
 
@@ -56,10 +82,34 @@ public struct Film: Equatable, Sendable {
         switch edit {
         case .append(let clip, let start, let count):
             guard clip.rate == rate else { throw Failure("\(clip.name) has another frame rate than the film.") }
-            guard start >= 0, count > 0, start + count <= clip.frameCount else {
-                throw Failure("Frames \(start) to \(start + count) are outside \(clip.name), which has \(clip.frameCount).")
+            try check(start: start, count: count, of: clip)
+            segments.append(Segment(id: takeID(), clip: clip, start: start, count: count))
+        case .setRate(let new):
+            guard segments.isEmpty else { throw Failure("The film's clips set its frame rate.") }
+            rate = new
+        case .trim(let id, let start, let count):
+            let index = try index(of: id)
+            let old = segments[index]
+            try check(start: start, count: count, of: old.clip)
+            segments[index] = Segment(id: id, clip: old.clip, start: start, count: count)
+        case .split(let id, let at):
+            let index = try index(of: id)
+            let old = segments[index], placed = placements[index].start
+            guard at > placed, at < placed + old.count else {
+                throw Failure("\(old.clip.name) cannot be split there: a split leaves at least one frame on each side.")
             }
-            segments.append(Segment(clip: clip, start: start, count: count))
+            let first = at - placed
+            segments[index] = Segment(id: id, clip: old.clip, start: old.start, count: first)
+            segments.insert(Segment(id: takeID(), clip: old.clip, start: old.start + first, count: old.count - first),
+                            at: index + 1)
+        case .move(let id, let before):
+            let from = try index(of: id)
+            if let before { _ = try index(of: before) }
+            guard before != id else { return }
+            let segment = segments.remove(at: from)
+            segments.insert(segment, at: before.flatMap { other in segments.firstIndex { $0.id == other } } ?? segments.count)
+        case .delete(let id):
+            segments.remove(at: try index(of: id))
         case .setSize(let new):
             guard new.width > 0, new.height > 0 else { throw Failure("A film needs a width and a height.") }
             size = new
@@ -70,6 +120,53 @@ public struct Film: Equatable, Sendable {
         case .relink(let missing, let file):
             segments = try relinked(segments, missing, to: file)
             sounds.moveClip(missing, to: file.url)
+        case .restore(var earlier, let moved):
+            for move in moved { earlier.follow(move) }
+            let now = sounds
+            (size, rate, segments, nextSegment) = (earlier.size, earlier.rate, earlier.segments, earlier.nextSegment)
+            sounds = earlier.sounds.keepingFacts(of: now)
+        }
+    }
+
+    public func segment(_ id: SegmentID) -> Segment? { segments.first { $0.id == id } }
+
+    private func index(of id: SegmentID) throws -> Int {
+        guard let index = segments.firstIndex(where: { $0.id == id }) else {
+            throw Failure("The film has no clip number \(id) on its timeline.")
+        }
+        return index
+    }
+
+    private func check(start: Int, count: Int, of clip: Clip) throws {
+        guard count > 0 else { throw Failure("A clip on the timeline has at least one frame.") }
+        // Written so that no sum of two large numbers is needed.
+        guard start >= 0, start < clip.frameCount, count <= clip.frameCount - start else {
+            throw Failure("\(count) frames from frame \(start) are outside \(clip.name), which has \(clip.frameCount).")
+        }
+    }
+
+    private mutating func takeID() -> SegmentID {
+        defer { nextSegment += 1 }
+        return nextSegment
+    }
+
+    /// For the film's file: the ids it was saved with, one per segment.
+    mutating func number(_ ids: [SegmentID], next: SegmentID?) throws {
+        let next = next ?? (ids.max() ?? 0) + 1
+        guard ids.count == segments.count, Set(ids).count == ids.count, ids.allSatisfy({ $0 > 0 && $0 < next }), next > 0
+        else { throw Failure("The film file is damaged and cannot be read.") }
+        segments = zip(ids, segments).map { Segment(id: $0, clip: $1.clip, start: $1.start, count: $1.count) }
+        nextSegment = next
+    }
+
+    private mutating func follow(_ move: FileMove) {
+        switch move {
+        case .clip(let missing, let file):
+            segments = segments.map { $0.clip.url == missing
+                ? Segment(id: $0.id, clip: file, start: $0.start, count: $0.count) : $0 }
+            sounds.moveClip(missing, to: file.url)
+        case .recording(let missing, let file):
+            sounds.moveRecording(missing, to: file)
         }
     }
 

@@ -93,6 +93,6 @@ func relinked(_ segments: [Segment], _ missing: URL, to file: Clip) throws -> [S
     return try segments.map { segment in
         guard segment.clip.url == missing else { return segment }
         if let reason = misfit(file, for: segment.clip) { throw Failure("\(file.name) \(reason).") }
-        return Segment(clip: file, start: segment.start, count: segment.count)
+        return Segment(id: segment.id, clip: file, start: segment.start, count: segment.count)
     }
 }
