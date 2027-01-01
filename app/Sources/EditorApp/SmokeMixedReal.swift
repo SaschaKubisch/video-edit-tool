@@ -41,8 +41,20 @@ extension Smoke.Run {
         for clip in others { try add(clip, seconds: 1.5) }
         try add(recording, seconds: 1.5)
         try add(camera[1], seconds: 2)
-        try model.useCheckLook(&film)
-        try await exportAndCompare(film, to: out)
+        // With no look, every frame against its source picture. Then with the look, the middle
+        // of each piece as check-real.sh export does it: the camera pieces graded on the processor.
+        var plain = film
+        for clip in plain.clips { try plain.apply(.colour(.clip(clip.url, .asRecorded))) }
+        if let made = try await exported(plain, to: out) {
+            try await compare(plain, with: made.file)
+            try FileManager.default.removeItem(at: made.file)
+        }
+        var looked = film
+        try model.useCheckLook(&looked)
+        if let made = try await exported(looked, to: out) {
+            try await checkExport(made.file, film: looked, seconds: made.seconds, bytes: made.bytes)
+            try FileManager.default.removeItem(at: made.file)
+        }
 
         // Half a minute of cuts for the playback measurement.
         var played = Film(rate: rate)
@@ -67,7 +79,9 @@ extension Smoke.Run {
         lines.forEach { print($0) }
     }
 
-    private mutating func exportAndCompare(_ film: Film, to out: URL) async throws {
+    private mutating func exported(_ film: Film, to out: URL) async throws
+        -> (file: URL, seconds: Double, bytes: Int)?
+    {
         model.useForCheck(film)
         let export = ExportModel(model: model)
         model.exporting = export
@@ -77,23 +91,21 @@ extension Smoke.Run {
         export.start()
         try await wait("the export", seconds: 600) { !export.running }
         model.exporting = nil
-        guard case .done(let file, let seconds, _) = export.state else {
-            return check(false, "export: \(export.state)")
+        guard case .done(let file, let seconds, let bytes) = export.state else {
+            check(false, "export: \(export.state)")
+            return nil
         }
-        defer { try? FileManager.default.removeItem(at: file) }
+        return (file, seconds, bytes)
+    }
+
+    private mutating func compare(_ film: Film, with file: URL) async throws {
         let asset = AVURLAsset(url: file, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
-        guard let video = try await asset.loadTracks(withMediaType: .video).first else {
-            return check(false, "export: the file has video")
-        }
-        let length = try await video.load(.timeRange).duration.seconds
         var written: [[UInt8]] = []
         try await pictures(of: asset, from: 0, to: .infinity) { image, _ in
             written.append(points(image, placed: CGRect(x: 0, y: 0, width: film.size.width, height: film.size.height),
                                   in: CGSize(width: film.size.width, height: film.size.height)))
         }
-        check(written.count == film.frameCount, "export: \(written.count) of \(film.frameCount) frames in \(seconds) s")
-        check(abs(length - Double(film.frameCount) / film.rate.perSecond) < 0.001, "export: \(length) s long")
-
+        check(written.count == film.frameCount, "export: \(written.count) of \(film.frameCount) frames")
         for placed in film.placements {
             try await compare(placed.segment, at: placed.start, of: film, written: written, file: asset)
         }

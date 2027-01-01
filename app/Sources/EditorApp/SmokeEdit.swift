@@ -17,7 +17,7 @@ extension Smoke.Run {
     /// come to the front: such a key or drag changes the film the run compares. The window is
     /// given only the run's own events, and the log says when another one was set aside.
     /// Keys typed into a text field get past this.
-    private func ignoreOthers() {
+    func ignoreOthers() {
         NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp, .leftMouseDragged,
                                                     .rightMouseDown, .rightMouseUp, .keyDown, .scrollWheel]) { event in
             let time = event.timestamp

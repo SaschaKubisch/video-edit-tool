@@ -138,7 +138,7 @@ extension Smoke.Run {
     /// middle of each piece against the camera frame, cut and placed by the settled rule. A
     /// piece that gets the film's look is held against the camera frame graded here, and has
     /// to differ from the untouched one, so that a missing look is noticed.
-    private mutating func checkExport(_ file: URL, film: Film, seconds: Double, bytes: Int) async throws {
+    mutating func checkExport(_ file: URL, film: Film, seconds: Double, bytes: Int) async throws {
         let asset = AVURLAsset(url: file, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
         guard let video = try await asset.loadTracks(withMediaType: .video).first else {
             return check(false, "export: the file has video")

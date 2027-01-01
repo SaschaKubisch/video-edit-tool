@@ -9,6 +9,8 @@ import TestClips
 extension Smoke.Run {
     mutating func mixed(folder: URL, out: URL) async throws {
         model.viewer.player.isMuted = true
+        // A person's key or drag would change the film the run reads (SmokeEdit.swift).
+        ignoreOthers()
         model.open(folder)
         try await wait("the clips", seconds: 60) { if case .read = model.folder { true } else { false } }
         func entry(_ name: String) throws -> ClipEntry {
