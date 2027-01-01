@@ -185,7 +185,8 @@ private struct Camera: Sendable {
 
 /// All that is searched of a recording, high-passed, and that at half the rate.
 private struct Whole: Sendable {
-    let pieces: [Float], search: [Float]
+    let pieces: [Float]
+    let search: Searched
 }
 
 private func search(_ camera: Camera, _ all: Whole) -> Agreement {
@@ -215,7 +216,7 @@ private final class Take {
            let sound = try? await monoSound(of: url, seconds: searchedSeconds) {
             pieces = filtered(sound)
         }
-        let found = Whole(pieces: pieces, search: halved(pieces))
+        let found = Whole(pieces: pieces, search: Searched(halved(pieces)))
         whole = found
         return found
     }

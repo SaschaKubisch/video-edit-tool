@@ -58,31 +58,71 @@ private func fftSetup(_ log2n: vDSP_Length) -> FFTSetup {
     }
 }
 
+/// The power of two that a transform of at least `count` samples needs.
+private func sizeNeeded(_ count: Int) -> vDSP_Length {
+    var log2n = vDSP_Length(1)
+    while 1 << log2n < count { log2n += 1 }
+    return log2n
+}
+
+private func transform(_ real: inout [Float], _ imaginary: inout [Float], _ log2n: vDSP_Length, _ direction: Int) {
+    let setup = fftSetup(log2n)
+    real.withUnsafeMutableBufferPointer { r in
+        imaginary.withUnsafeMutableBufferPointer { i in
+            var split = DSPSplitComplex(realp: r.baseAddress!, imagp: i.baseAddress!)
+            vDSP_fft_zip(setup, &split, 1, log2n, FFTDirection(direction))
+        }
+    }
+}
+
+private struct Transform { var real, imaginary: [Float] }
+
+private func transformed(_ signal: [Float], _ log2n: vDSP_Length) -> Transform {
+    var real = signal + [Float](repeating: 0, count: (1 << log2n) - signal.count)
+    var imaginary = [Float](repeating: 0, count: 1 << log2n)
+    transform(&real, &imaginary, log2n, kFFTDirection_Forward)
+    return Transform(real: real, imaginary: imaginary)
+}
+
+/// A recording as it is searched, at `searchRate`. Every clip compared with it needs its
+/// transform, which is made once for each size and kept.
+final class Searched: @unchecked Sendable {
+    let sound: [Float]
+    private let lock = NSLock()
+    private var made: [vDSP_Length: Transform] = [:]
+
+    init(_ sound: [Float]) { self.sound = sound }
+
+    /// How many transforms of the recording have been made.
+    var transforms: Int { lock.withLock { made.count } }
+
+    fileprivate func transform(_ log2n: vDSP_Length) -> Transform {
+        lock.withLock {
+            if let found = made[log2n] { return found }
+            let found = transformed(sound, log2n)
+            made[log2n] = found
+            return found
+        }
+    }
+}
+
 /// The correlation of `piece` with `signal`, with every frequency brought to the same strength
 /// (GCC-PHAT). Index `piece.count - 1 + lag` pairs `piece[n]` with `signal[n + lag]`.
 private func whitened(_ signal: [Float], _ piece: [Float]) -> [Float] {
     let count = signal.count + piece.count - 1
-    var log2n = vDSP_Length(1)
-    while 1 << log2n < count { log2n += 1 }
+    return whitened(transformed(signal, sizeNeeded(count)), piece, count: count)
+}
+
+private func whitened(_ signal: Transform, _ piece: [Float], count: Int) -> [Float] {
+    let log2n = sizeNeeded(count)
     let size = 1 << log2n
-    let setup = fftSetup(log2n)
-    func transform(_ real: inout [Float], _ imaginary: inout [Float], _ direction: Int) {
-        real.withUnsafeMutableBufferPointer { r in
-            imaginary.withUnsafeMutableBufferPointer { i in
-                var split = DSPSplitComplex(realp: r.baseAddress!, imagp: i.baseAddress!)
-                vDSP_fft_zip(setup, &split, 1, log2n, FFTDirection(direction))
-            }
-        }
-    }
-    var ar = signal + [Float](repeating: 0, count: size - signal.count)
-    var ai = [Float](repeating: 0, count: size)
+    var ar = signal.real, ai = signal.imaginary
     // Not `reversed()`: the unoptimised build goes through it element by element.
     var br = piece
     vDSP.reverse(&br)
     br += [Float](repeating: 0, count: size - piece.count)
     var bi = [Float](repeating: 0, count: size)
-    transform(&ar, &ai, kFFTDirection_Forward)
-    transform(&br, &bi, kFFTDirection_Forward)
+    transform(&br, &bi, log2n, kFFTDirection_Forward)
     var real = [Float](repeating: 0, count: size), imaginary = [Float](repeating: 0, count: size)
     ar.withUnsafeMutableBufferPointer { ar in
         ai.withUnsafeMutableBufferPointer { ai in
@@ -103,7 +143,7 @@ private func whitened(_ signal: [Float], _ piece: [Float]) -> [Float] {
     let strength = vDSP.add(1e-9, vDSP.hypot(real, imaginary))
     real = vDSP.divide(real, strength)
     imaginary = vDSP.divide(imaginary, strength)
-    transform(&real, &imaginary, kFFTDirection_Inverse)
+    transform(&real, &imaginary, log2n, kFFTDirection_Inverse)
     return Array(real[0..<count])
 }
 
@@ -142,9 +182,11 @@ private func leastOverlap(_ a: Int, _ b: Int, rate: Double) -> Int {
 /// fits the recording best, the best first; no two so close that the pieces would search the
 /// same stretch. Both sounds are given at `searchRate`, so that a recording much longer than the
 /// clip is searched everywhere.
-func fittingPlaces(camera: [Float], recording: [Float]) -> [Double] {
+func fittingPlaces(camera: [Float], recording prepared: Searched) -> [Double] {
+    let recording = prepared.sound
     guard !camera.isEmpty, !recording.isEmpty, !silent(camera), !silent(recording) else { return [] }
-    let full = whitened(recording, camera)
+    let count = recording.count + camera.count - 1
+    let full = whitened(prepared.transform(sizeNeeded(count)), camera, count: count)
     let zero = camera.count - 1
     // As for the whole sound (Correlation.swift): a place must leave enough overlapping.
     let least = leastOverlap(camera.count, recording.count, rate: searchRate)
@@ -161,6 +203,10 @@ func fittingPlaces(camera: [Float], recording: [Float]) -> [Double] {
         within.replaceSubrange(same, with: repeatElement(0, count: same.count))
     }
     return places
+}
+
+func fittingPlaces(camera: [Float], recording: [Float]) -> [Double] {
+    fittingPlaces(camera: camera, recording: Searched(recording))
 }
 
 /// The agreement of the pieces of `camera` near `place` of `recording`. Both are high-passed, at

@@ -69,6 +69,22 @@ extension OneAtATime.MatchTests {
         #expect(abs((found.seconds ?? 99) - 180) < 0.002, "\(found)")
     }
 
+    /// A recording is transformed once for each size and that is used again for every clip.
+    @Test func aRecordingPreparedOnceFindsTheSamePlaces() {
+        let long = taken(clip: 20, lead: 30, after: 40)
+        let recording = halved(long.recording)
+        let prepared = Searched(recording)
+        // The two short cameras need one size of transform, the long one another.
+        let cameras = [long.camera, Array(long.camera.prefix(18 * 16000)), room(200, seed: 7)].map(halved)
+
+        for camera in cameras + cameras {
+            let places = fittingPlaces(camera: camera, recording: recording)
+            #expect(!places.isEmpty)
+            #expect(fittingPlaces(camera: camera, recording: prepared) == places)
+        }
+        #expect(prepared.transforms == 2)
+    }
+
     @Test func soundThatHoldsNothingHasNoPieces() {
         let camera = room(20, seed: 1)
         #expect(pieceAgreement(camera: camera, recording: [Float](repeating: 0, count: 320000)) == .none)
