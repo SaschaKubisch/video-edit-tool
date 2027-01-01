@@ -113,7 +113,7 @@ public struct SoundBook: Equatable, Sendable {
     }
 
     /// The sound of a clip goes with it to its new place.
-    mutating func moveClip(_ old: URL, to new: URL) {
+    public mutating func moveClip(_ old: URL, to new: URL) {
         guard old != new, let sound = clips.removeValue(forKey: old) else { return }
         clips[new] = sound
     }
@@ -134,7 +134,7 @@ public struct SoundBook: Equatable, Sendable {
     }
 
     /// A recording that was found elsewhere, without looking at the disk again.
-    mutating func moveRecording(_ missing: URL, to file: URL) {
+    public mutating func moveRecording(_ missing: URL, to file: URL) {
         func moved(_ url: URL) -> URL { url == missing ? file : url }
         for (clip, sound) in clips {
             if let match = sound.match {

@@ -19,12 +19,10 @@ public final class FilmDocument: NSDocument {
     public static var makeWindows: ((FilmDocument) -> Void)?
     public var reverted: () -> Void = {}
     public var renamed: () -> Void = {}
-
-    public override init() {
-        super.init()
-        // There is no undo yet. Without an undo manager, a change is noted by hand.
-        hasUndoManager = false
-    }
+    /// An undo or redo changed `film` or `looseSounds` (FilmUndo.swift).
+    public var stepped: (() -> Void)?
+    /// The files found in other places since the film was read.
+    var moves: [FileMove] = []
 
     public nonisolated override class var autosavesInPlace: Bool { true }
 
@@ -189,6 +187,7 @@ public final class FilmDocument: NSDocument {
 
     public override func revert(toContentsOf url: URL, ofType typeName: String) throws {
         try super.revert(toContentsOf: url, ofType: typeName)
+        forgetSteps()
         reverted()
     }
 }
