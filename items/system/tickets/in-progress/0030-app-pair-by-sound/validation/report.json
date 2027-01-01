@@ -4,18 +4,18 @@
  "spec": "context/swift-app.md",
  "branch": "feat/0030-app-pair-by-sound",
  "started": "2026-12-30T12:00:00Z",
- "ended": "2027-01-01T14:18:35Z",
- "ended_by": "report written; smoke.sh failed twice on the final commit",
+ "ended": "2027-01-01T16:02:17Z",
+ "ended_by": "all checks passed on 54b7281",
  "verdict": {
-  "builder": "not_ready",
+  "builder": "ready_with_notes",
   "reasons": [
-   "smoke.sh failed 2 of 4 runs: AVKit crash, and an unexplained timeout",
-   "Matching 261207 takes 37 s, swift-app 8 s",
-   "Nobody has listened to any pair"
+   "Matching 261207 took 37 s, swift-app 8 s, same load",
+   "Nobody has listened to any pair",
+   "A key pressed while a clip opens is lost"
   ],
   "judge": null
  },
- "summary": "Clips are paired by agreeing pieces of sound; uncertain recordings play only after confirmation. The expected real pairs are found. Smoke failed twice in four runs on the final commit, and matching 261207 is slower.",
+ "summary": "Clips are paired by agreeing pieces of sound; uncertain recordings play only after confirmation. The expected real pairs are found. All checks pass, and matching is slower than before.",
  "steps": [
   {
    "n": 1,
@@ -187,137 +187,34 @@
   },
   {
    "what": "Recordings_261219",
-   "reason": "no WAV files, 91 .braw only; check-real fails by design, dropped"
+   "reason": "no WAV files, only 91 .braw; dropped, check unchanged"
   },
   {
-   "what": "Cause of the smoke timeout at the E press",
-   "reason": "three instrumented runs passed; window focus ruled out, old player view not"
-  },
-  {
-   "what": "smoke.sh with the 0029 player view",
-   "reason": "0029 is not in this branch; run again after merging"
-  },
-  {
-   "what": "Evidence checker exits 1",
-   "reason": "it does not read the ticket form \"- I1 originals\" and rejects three invariant shots"
-  },
-  {
-   "what": "Screenshots 26, 39, 40",
-   "reason": "from passing copies of 3a35d47 with added prints"
-  },
-  {
-   "what": "Cause of the earlier relink hang",
-   "reason": "passed with both identities today, so the crash-history explanation is unproven"
+   "what": "A user pressing E while a clip opens",
+   "reason": "nothing is added and nothing says so; not redesigned"
   },
   {
    "what": "Identical pair lines",
-   "reason": "counts vary between runs of one commit; chosen pairs identical"
+   "reason": "piece counts vary between runs of one commit; chosen pairs identical"
+  },
+  {
+   "what": "Cause of the earlier relink hang",
+   "reason": "passes now; crash-history explanation unproven"
   },
   {
    "what": "Memory on real folders",
    "reason": "measured on generated 15-minute recordings only"
   },
   {
-   "what": "Matching on a quiet Mac",
-   "reason": "load was 40 to 60 during every timing"
+   "what": "Use This Recording clicked by hand",
+   "reason": "the smoke run calls the model"
   },
   {
-   "what": "Use This Recording clicked by hand",
-   "reason": "the smoke run calls the model, no click"
+   "what": "Evidence checker exits 1",
+   "reason": "does not read the ticket form \"- I1 originals\"; rejects three invariant shots"
   }
  ],
  "commands": [
-  {
-   "command": "swift test --package-path app --filter MatchTests",
-   "exit_code": 0,
-   "commit": "3a35d47",
-   "whole_suite": false,
-   "note": "34 tests"
-  },
-  {
-   "command": "swift test --package-path app --filter OriginalsTests",
-   "exit_code": 0,
-   "commit": "3a35d47",
-   "whole_suite": false,
-   "note": "10 tests"
-  },
-  {
-   "command": "swift test --package-path app --filter SameFrameTests",
-   "exit_code": 0,
-   "commit": "3a35d47",
-   "whole_suite": false,
-   "note": "3 tests"
-  },
-  {
-   "command": "swift test --package-path app",
-   "exit_code": 0,
-   "commit": "3a35d47",
-   "whole_suite": false,
-   "note": "109 tests"
-  },
-  {
-   "command": "app/scripts/smoke.sh",
-   "exit_code": 1,
-   "commit": "3a35d47",
-   "whole_suite": false,
-   "note": "19:40, failed: timed out waiting for the clip on the film"
-  },
-  {
-   "command": "app/scripts/smoke.sh",
-   "exit_code": 0,
-   "commit": "3a35d47",
-   "whole_suite": false,
-   "note": "20:5x, run 1 after the failure"
-  },
-  {
-   "command": "app/scripts/smoke.sh",
-   "exit_code": 0,
-   "commit": "3a35d47",
-   "whole_suite": false,
-   "note": "21:15:57, run 2 after the failure"
-  },
-  {
-   "command": "app/scripts/smoke.sh",
-   "exit_code": 1,
-   "commit": "3a35d47",
-   "whole_suite": false,
-   "note": "21:17:47, run 3 after the failure, app aborted in AVKit (old player view)"
-  },
-  {
-   "command": "app/scripts/smoke.sh relink",
-   "exit_code": 0,
-   "commit": "3a35d47",
-   "whole_suite": false,
-   "note": "passed"
-  },
-  {
-   "command": "app/scripts/smoke.sh relink",
-   "exit_code": 0,
-   "commit": "3a35d47",
-   "whole_suite": false,
-   "note": "passed again"
-  },
-  {
-   "command": "app/scripts/smoke.sh relink",
-   "exit_code": 0,
-   "commit": "3a35d47",
-   "whole_suite": false,
-   "note": "scratch copy with the identity local.video-edit.smoke-t30x"
-  },
-  {
-   "command": "app/scripts/check-real.sh match",
-   "exit_code": 0,
-   "commit": "3a35d47",
-   "whole_suite": false,
-   "note": "BRAW_CLIPS=/Volumes/Untitled/Recordings_261003, 42.2 s"
-  },
-  {
-   "command": "app/scripts/check-real.sh match",
-   "exit_code": 0,
-   "commit": "3a35d47",
-   "whole_suite": false,
-   "note": "BRAW_CLIPS=/Volumes/Untitled/Recordings_261207, 37.4 s"
-  },
   {
    "command": "swift test --package-path app",
    "exit_code": 0,
@@ -326,11 +223,95 @@
    "note": "baseline: swift-app 09b157f, 91 tests"
   },
   {
+   "command": "app/scripts/smoke.sh",
+   "exit_code": 0,
+   "commit": "54b7281",
+   "whole_suite": false,
+   "note": "run 1 of 5; start 22:37:29 load 22.40 27.64 43.35; end 22:39:03 load 23.14 26.63 41.31"
+  },
+  {
+   "command": "app/scripts/smoke.sh",
+   "exit_code": 0,
+   "commit": "54b7281",
+   "whole_suite": false,
+   "note": "run 2 of 5; start 22:39:03 load 23.14 26.63 41.31; end 22:40:28 load 20.29 24.99 39.28"
+  },
+  {
+   "command": "app/scripts/smoke.sh",
+   "exit_code": 0,
+   "commit": "54b7281",
+   "whole_suite": false,
+   "note": "run 3 of 5; start 22:40:28 load 20.29 24.99 39.28; end 22:41:56 load 25.93 25.58 38.15"
+  },
+  {
+   "command": "app/scripts/smoke.sh",
+   "exit_code": 0,
+   "commit": "54b7281",
+   "whole_suite": false,
+   "note": "run 4 of 5; start 22:41:56 load 25.93 25.58 38.15; end 22:43:24 load 24.72 25.73 36.97"
+  },
+  {
+   "command": "app/scripts/smoke.sh",
+   "exit_code": 0,
+   "commit": "54b7281",
+   "whole_suite": false,
+   "note": "run 5 of 5; start 22:43:24 load 24.72 25.73 36.97; end 22:45:00 load 32.25 28.03 36.67"
+  },
+  {
+   "command": "app/scripts/smoke.sh relink",
+   "exit_code": 0,
+   "commit": "54b7281",
+   "whole_suite": false,
+   "note": "once; start 22:45:00 load 32.25 28.03 36.67; end 22:46:14 load 29.68 27.98 35.91"
+  },
+  {
+   "command": "swift test --package-path app",
+   "exit_code": 0,
+   "commit": "54b7281",
+   "whole_suite": false,
+   "note": "117 tests; start 22:46:14 load 29.68 27.98 35.91; end 22:48:34 load 30.77 28.65 34.93"
+  },
+  {
+   "command": "swift test --package-path app --filter MatchTests",
+   "exit_code": 0,
+   "commit": "54b7281",
+   "whole_suite": false,
+   "note": "34 tests; start 22:48:34 load 30.77 28.65 34.93; end 22:50:05 load 26.92 28.00 34.05"
+  },
+  {
+   "command": "swift test --package-path app --filter OriginalsTests",
+   "exit_code": 0,
+   "commit": "54b7281",
+   "whole_suite": false,
+   "note": "10 tests; start 22:50:05 load 26.92 28.00 34.05; end 22:50:14 load 27.00 27.98 33.97"
+  },
+  {
+   "command": "swift test --package-path app --filter SameFrameTests",
+   "exit_code": 0,
+   "commit": "54b7281",
+   "whole_suite": false,
+   "note": "3 tests; start 22:50:14 load 27.00 27.98 33.97; end 22:50:19 load 26.12 27.78 33.87"
+  },
+  {
+   "command": "app/scripts/check-real.sh match",
+   "exit_code": 0,
+   "commit": "54b7281",
+   "whole_suite": false,
+   "note": "BRAW_CLIPS=/Volumes/Untitled/Recordings_261003, matched in 18.7 s; start 22:50:19 load 26.12 27.78 33.87; end 22:50:45 load 31.45 28.80 34.05"
+  },
+  {
+   "command": "app/scripts/check-real.sh match",
+   "exit_code": 0,
+   "commit": "54b7281",
+   "whole_suite": false,
+   "note": "BRAW_CLIPS=/Volumes/Untitled/Recordings_261207, matched in 21.3 s; start 22:50:45 load 31.45 28.80 34.05; end 22:51:12 load 29.56 28.53 33.77"
+  },
+  {
    "command": ".venv/bin/python -m unittest discover -s tests",
    "exit_code": 0,
-   "commit": "3a35d47",
+   "commit": "54b7281",
    "whole_suite": false,
-   "note": "1847 tests, 69 skipped"
+   "note": "1847 tests, 69 skipped; start 22:51:12 load 29.56 28.53 33.77; end 23:00:15 load 23.18 23.81 28.69"
   }
  ],
  "screenshots": [
@@ -446,7 +427,7 @@
   {
    "file": "app/Sources/EditorApp/SmokeSound.swift",
    "module": "app",
-   "added": 16,
+   "added": 25,
    "removed": 0,
    "risk": "low",
    "risk_reason": "tests, tools or text"
@@ -546,10 +527,16 @@
    "commit": "8724570"
   },
   {
-   "problem": "App can abort after confirming a recording",
-   "cause": "Old player view: AVKit fails to stop watching the player",
-   "fix": "Open here; ticket 0029 keeps one player view",
-   "commit": "3a35d47"
+   "problem": "App aborted after confirming a recording, one smoke run",
+   "cause": "Old player view: AVKit failed to stop watching the player",
+   "fix": "Merged ticket 0029, which keeps one player view",
+   "commit": "64ac072"
+  },
+  {
+   "problem": "Smoke run timed out adding the clip, three runs",
+   "cause": "E pressed before its button was drawn; 12 of 12 such presses lost",
+   "fix": "The run waits for the button",
+   "commit": "54b7281"
   },
   {
    "problem": "Matching memory grew with each searched recording: 4409 MB for 12",
@@ -562,7 +549,16 @@
  "traces": [],
  "coverage": null,
  "pdf": null,
- "rounds": [],
+ "rounds": [
+  {
+   "round": "coordinator round 2",
+   "findings": [
+    "smoke.sh on 3a35d47 passed 2 of 4: one AVKit abort, one timeout; both fixed, then 5 of 5 on 54b7281",
+    "Probe: 120 presses, 12 without the button all lost, 108 with it all added",
+    "3 agreeing pieces for a search: no clip of 261003 or 261207 changes"
+   ]
+  }
+ ],
  "diagrams": [
   {
    "title": "Modules and dependencies: steps 2 to 4 added Agreement and changed Matching and the sound pane.",
@@ -594,6 +590,7 @@
     "load": "40-60"
    }
   },
+  "three_pieces_experiment": "no change of recording, offset or uncertain flag on 261003 and 261207",
   "peak_memory_MB": {
    "clips": 5,
    "recording_minutes": 15,
