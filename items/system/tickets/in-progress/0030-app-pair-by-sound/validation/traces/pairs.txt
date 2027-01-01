@@ -1,8 +1,9 @@
-Ticket 0030. What the pieces of 4 s found, from app/scripts/check-real.sh match on commit 51822d9,
-30 December 2026, clips and recordings read only. "a of n": a pieces agree on one offset, n pieces the
+Ticket 0030. What the pieces of 4 s found, from app/scripts/check-real.sh match on commit 54b7281,
+1 January 2027, clips and recordings read only. "a of n": a pieces agree on one offset, n pieces the
 recording reaches. "right": the recording carries the clip's name (261003), or ticket 0022 or 0030 names
-These runs ended after 18:00 on a nearly full disk and count as unproven until repeated.
 the pair (261207). Nobody has listened to any pair.
+Between runs of one commit the count of a pair can move: C038 reads 13 or 14 of 15. Chosen recording,
+offset, uncertain flag and sure pairs were the same in every run from 401b05b to 54b7281.
 
 other pairs, how many at each count: 0 of 0: 20; 1 of 1: 20, 1 of 2: 29, 1 of 3: 18, 1 of 4: 13, 1 of 5: 23, 1 of 6: 22, 1 of 7: 12, 1 of 8: 1, 1 of 10: 5, 1 of 11: 6, 1 of 13: 4, 1 of 14: 3, 1 of 15: 4; 2 of 3: 2, 2 of 4: 1, 2 of 5: 1, 2 of 6: 5, 2 of 7: 8, 2 of 10: 5, 2 of 11: 3, 2 of 12: 1, 2 of 13: 2, 2 of 14: 9, 2 of 15: 32; 3 of 11: 1, 3 of 14: 1, 3 of 15: 9; 4 of 12: 1, 4 of 13: 2; 5 of 15: 2
 right pairs, how many at each count: 0 of 0: 3; 1 of 1: 3; 2 of 2: 2, 2 of 3: 1; 3 of 3: 1, 3 of 4: 1; 4 of 4: 4, 4 of 6: 2; 5 of 5: 5, 5 of 6: 3, 5 of 7: 1; 6 of 6: 2; 7 of 7: 2, 7 of 8: 3; 8 of 8: 3; 9 of 9: 3, 9 of 11: 1, 9 of 12: 1; 10 of 11: 1, 10 of 12: 1, 10 of 15: 1; 11 of 11: 3; 12 of 12: 1, 12 of 14: 3; 13 of 13: 1, 13 of 15: 8; 14 of 15: 4; 15 of 15: 7
