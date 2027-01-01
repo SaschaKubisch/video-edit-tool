@@ -72,6 +72,24 @@ extension FilmFileTests {
             #expect(try await heard(opened).contains("one.wav"))
         }
 
+        /// The confirmation of an uncertain match is saved with the film.
+        @Test func aConfirmationIsSavedAndAnUnconfirmedMatchStaysSo() async throws {
+            var (root, film, a, b, wavs) = try await scene()
+            try film.apply(.sound(.matched([
+                a.url: SoundMatch(recording: wavs[0], measured: .seconds(0.25), certainty: unclearOffset),
+                b.url: SoundMatch(recording: wavs[1], measured: .seconds(0.5), certainty: 0.1),
+            ])))
+            try film.apply(.sound(.confirm(clip: a.url)))
+
+            let opened = try #require(try await reopened(film, in: root).film)
+
+            #expect(opened == film)
+            #expect(opened.sounds.used(for: a.url) == UsedSound(recording: wavs[0], offset: 0.25))
+            #expect(opened.sounds.used(for: b.url) == nil && opened.sounds[b.url]?.isUnconfirmed == true)
+            #expect(try await heard(opened).contains("one.wav"))
+            #expect(!(try await heard(opened)).contains("two.wav"))
+        }
+
         @Test func aFailedMeasurementIsSavedAsFailedAndNeverAsZero() async throws {
             var (root, film, a, _, wavs) = try await scene()
             try film.apply(.sound(.matched([

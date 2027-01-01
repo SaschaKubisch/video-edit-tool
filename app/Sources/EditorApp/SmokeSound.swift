@@ -72,9 +72,27 @@ extension Smoke.Run {
         try await show("C004.mov")
         try await shot("walkthrough-28-sound-none")
 
+        // A recording that does not hold the clip's sound waits for the user.
+        let five = try clip("C005.mov")
+        check(model.sounds[five.url]?.isUnconfirmed == true
+              && model.sounds[five.url]?.recording?.lastPathComponent == "C005.WAV" && used(five) == "camera sound",
+              "uncertain: the recording is named and not used (\(used(five)))")
+        try await show("C005.mov")
+        check(!heard().contains("C005.WAV"), "uncertain: the viewer plays the camera sound (\(heard()))")
+        try await shot("walkthrough-39-sound-uncertain")
+        model.confirmRecording(five)
+        try await wait("the clip with its recording", seconds: 30) { model.viewer.state == .ready && !model.viewer.seeking }
+        check(used(five).hasPrefix("C005.WAV ") && heard() == ["C005.WAV"],
+              "confirmed: the viewer plays the recording (\(used(five)), \(heard()))")
+        try await shot("walkthrough-40-sound-confirmed")
+        let confirmed = used(five)
+
         // On the film: E still adds the clip, now that the pane has a text field.
         try await show("C001.mov")
         let frames = model.film?.frameCount ?? 0
+        // E is the shortcut of "Add to Timeline", which appears with the next drawing of the
+        // window after the viewer is ready. A key pressed before that goes nowhere.
+        try await wait("the button with the shortcut E", seconds: 5) { hasButton(key: "e", in: window?.contentView) }
         press("e", code: 14)
         try await wait("the clip on the film", seconds: 5) { model.film?.frameCount == frames + one.frameCount }
         check(model.film?.sounds.used(for: one.url)?.recording.lastPathComponent == "C001.WAV",
@@ -102,6 +120,7 @@ extension Smoke.Run {
         model.open(folder)
         try await wait("the sound folder again", seconds: 60) { if case .read = model.folder { true } else { false } }
         try await waitForMatching()
+        check(used(five) == confirmed, "confirmed: matched again, the confirmation stays (\(used(five)))")
         check(used(one) == "C001.WAV +0.750" && used(four) == chosen && used(two) == "ZOOM0002.WAV -0.400",
               "sound: matched again, what was set by hand stays: \(used(one)), \(used(two)), \(used(four))")
         try await show("C001.mov")
@@ -166,6 +185,12 @@ extension Smoke.Run {
         try await wait("the film in the viewer", seconds: 30) { model.viewer.state == .ready && !model.viewer.seeking }
         check(heard().contains("C001.WAV"), "moved recording: the film plays it from there")
         try await model.document?.autosave(withImplicitCancellability: false)
+    }
+
+    private func hasButton(key: String, in view: NSView?) -> Bool {
+        guard let view else { return false }
+        if let button = view as? NSButton { return button.keyEquivalent == key }
+        return view.subviews.contains { hasButton(key: key, in: $0) }
     }
 
     private func press(_ key: String, code: UInt16) {
