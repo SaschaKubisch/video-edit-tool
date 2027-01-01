@@ -81,9 +81,16 @@ func composition(for film: Film, looks: LookFiles = .installed, load: ClipLoader
 
     for segment in film.segments {
         let used = film.sounds.used(for: segment.clip.url)
-        let clip = try await openingTwiceIfTurnedAway(segment.clip.name) {
-            try await load(segment.clip.url, used == nil)
+        let url = segment.clip.url
+        // The file is asked only where the user has not said.
+        let ask = film.colour.chosen[url] == nil && kinds[url] == nil
+        let (clip, said) = try await openingTwiceIfTurnedAway(segment.clip.name) {
+            let clip = try await load(url, used == nil)
+            // Through the asset that is open: a second open is sometimes turned away.
+            let said = ask ? try await gamma(of: clip.asset).kind : nil
+            return (clip, said)
         }
+        if let said { kinds[url] = said }
         let (picture, range, size) = (clip.picture, clip.range, clip.size)
         let at = film.rate.time(ofFrame: frames)
         let source = CMTimeRange(start: range.start + film.rate.time(ofFrame: segment.start),
@@ -110,9 +117,6 @@ func composition(for film: Film, looks: LookFiles = .installed, load: ClipLoader
         // A track does not keep its asset alive.
         withExtendedLifetime(clip.asset) {}
 
-        let url = segment.clip.url
-        // The file is asked only where the user has not said.
-        if film.colour.chosen[url] == nil, kinds[url] == nil { kinds[url] = await readGamma(url).kind }
         if film.colour.looks(for: url, gamma: kinds[url] ?? .unknown) {
             luts = try luts ?? looks.cubes(for: film.colour).map { ($0.size, $0.data) }
             graded.append(luts!)

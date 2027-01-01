@@ -78,10 +78,19 @@ func sidecarValue(_ key: String, in text: String) -> String? {
 
 /// The gamma of the clip at `url`. Only reads. What cannot be read gives `unknown`.
 public func readGamma(_ url: URL) async -> Gamma {
-    let asset = AVURLAsset(url: url)
-    guard let track = try? await asset.loadTracks(withMediaType: .video).first,
-          let format = try? await track.load(.formatDescriptions).first
-    else { return Gamma(.unknown, "the file cannot be read") }
+    let read = try? await openingTwiceIfTurnedAway(url.lastPathComponent) {
+        try await gamma(of: AVURLAsset(url: url))
+    }
+    return read ?? Gamma(.unknown, "the file cannot be read")
+}
+
+/// The same for a file that is open. Throws when it cannot be read: the composition must not
+/// take a failed read for a clip without a look.
+func gamma(of asset: AVURLAsset) async throws -> Gamma {
+    let url = asset.url
+    guard let track = try await asset.loadTracks(withMediaType: .video).first,
+          let format = try await track.load(.formatDescriptions).first
+    else { throw Failure("\(url.lastPathComponent) has no video.") }
     let extensions = (CMFormatDescriptionGetExtensions(format) as? [String: Any]) ?? [:]
     let code = format.mediaSubType.rawValue
     // Blackmagic RAW is decoded to pictures tagged Rec.709 whatever they hold.
