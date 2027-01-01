@@ -4,18 +4,18 @@
  "spec": "context/swift-app.md",
  "branch": "feat/0025-app-colour-per-clip",
  "started": "2027-01-01T12:09:01Z",
- "ended": "2027-01-01T17:04:16Z",
- "ended_by": "conditions passed; an existing export check fails with a look on",
+ "ended": "2027-01-01T19:58:56Z",
+ "ended_by": "every run on 4ea6e3f passed",
  "verdict": {
-  "builder": "not_ready",
+  "builder": "ready_with_notes",
   "reasons": [
-   "check-real.sh export fails with a look on",
-   "smoke.sh and smoke.sh edit failed once each",
+   "Two existing checks changed; please read them",
+   "smoke.sh edit can fail when someone types into it",
    "Agreement with Resolve not checked"
   ],
   "judge": null
  },
- "summary": "Camera log clips get the film look; converted clips and screen recordings do not; unknown ones ask. All four completion conditions pass. The older export check on real clips fails once a look is on, because it compares with the ungraded camera frame.",
+ "summary": "Camera log clips get the film look; converted clips and screen recordings do not; unknown ones ask. Every run on 4ea6e3f passed. The export check and the edit run changed; earlier failures are listed under problems.",
  "steps": [
   {
    "n": 1,
@@ -39,7 +39,7 @@
   },
   {
    "n": 6,
-   "summary": "Conditions pass on 97cca3c; README and design brief written"
+   "summary": "Conditions pass on 4ea6e3f; README and design brief written"
   }
  ],
  "tests": [
@@ -182,8 +182,8 @@
   },
   {
    "kind": "end to end",
-   "name": "check-real.sh colour, Recordings_261219, 261207, 261003",
-   "proves": "step 5: 47.6 to 54.6 dB on nine frames, limit 35",
+   "name": "check-real.sh colour, Recordings_261219",
+   "proves": "step 5: 48.6, 51.4 and 54.6 dB, limit 35",
    "result": "pass",
    "evidence": null
   },
@@ -197,14 +197,14 @@
   {
    "kind": "end to end",
    "name": "smoke.sh",
-   "proves": "existing window states, passed on its second run",
+   "proves": "existing window states",
    "result": "pass",
    "evidence": null
   },
   {
    "kind": "end to end",
-   "name": "smoke.sh edit",
-   "proves": "existing editing by hand, passed on its second run",
+   "name": "smoke.sh edit, five runs",
+   "proves": "existing editing by hand, no person at the Mac meanwhile",
    "result": "pass",
    "evidence": null
   },
@@ -218,37 +218,19 @@
   {
    "kind": "end to end",
    "name": "smoke.sh switching",
-   "proves": "500 clip changes",
-   "result": "pass",
-   "evidence": null
-  },
-  {
-   "kind": "end to end",
-   "name": "check-real.sh playback, looks none, gen5, arri",
-   "proves": "no frame dropped in any",
-   "result": "pass",
-   "evidence": null
-  },
-  {
-   "kind": "end to end",
-   "name": "check-real.sh export, VE_LOOK=none",
-   "proves": "existing export check without a look",
+   "proves": "500 of 500 clip changes",
    "result": "pass",
    "evidence": null
   },
   {
    "kind": "end to end",
    "name": "check-real.sh export, gen5 and arri",
-   "proves": "existing export check with the default look",
-   "result": "fail",
+   "proves": "no look against the camera frame; with looks against the processor-graded frame",
+   "result": "pass",
    "evidence": null
   }
  ],
  "not_tested": [
-  {
-   "what": "Why 4 of 71 clips in Recordings_261003 cannot be read",
-   "reason": "They are shown as unknown; which clips was not recorded."
-  },
   {
    "what": "Agreement with DaVinci Resolve",
    "reason": "Ticket says not checked; the human check is open."
@@ -270,111 +252,115 @@
    "reason": "That playback row builds its composition without looks."
   },
   {
-   "what": "Export with a look on real clips, framing",
-   "reason": "The existing check compares with the ungraded frame."
+   "what": "Typing by a person into the offset field during smoke.sh edit",
+   "reason": "Injected keys still got through there; why is not known."
+  },
+  {
+   "what": "Playback frame drops on the final commit",
+   "reason": "Measured on 97cca3c only: none dropped; playback code unchanged since."
   }
  ],
  "commands": [
   {
-   "command": "swift test --package-path app   (baseline, commit 131d7ee, load 43)",
+   "command": "swift test --package-path app   (baseline, load 43)",
    "exit_code": 0,
    "commit": "131d7ee",
    "whole_suite": true
   },
   {
-   "command": "VE_LOOK=none check-real.sh export   (load 39)",
-   "exit_code": 0,
-   "commit": "2e8126a",
-   "whole_suite": false
-  },
-  {
-   "command": "VE_LOOK=gen5 check-real.sh export   (load 48)",
-   "exit_code": 1,
-   "commit": "2e8126a",
-   "whole_suite": false
-  },
-  {
-   "command": "VE_LOOK=arri check-real.sh export   (load 49)",
-   "exit_code": 1,
-   "commit": "2e8126a",
-   "whole_suite": false
-  },
-  {
-   "command": "app/scripts/smoke.sh   (first run, load 49)",
-   "exit_code": 1,
-   "commit": "97cca3c",
-   "whole_suite": false
-  },
-  {
-   "command": "app/scripts/smoke.sh edit   (first run, load 42)",
-   "exit_code": 1,
-   "commit": "97cca3c",
-   "whole_suite": false
-  },
-  {
-   "command": "app/scripts/smoke.sh   (second run, load 63)",
-   "exit_code": 0,
-   "commit": "97cca3c",
-   "whole_suite": false
-  },
-  {
-   "command": "app/scripts/smoke.sh edit   (second run, load 46)",
-   "exit_code": 0,
-   "commit": "97cca3c",
-   "whole_suite": false
-  },
-  {
-   "command": "app/scripts/smoke.sh relink",
-   "exit_code": 0,
-   "commit": "97cca3c",
-   "whole_suite": false
-  },
-  {
-   "command": "app/scripts/smoke.sh switching",
-   "exit_code": 0,
-   "commit": "97cca3c",
-   "whole_suite": false
-  },
-  {
-   "command": "app/scripts/smoke.sh colour",
-   "exit_code": 0,
-   "commit": "97cca3c",
-   "whole_suite": false
-  },
-  {
-   "command": "app/scripts/smoke.sh colour   (again, for its screenshots)",
-   "exit_code": 0,
-   "commit": "97cca3c",
-   "whole_suite": false
-  },
-  {
-   "command": ".venv/bin/python -m unittest discover -s tests",
-   "exit_code": 0,
-   "commit": "97cca3c",
-   "whole_suite": false
-  },
-  {
    "command": "swift test --package-path app --filter LookTests",
    "exit_code": 0,
-   "commit": "97cca3c",
+   "commit": "4ea6e3f",
    "whole_suite": false
   },
   {
    "command": "swift test --package-path app --filter SameFrameTests",
    "exit_code": 0,
-   "commit": "97cca3c",
+   "commit": "4ea6e3f",
    "whole_suite": false
   },
   {
    "command": "swift test --package-path app",
    "exit_code": 0,
-   "commit": "97cca3c",
+   "commit": "4ea6e3f",
    "whole_suite": true
   },
   {
    "command": "app/scripts/check-real.sh colour",
    "exit_code": 0,
-   "commit": "97cca3c",
+   "commit": "4ea6e3f",
+   "whole_suite": false
+  },
+  {
+   "command": "VE_LOOK=gen5 app/scripts/check-real.sh export",
+   "exit_code": 0,
+   "commit": "4ea6e3f",
+   "whole_suite": false
+  },
+  {
+   "command": "VE_LOOK=arri app/scripts/check-real.sh export",
+   "exit_code": 0,
+   "commit": "4ea6e3f",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/smoke.sh",
+   "exit_code": 0,
+   "commit": "4ea6e3f",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/smoke.sh edit",
+   "exit_code": 0,
+   "commit": "4ea6e3f",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/smoke.sh edit",
+   "exit_code": 0,
+   "commit": "4ea6e3f",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/smoke.sh edit",
+   "exit_code": 0,
+   "commit": "4ea6e3f",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/smoke.sh edit",
+   "exit_code": 0,
+   "commit": "4ea6e3f",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/smoke.sh edit",
+   "exit_code": 0,
+   "commit": "4ea6e3f",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/smoke.sh relink",
+   "exit_code": 0,
+   "commit": "4ea6e3f",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/smoke.sh colour",
+   "exit_code": 0,
+   "commit": "4ea6e3f",
+   "whole_suite": false
+  },
+  {
+   "command": ".venv/bin/python -m unittest discover -s tests",
+   "exit_code": 0,
+   "commit": "4ea6e3f",
+   "whole_suite": true
+  },
+  {
+   "command": "app/scripts/smoke.sh switching",
+   "exit_code": 0,
+   "commit": "4ea6e3f",
    "whole_suite": false
   }
  ],
@@ -490,8 +476,8 @@
   {
    "file": "app/README.md",
    "module": "Documentation",
-   "added": 54,
-   "removed": 0,
+   "added": 62,
+   "removed": 2,
    "risk": "low",
    "risk_reason": "new or small change"
   },
@@ -570,7 +556,7 @@
   {
    "file": "app/Sources/EditorApp/SmokeColour.swift",
    "module": "Smoke checks",
-   "added": 62,
+   "added": 68,
    "removed": 0,
    "risk": "low",
    "risk_reason": "new or small change"
@@ -584,12 +570,20 @@
    "risk_reason": "new or small change"
   },
   {
+   "file": "app/Sources/EditorApp/SmokeEdit.swift",
+   "module": "Smoke checks",
+   "added": 38,
+   "removed": 7,
+   "risk": "high",
+   "risk_reason": "existing check now waits and discards outside input"
+  },
+  {
    "file": "app/Sources/EditorApp/SmokeExport.swift",
    "module": "Smoke checks",
-   "added": 1,
-   "removed": 0,
+   "added": 95,
+   "removed": 24,
    "risk": "high",
-   "risk_reason": "existing export check now fails with a look on"
+   "risk_reason": "the reference of an existing check changed"
   },
   {
    "file": "app/Sources/EditorApp/SmokePlayback.swift",
@@ -634,8 +628,8 @@
   {
    "file": "app/Sources/Engine/Composition.swift",
    "module": "Engine",
-   "added": 37,
-   "removed": 6,
+   "added": 40,
+   "removed": 9,
    "risk": "high",
    "risk_reason": "viewer and export build every film here"
   },
@@ -682,8 +676,8 @@
   {
    "file": "app/Sources/Engine/Gamma.swift",
    "module": "Engine",
-   "added": 187,
-   "removed": 0,
+   "added": 191,
+   "removed": 4,
    "risk": "medium",
    "risk_reason": "a wrong reading gives a wrong picture"
   },
@@ -698,8 +692,8 @@
   {
    "file": "app/Sources/Engine/LookFiles.swift",
    "module": "Engine",
-   "added": 81,
-   "removed": 0,
+   "added": 86,
+   "removed": 5,
    "risk": "low",
    "risk_reason": "new or small change"
   },
@@ -770,8 +764,8 @@
   {
    "file": "app/scripts/check-real.sh",
    "module": "Scripts",
-   "added": 20,
-   "removed": 2,
+   "added": 22,
+   "removed": 3,
    "risk": "low",
    "risk_reason": "new or small change"
   },
@@ -796,20 +790,56 @@
   {
    "problem": "The colour filter also drew outside the picture; bars turned white.",
    "cause": "CIColorCube colours the whole plane.",
-   "fix": "Keep the result inside the picture with source-in compositing.",
+   "fix": "Source-in compositing keeps the result inside the picture.",
    "commit": "2e4f3d2"
   },
   {
    "problem": "A clip could lose its look without a word.",
    "cause": "A second open of a .braw is sometimes refused.",
-   "fix": "Read the gamma through the open asset; a failed read fails the composition.",
+   "fix": "Read the gamma through the open asset.",
    "commit": "647530e"
   },
   {
    "problem": "A missing LUT of the user asked to install Resolve.",
    "cause": "One message for every LUT.",
-   "fix": "Own wording, and a plain one for a file that is no text.",
+   "fix": "Own wording for own LUTs.",
    "commit": "2e8126a"
+  },
+  {
+   "problem": "check-real.sh export failed with a look on: 19.8 to 36.1, limit 4.",
+   "cause": "It compared a graded export with the ungraded camera frame.",
+   "fix": "Keeps the ungraded comparison, adds a processor-graded one and a further-than-4 test.",
+   "commit": "3fdd825"
+  },
+  {
+   "problem": "smoke.sh failed once: no clip on the film.",
+   "cause": "E pressed before its button existed (ticket 0030).",
+   "fix": "Merged 54b7281.",
+   "commit": "0145e65"
+  },
+  {
+   "problem": "smoke.sh edit failed once on 97cca3c: clicks and drags lost.",
+   "cause": "Likely an inactive window; provoked, it fails alike. Timeline does not move.",
+   "fix": "Wait until the window is in front.",
+   "commit": "7c2f351"
+  },
+  {
+   "problem": "smoke.sh edit runs 1 to 3 on 7c2f351 failed while someone used the Mac.",
+   "cause": "Likely their input in the front window; injected input fails it alike.",
+   "fix": "Set aside events the run did not send.",
+   "commit": "4ea6e3f"
+  },
+  {
+   "problem": "Runs 4 and 5 on 7c2f351 ran no check.",
+   "cause": "The builder edited SmokeEdit.swift while the set ran; the build failed.",
+   "fix": "Whole set repeated on a committed tree.",
+   "commit": "4ea6e3f"
+  },
+  {
+   "problem": "Four clips of Recordings_261003 cannot be read: A002 C078, C079, C080, C081.",
+   "cause": "Two-frame recordings, error -16501; the Python tool fails on them too.",
+   "fix": "None: a fact about the footage.",
+   "commit": "4ea6e3f"
   }
  ],
  "diagrams": [
@@ -822,12 +852,12 @@
  "traces": [
   {
    "test": "check-real.sh export, gen5 and arri",
-   "file": "traces/export-gen5.txt",
+   "file": "traces/export-gen5-old-check.txt",
    "retried": false
   },
   {
    "test": "check-real.sh export, gen5 and arri",
-   "file": "traces/export-arri.txt",
+   "file": "traces/export-arri-old-check.txt",
    "retried": false
   },
   {
@@ -836,8 +866,43 @@
    "retried": true
   },
   {
-   "test": "smoke.sh edit",
+   "test": "smoke.sh edit, five runs",
    "file": "traces/smoke-edit-first-run.txt",
+   "retried": true
+  },
+  {
+   "test": "smoke.sh edit, five runs",
+   "file": "traces/smoke-edit-7c2f351-1.txt",
+   "retried": true
+  },
+  {
+   "test": "smoke.sh edit, five runs",
+   "file": "traces/smoke-edit-7c2f351-2.txt",
+   "retried": true
+  },
+  {
+   "test": "smoke.sh edit, five runs",
+   "file": "traces/smoke-edit-7c2f351-3.txt",
+   "retried": true
+  },
+  {
+   "test": "smoke.sh edit, five runs",
+   "file": "traces/provoked-inactive.txt",
+   "retried": true
+  },
+  {
+   "test": "smoke.sh edit, five runs",
+   "file": "traces/provoked-input-unfiltered.txt",
+   "retried": true
+  },
+  {
+   "test": "smoke.sh edit, five runs",
+   "file": "traces/provoked-input-filtered.txt",
+   "retried": true
+  },
+  {
+   "test": "smoke.sh",
+   "file": "traces/final-run-loads.txt",
    "retried": true
   }
  ]

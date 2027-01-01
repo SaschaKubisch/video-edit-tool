@@ -1,0 +1,102 @@
+start Sat Jan  2 01:04:03 +07 2027 load { 40.37 39.18 42.73 } free 15G
+smoke: ok     add: three clips [1, 2, 3], 288 frames, Undo Add Clip
+smoke: ok     a click on the second clip selects it and shows the film
+smoke: ok     ruler: a click puts the playhead on frame 60, wanted 60
+smoke: FAILED N turns snapping off
+smoke: FAILED drag the end, snapping off: the window's film is the engine's ["1:0+60", "2:0+48", "3:0+120"]
+smoke: ok     drag the end, snapping off: one step named Undo Trim
+smoke: ok     drag the end, snapping off: the viewer plays the film, 228 frames, on frame 168
+smoke: ok     Command Z takes the trim back
+smoke: FAILED N turns snapping on
+smoke: ok     ruler: a click puts the playhead on frame 60, wanted 60
+smoke: FAILED while dragging: the clip snaps to the playhead at 60, nothing is rebuilt
+smoke: FAILED drag the end, snapping on: the window's film is the engine's ["1:0+61", "2:0+48", "3:0+120"]
+smoke: ok     drag the end, snapping on: one step named Undo Trim
+smoke: ok     drag the end, snapping on: the viewer plays the film, 229 frames, on frame 60
+smoke: ok     ruler: a click puts the playhead on frame 200, wanted 200
+smoke: FAILED drag the start: the window's film is the engine's ["1:0+73", "2:0+48", "3:0+120"]
+smoke: ok     drag the start: one step named Undo Trim
+smoke: ok     drag the start: the viewer plays the film, 241 frames, on frame 212
+smoke: FAILED drag the start: the playhead stays on its picture, frame 212
+smoke: ok     drag the start: the picture is frame 91 of a.mov (SIMD3<Int>(194, 64, 128), wanted SIMD3<Int>(194, 64, 128))
+smoke: ok     while moving: the clip will go before the first
+smoke: ok     drag a clip: the window's film is the engine's ["3:0+120", "1:0+73", "2:0+48"]
+smoke: ok     drag a clip: one step named Undo Move Clip
+smoke: ok     drag a clip: the viewer plays the film, 241 frames, on frame 91
+smoke: ok     drag a clip: the order is [3, 1, 2]
+smoke: ok     drag a clip: the picture is frame 91 of a.mov (SIMD3<Int>(194, 64, 128), wanted SIMD3<Int>(194, 64, 128))
+smoke: ok     Option Command right: the window's film is the engine's ["1:0+73", "3:0+120", "2:0+48"]
+smoke: ok     Option Command right: one step named Undo Move Clip
+smoke: ok     Option Command right: the viewer plays the film, 241 frames, on frame 164
+smoke: ok     Option Command left: the window's film is the engine's ["3:0+120", "1:0+73", "2:0+48"]
+smoke: ok     Option Command left: one step named Undo Move Clip
+smoke: ok     Option Command left: the viewer plays the film, 241 frames, on frame 91
+smoke: ok     ruler: a click puts the playhead on frame 50, wanted 50
+smoke: ok     S splits: the window's film is the engine's ["3:0+50", "4:50+70", "1:0+73", "2:0+48"]
+smoke: ok     S splits: one step named Undo Split Clip
+smoke: ok     S splits: the viewer plays the film, 241 frames, on frame 50
+smoke: ok     split: the playhead stays on frame 50
+smoke: ok     split: the picture is frame 50 of a.mov (SIMD3<Int>(31, 64, 128), wanted SIMD3<Int>(30, 64, 128))
+smoke: ok     S at the start of a clip is refused: Move the playhead inside a clip to split it.
+smoke: ok     ruler: a click puts the playhead on frame 10, wanted 10
+smoke: ok     I: the window's film is the engine's ["3:10+40", "4:50+70", "1:0+73", "2:0+48"]
+smoke: ok     I: one step named Undo Trim
+smoke: ok     I: the viewer plays the film, 231 frames, on frame 0
+smoke: ok     ruler: a click puts the playhead on frame 30, wanted 30
+smoke: ok     O: the window's film is the engine's ["3:10+30", "4:50+70", "1:0+73", "2:0+48"]
+smoke: ok     O: one step named Undo Trim
+smoke: ok     O: the viewer plays the film, 221 frames, on frame 140
+smoke: ok     the second clip is selected
+smoke: ok     Delete: the window's film is the engine's ["3:10+30", "1:0+73", "2:0+48"]
+smoke: ok     Delete: one step named Undo Delete Clip
+smoke: ok     Delete: the viewer plays the film, 151 frames, on frame 70
+smoke: ok     delete: nothing is selected
+smoke: ok     undo 1: Undo Trim is next
+smoke: ok     undo 2: Undo Trim is next
+smoke: ok     undo 3: Undo Split Clip is next
+smoke: ok     undo 4: Undo Move Clip is next
+smoke: ok     undo 5: Undo Move Clip is next
+smoke: ok     undo 6: Undo Move Clip is next
+smoke: ok     undo 7: Undo Trim is next
+smoke: ok     undo 8: Undo Trim is next
+smoke: ok     undo 9: Undo Add Clip is next
+smoke: ok     all edits undone: Redo Trim
+smoke: ok     Edit menu: ["Undo Add Clip", "Redo Trim", ""]
+smoke: ok     redo 1: the film is as after that step
+smoke: ok     redo 2: the film is as after that step
+smoke: ok     redo 3: the film is as after that step
+smoke: ok     redo 4: the film is as after that step
+smoke: ok     redo 5: the film is as after that step
+smoke: ok     redo 6: the film is as after that step
+smoke: ok     redo 7: the film is as after that step
+smoke: ok     redo 8: the film is as after that step
+smoke: ok     redo 9: the film is as after that step
+smoke: ok     all redone
+smoke: ok     two clips more: ids [3, 1, 2, 5, 6]
+smoke: ok     a new film has nothing to undo
+smoke: ok     saved and opened: the same film, ids [3, 1, 2, 5, 6]
+smoke: ok     Command + zooms to 12.0 points a frame
+smoke: ok     zoomed: the timeline is 4692 wide and scrolls
+smoke: ok     zoomed: the playhead is scrolled into view
+smoke: ok     drag while zoomed: the window's film is the engine's ["3:10+30", "1:0+73", "2:0+48", "5:0+120", "6:8+112"]
+smoke: ok     drag while zoomed: one step named Undo Trim
+smoke: ok     drag while zoomed: the viewer plays the film, 383 frames, on frame 35
+smoke: ok     undone to what is saved: no unsaved mark
+smoke: ok     Command 0 shows the whole film
+smoke: ok     ruler: a click puts the playhead on frame 2, wanted 2
+smoke: ok     split while playing: it plays on, from frame 12 to 16
+smoke: FAILED in the offset field the keys type: "sion", the film is untouched
+smoke: ok     Set Offset is a step: Undo Set Offset
+smoke: ok     undone: the sound is as matched, the clips as before
+smoke: ok     every clip deleted: an empty timeline
+smoke: ok     and back with Command Z, in the viewer too: [3, 1, 2, 5, 6]
+smoke: FAILED: N turns snapping off
+smoke: FAILED: drag the end, snapping off: the window's film is the engine's ["1:0+60", "2:0+48", "3:0+120"]
+smoke: FAILED: N turns snapping on
+smoke: FAILED: while dragging: the clip snaps to the playhead at 60, nothing is rebuilt
+smoke: FAILED: drag the end, snapping on: the window's film is the engine's ["1:0+61", "2:0+48", "3:0+120"]
+smoke: FAILED: drag the start: the window's film is the engine's ["1:0+73", "2:0+48", "3:0+120"]
+smoke: FAILED: drag the start: the playhead stays on its picture, frame 212
+smoke: FAILED: in the offset field the keys type: "sion", the film is untouched
+smoke: FAILED (exit 1)
+exit 1 Sat Jan  2 01:06:27 +07 2027

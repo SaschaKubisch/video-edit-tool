@@ -1,0 +1,25 @@
+start Sat Jan  2 01:06:27 +07 2027 load { 55.00 45.70 44.83 } free 15G
+smoke: ok     add: three clips [1, 2, 3], 288 frames, Undo Add Clip
+smoke: ok     a click on the second clip selects it and shows the film
+smoke: ok     ruler: a click puts the playhead on frame 60, wanted 60
+smoke: FAILED N turns snapping off
+smoke: FAILED drag the end, snapping off: the window's film is the engine's ["1:0+60", "3:0+120"]
+smoke: ok     drag the end, snapping off: one step named Undo Trim
+smoke: ok     drag the end, snapping off: the viewer plays the film, 180 frames, on frame 120
+smoke: FAILED Command Z takes the trim back
+smoke: FAILED N turns snapping on
+smoke: ok     ruler: a click puts the playhead on frame 60, wanted 60
+smoke: FAILED while dragging: the clip snaps to the playhead at 60, nothing is rebuilt
+smoke: ok     drag the end, snapping on: the window's film is the engine's ["1:0+60", "3:0+120"]
+smoke: ok     drag the end, snapping on: one step named Undo Trim
+smoke: ok     drag the end, snapping on: the viewer plays the film, 180 frames, on frame 60
+smoke: FAILED ruler: a click puts the playhead on frame 0, wanted 200
+smoke: FAILED: N turns snapping off
+smoke: FAILED: drag the end, snapping off: the window's film is the engine's ["1:0+60", "3:0+120"]
+smoke: FAILED: Command Z takes the trim back
+smoke: FAILED: N turns snapping on
+smoke: FAILED: while dragging: the clip snaps to the playhead at 60, nothing is rebuilt
+smoke: FAILED: ruler: a click puts the playhead on frame 0, wanted 200
+smoke: FAILED: The film has no clip number 2 on its timeline.
+smoke: FAILED (exit 1)
+exit 1 Sat Jan  2 01:08:19 +07 2027

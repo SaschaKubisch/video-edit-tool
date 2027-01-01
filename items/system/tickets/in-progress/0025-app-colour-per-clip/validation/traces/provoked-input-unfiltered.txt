@@ -1,0 +1,37 @@
+start Sat Jan  2 01:32:24 +07 2027 load { 94.12 81.72 64.68 } free 15G
+smoke: FAILED add: three clips [1], 120 frames, Undo Add Clip
+smoke: FAILED a click on the second clip selects it and shows the film
+smoke: FAILED ruler: a click puts the playhead on frame 69, wanted 60
+smoke: ok     N turns snapping off
+smoke: FAILED drag the end, snapping off: the window's film is the engine's ["1:0+69", "2:69+1"]
+smoke: ok     drag the end, snapping off: one step named Undo Trim
+smoke: ok     drag the end, snapping off: the viewer plays the film, 70 frames, on frame 69
+smoke: ok     Command Z takes the trim back
+smoke: ok     N turns snapping on
+smoke: FAILED ruler: a click puts the playhead on frame 69, wanted 60
+smoke: FAILED while dragging: the clip snaps to the playhead at 60, nothing is rebuilt
+smoke: FAILED drag the end, snapping on: the window's film is the engine's ["1:0+69", "2:69+1"]
+smoke: ok     drag the end, snapping on: one step named Undo Trim
+smoke: ok     drag the end, snapping on: the viewer plays the film, 70 frames, on frame 69
+smoke: FAILED ruler: a click puts the playhead on frame 69, wanted 200
+smoke: FAILED drag the start: the window's film is the engine's ["2:69+1", "1:0+69"]
+smoke: FAILED drag the start: one step named Undo Move Clip
+smoke: ok     drag the start: the viewer plays the film, 70 frames, on frame 0
+smoke: FAILED drag the start: the playhead stays on its picture, frame 0
+smoke: ok     drag the start: the picture is frame 69 of a.mov (SIMD3<Int>(107, 64, 128), wanted SIMD3<Int>(106, 64, 128))
+smoke: FAILED while moving: the clip will go before the first
+smoke: FAILED: add: three clips [1], 120 frames, Undo Add Clip
+smoke: FAILED: a click on the second clip selects it and shows the film
+smoke: FAILED: ruler: a click puts the playhead on frame 69, wanted 60
+smoke: FAILED: drag the end, snapping off: the window's film is the engine's ["1:0+69", "2:69+1"]
+smoke: FAILED: ruler: a click puts the playhead on frame 69, wanted 60
+smoke: FAILED: while dragging: the clip snaps to the playhead at 60, nothing is rebuilt
+smoke: FAILED: drag the end, snapping on: the window's film is the engine's ["1:0+69", "2:69+1"]
+smoke: FAILED: ruler: a click puts the playhead on frame 69, wanted 200
+smoke: FAILED: drag the start: the window's film is the engine's ["2:69+1", "1:0+69"]
+smoke: FAILED: drag the start: one step named Undo Move Clip
+smoke: FAILED: drag the start: the playhead stays on its picture, frame 0
+smoke: FAILED: while moving: the clip will go before the first
+smoke: FAILED: The film has no clip number 3 on its timeline.
+smoke: FAILED (exit 1)
+exit 1 Sat Jan  2 01:34:22 +07 2027
