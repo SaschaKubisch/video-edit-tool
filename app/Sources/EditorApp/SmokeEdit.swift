@@ -16,13 +16,12 @@ extension Smoke.Run {
         try await Task.sleep(for: .milliseconds(milliseconds))
     }
 
-    /// Events only act on a window in front: a click on another one would just raise it.
+    /// The run asks for the front but does not depend on it: a locked screen, or someone
+    /// at work on the Mac, keeps another app there.
     private func front() async throws {
         guard let window, !(NSApp.isActive && window.isKeyWindow) else { return }
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
-        try await wait("the window in front (someone else is using the Mac?)") { NSApp.isActive && window.isKeyWindow }
-        try await pause()
     }
 
     /// Where a SwiftUI point of the window is for AppKit's events.
@@ -65,22 +64,52 @@ extension Smoke.Run {
     private func key(_ characters: String, code: UInt16, _ modifiers: NSEvent.ModifierFlags = []) async throws {
         // A sheet or a field has its own window state; the first responder stays as it is.
         try await front()
-        guard let window, let event = NSEvent.keyEvent(
-            with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: ProcessInfo.processInfo.systemUptime,
-            windowNumber: window.windowNumber, context: nil, characters: characters,
-            charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code) else { throw Failure("no key event") }
+        var made = window.flatMap { window in
+            NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: ProcessInfo.processInfo.systemUptime,
+                windowNumber: window.windowNumber, context: nil, characters: characters,
+                charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code)
+        }
+        // The menu takes the Delete key only from an event made as the keyboard makes it.
+        // Such an event has no window, which the guard of a text field needs.
+        if code == 51, !(window?.firstResponder is NSTextView) {
+            made = CGEvent(keyboardEventSource: nil, virtualKey: 51, keyDown: true).flatMap { NSEvent(cgEvent: $0) }
+        }
+        guard let event = made else { throw Failure("no key event") }
         NSApp.postEvent(event, atStart: false)
         try await pause()
     }
 
+    /// A shortcut as the keyboard makes it: where a sign lies depends on its layout. The
+    /// event goes to the menu, as from a key.
+    private func shortcut(_ signs: Set<String>, _ flags: CGEventFlags) async throws {
+        try await front()
+        let events = (CGKeyCode(0)..<60).lazy.compactMap { code -> NSEvent? in
+            guard let key = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: true) else { return nil }
+            key.flags = flags
+            return NSEvent(cgEvent: key)
+        }
+        let taken = events.contains {
+            signs.contains($0.charactersIgnoringModifiers?.lowercased() ?? "") && NSApp.mainMenu?.performKeyEquivalent(with: $0) == true
+        }
+        if !taken { throw Failure("no menu item takes Command with \(signs.sorted())") }
+        try await pause()
+    }
+
     private func press(_ name: String) async throws {
+        switch name {
+        case "redo": return try await shortcut(["z"], [.maskCommand, .maskShift])
+        case "zoom in": return try await shortcut(["+", "="], .maskCommand)
+        case "zoom out": return try await shortcut(["-"], .maskCommand)
+        case "fit": return try await shortcut(["0"], .maskCommand)
+        default: break
+        }
         let keys: [String: (String, UInt16, NSEvent.ModifierFlags)] = [
             "s": ("s", 1, []), "i": ("i", 34, []), "o": ("o", 31, []), "n": ("n", 45, []), "e": ("e", 14, []),
             "space": (" ", 49, []), "delete": ("\u{7F}", 51, []), "return": ("\r", 36, []),
-            "undo": ("z", 6, .command), "redo": ("z", 6, [.command, .shift]),
+            "undo": ("z", 6, .command),
             "earlier": ("\u{F702}", 123, [.command, .option, .numericPad, .function]),
             "later": ("\u{F703}", 124, [.command, .option, .numericPad, .function]),
-            "zoom in": ("=", 24, .command), "zoom out": ("-", 27, .command), "fit": ("0", 29, .command),
         ]
         guard let (characters, code, modifiers) = keys[name] else { throw Failure("no key \(name)") }
         try await key(characters, code: code, modifiers)
@@ -175,10 +204,6 @@ extension Smoke.Run {
             recentBefore.reversed().forEach(NSDocumentController.shared.noteNewRecentDocumentURL)
         }
         setvbuf(stdout, nil, _IOLBF, 0)
-        // No window can be in front of a locked screen, so no event would arrive.
-        if (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool == true {
-            throw Failure("the screen is locked: smoke.sh edit needs an unlocked screen")
-        }
         window?.isRestorable = false
         let clips = work.appendingPathComponent("clips"), sound = work.appendingPathComponent("sound")
         let film = work.appendingPathComponent("out/cut.videoedit")
@@ -303,7 +328,7 @@ extension Smoke.Run {
         try await shot("walkthrough-46-deleted")
 
         // Every step back and forth. The history holds the film after each step.
-        let end = model.film!
+        var end = model.film!
         for index in history.indices.dropLast().reversed() {
             try await press("undo")
             check(model.film == history[index], "undo \(history.count - 1 - index): \(model.undoTitle) is next")
@@ -323,7 +348,13 @@ extension Smoke.Run {
         try await ready()
         check(model.film == end, "all redone")
 
-        // Saved, closed and opened again: the same film with the same ids.
+        // Saved, closed and opened again: the same film with the same ids. Two clips more
+        // first, so that the film is long enough to zoom into.
+        try await add("a.mov")
+        try await add("a.mov")
+        try await ready()
+        check(model.film?.segments.count == end.segments.count + 2, "two clips more: ids \(ids)")
+        end = model.film!
         try await model.document?.save(to: film, ofType: FilmDocument.type, for: .saveAsOperation)
         model.newFilm()
         try await wait("a new film") { model.film == nil }
@@ -338,7 +369,7 @@ extension Smoke.Run {
         let fit = model.framePoints
         try await press("zoom in")
         try await press("zoom in")
-        check(model.framePoints > fit * 1.9, "Command = zooms to \(model.framePoints) points a frame")
+        check(model.framePoints > fit * 2 && model.framePoints <= 12, "Command + zooms to \(model.framePoints) points a frame")
         try await pause(400)
         let ruler = model.areas["ruler"]!
         check(ruler.width > (model.areas["timeline"]?.width ?? 0) * 1.5, "zoomed: the timeline is \(Int(ruler.width)) wide and scrolls")
@@ -424,7 +455,8 @@ extension Smoke.Run {
         try await shot("walkthrough-50-all-deleted")
         for _ in end.segments { try await press("undo") }
         try await ready()
-        check(model.film?.segments == end.segments, "and back with Command Z: \(ids)")
+        check(model.film?.segments == end.segments && model.viewer.film == model.film,
+              "and back with Command Z, in the viewer too: \(ids)")
         try await shot("walkthrough-51-back")
     }
 }

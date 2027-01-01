@@ -46,7 +46,7 @@ scroll sideways together, and the playhead is kept on screen.
 A refused edit says why above the ruler. The Edit menu holds Undo and Redo with the step's name.
 The Timeline menu holds Split at Playhead (S), Trim Start to Playhead (I), Trim End to Playhead
 (O), Delete Clip (Delete), Move Clip Earlier and Later (Option Command arrows), Snapping (N),
-Zoom In, Zoom Out and Zoom to Fit (Command =, -, 0). Keys without Command go to a text field
+Zoom In, Zoom Out and Zoom to Fit (Command +, -, 0). Keys without Command go to a text field
 while one is typed into.
 
 ## Export sheet

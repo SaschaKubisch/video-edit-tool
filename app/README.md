@@ -48,7 +48,7 @@ The film has no gaps: its clips follow each other. Editing is by hand:
 | delete the selected clip | Delete; what follows closes up |
 | undo, redo | Command Z, Shift Command Z; the Edit menu names the step |
 | snapping on or off | N, or "Snap" above the timeline |
-| zoom | Command = and Command -, Command 0 for the whole film; a zoomed timeline scrolls sideways |
+| zoom | Command + and Command -, Command 0 for the whole film; a zoomed timeline scrolls sideways |
 
 The same commands are in the Timeline menu. While a text field is typed into, the keys without
 Command belong to the field. A dragged end snaps to the playhead and to the ends of the other

@@ -84,7 +84,8 @@ extension AppModel {
         else { return }
         drag = nil
         if let selectedSegment, film?.segment(selectedSegment) == nil { self.selectedSegment = nil }
-        let shown = viewer.film != nil
+        // A film that was emptied left the viewer with nothing; its return shows it again.
+        let shown = viewer.film != nil || (old?.segments.isEmpty == true && selection == nil)
         let at = old.map { film?.frame(following: $0, at: playhead) ?? 0 } ?? 0
         keptPlayhead = at
         guard shown else { return }

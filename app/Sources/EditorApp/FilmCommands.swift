@@ -40,7 +40,7 @@ struct FilmCommands: Commands {
                 .keyboardShortcut(.rightArrow, modifiers: [.command, .option])
             Divider()
             Toggle("Snapping", isOn: Bindable(model).snapping).keyboardShortcut("n", modifiers: [])
-            Button("Zoom In") { model.zoomIn() }.keyboardShortcut("=")
+            Button("Zoom In") { model.zoomIn() }.keyboardShortcut("+")
             Button("Zoom Out") { model.zoomOut() }.keyboardShortcut("-")
             Button("Zoom to Fit") { model.zoomToFit() }.keyboardShortcut("0")
         }
