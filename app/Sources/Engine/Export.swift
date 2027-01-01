@@ -18,10 +18,10 @@ public let exportSoundBitRate = 256_000
 public func export(
     _ film: Film, to target: URL, protecting protected: [URL] = [], replace: Bool = false,
     partial: URL? = nil, progress: (@Sendable (Double) -> Void)? = nil,
-    freeSpace: (URL) -> Int64 = { Engine.freeSpace(at: $0) }
+    freeSpace: (URL) -> Int64 = { Engine.freeSpace(at: $0) }, looks: LookFiles = .installed
 ) async throws {
     try await export(film, to: target, protecting: protected, replace: replace, partial: partial,
-                     progress: progress, freeSpace: freeSpace, leavingOut: { _, _ in false })
+                     progress: progress, freeSpace: freeSpace, looks: looks, leavingOut: { _, _ in false })
 }
 
 /// Which samples of the picture to leave out, by frame and by whether it is the second read.
@@ -31,7 +31,8 @@ typealias LeftOut = @Sendable (_ frame: Int, _ again: Bool) -> Bool
 func export(
     _ film: Film, to target: URL, protecting protected: [URL] = [], replace: Bool = false,
     partial: URL? = nil, progress: (@Sendable (Double) -> Void)? = nil,
-    freeSpace: (URL) -> Int64 = { Engine.freeSpace(at: $0) }, leavingOut: @escaping LeftOut
+    freeSpace: (URL) -> Int64 = { Engine.freeSpace(at: $0) }, looks: LookFiles = .installed,
+    leavingOut: @escaping LeftOut
 ) async throws {
     let files = FileManager.default
     if let reason = refusal(for: target, of: film, protecting: protected) { throw Failure(reason) }
@@ -44,7 +45,7 @@ func export(
         throw Failure("The film needs about \(words(needed + spaceLeftOver)) and only \(words(free)) are free.")
     }
 
-    let composed = try await composition(for: film)
+    let composed = try await composition(for: film, looks: looks)
     let partial = partial ?? partialFile(for: target)
     do {
         try await write(composed, of: film, to: partial, progress: progress, leavingOut: leavingOut)

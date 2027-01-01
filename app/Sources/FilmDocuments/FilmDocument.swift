@@ -13,6 +13,8 @@ public final class FilmDocument: NSDocument {
     public var film: Film?
     /// The sound set before the film's first clip; after that the film holds it.
     public var looseSounds = SoundBook()
+    /// The colour choices made before the film's first clip.
+    public var looseColour = FilmColour()
     /// Folders that hold originals besides those the rule finds: the app gives the open one.
     public var protected: () -> [URL] = { [] }
     /// The window asks for these; the app gives them.
@@ -54,13 +56,14 @@ public final class FilmDocument: NSDocument {
     // NSDocument reads and writes on the main thread unless asked otherwise, which this
     // class does not ask for.
     public nonisolated override func data(ofType typeName: String) throws -> Data {
-        try MainActor.assumeIsolated { try FilmFile.data(for: film, loose: looseSounds) }
+        try MainActor.assumeIsolated { try FilmFile.data(for: film, loose: looseSounds, looseColour: looseColour) }
     }
 
     public nonisolated override func read(from data: Data, ofType typeName: String) throws {
-        let read: (film: Film?, loose: SoundBook)
+        let read: (film: Film?, loose: SoundBook, colour: FilmColour)
         do {
-            read = (try FilmFile.film(from: data), try FilmFile.looseSounds(from: data))
+            read = (try FilmFile.film(from: data), try FilmFile.looseSounds(from: data),
+                    try FilmFile.looseColour(from: data))
         } catch {
             // AppKit words its own alert; the reason is what it keeps of ours.
             throw NSError(domain: "local.video-edit", code: 2, userInfo: [
@@ -70,6 +73,7 @@ public final class FilmDocument: NSDocument {
         MainActor.assumeIsolated {
             film = read.film
             looseSounds = read.loose
+            looseColour = read.colour
         }
     }
 
@@ -110,6 +114,7 @@ public final class FilmDocument: NSDocument {
         copy.fileType = Self.type
         copy.film = film
         copy.looseSounds = looseSounds
+        copy.looseColour = looseColour
         copy.displayName = "\(displayName ?? "Untitled") copy"
         NSDocumentController.shared.addDocument(copy)
         copy.makeWindowControllers()
@@ -118,7 +123,8 @@ public final class FilmDocument: NSDocument {
     }
 
     /// No clips and no file: nothing in it that could be lost.
-    public var isBlank: Bool { film == nil && fileURL == nil && !looseSounds.hasHandSettings }
+    public var isBlank: Bool { film == nil && fileURL == nil && !looseSounds.hasHandSettings
+        && looseColour == FilmColour() }
 
     public override func makeWindowControllers() {
         Self.makeWindows?(self)

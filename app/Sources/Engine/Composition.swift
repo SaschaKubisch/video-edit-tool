@@ -61,11 +61,11 @@ typealias ClipLoader = @Sendable (URL, _ withSound: Bool) async throws -> ClipSo
 }
 
 /// Builds the composition of a film. The clips are only read.
-public func composition(for film: Film) async throws -> FilmComposition {
-    try await composition(for: film, load: loadClipSource)
+public func composition(for film: Film, looks: LookFiles = .installed) async throws -> FilmComposition {
+    try await composition(for: film, looks: looks, load: loadClipSource)
 }
 
-func composition(for film: Film, load: ClipLoader) async throws -> FilmComposition {
+func composition(for film: Film, looks: LookFiles = .installed, load: ClipLoader) async throws -> FilmComposition {
     guard !film.segments.isEmpty else { throw Failure("The film has no clips.") }
     let composition = AVMutableComposition()
     guard let video = composition.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid)
@@ -74,6 +74,10 @@ func composition(for film: Film, load: ClipLoader) async throws -> FilmCompositi
     var fits: [(CMTimeRange, CGAffineTransform)] = []
     var needsFit = false
     var frames = 0
+    /// The LUTs of each segment; none for a clip that is shown as recorded.
+    var graded: [[(size: Int, data: Data)]] = []
+    var luts: [(size: Int, data: Data)]?
+    var kinds: [URL: Gamma.Kind] = [:]
 
     for segment in film.segments {
         let used = film.sounds.used(for: segment.clip.url)
@@ -106,6 +110,16 @@ func composition(for film: Film, load: ClipLoader) async throws -> FilmCompositi
         // A track does not keep its asset alive.
         withExtendedLifetime(clip.asset) {}
 
+        let url = segment.clip.url
+        // The file is asked only where the user has not said.
+        if film.colour.chosen[url] == nil, kinds[url] == nil { kinds[url] = await readGamma(url).kind }
+        if film.colour.looks(for: url, gamma: kinds[url] ?? .unknown) {
+            luts = try luts ?? looks.cubes(for: film.colour).map { ($0.size, $0.data) }
+            graded.append(luts!)
+        } else {
+            graded.append([])
+        }
+
         let frame = CGSize(width: film.size.width, height: film.size.height)
         needsFit = needsFit || size != frame
         let across = frame.width / size.width, down = frame.height / size.height
@@ -118,7 +132,20 @@ func composition(for film: Film, load: ClipLoader) async throws -> FilmCompositi
     }
 
     var fitting: AVVideoComposition?
-    if needsFit {
+    if luts != nil {
+        // A composition has one compositor, so every segment goes through it.
+        let result = AVMutableVideoComposition()
+        result.renderSize = CGSize(width: film.size.width, height: film.size.height)
+        result.frameDuration = film.rate.time(ofFrame: 1)
+        result.customVideoCompositorClass = LookCompositor.self
+        result.colorPrimaries = AVVideoColorPrimaries_ITU_R_709_2
+        result.colorTransferFunction = AVVideoTransferFunction_ITU_R_709_2
+        result.colorYCbCrMatrix = AVVideoYCbCrMatrix_ITU_R_709_2
+        result.instructions = zip(fits, graded).map { fit, cubes in
+            LookInstruction(fit.0, track: video.trackID, transform: fit.1, cubes: cubes)
+        }
+        fitting = (result.copy() as! AVVideoComposition)
+    } else if needsFit {
         let result = AVMutableVideoComposition()
         result.renderSize = CGSize(width: film.size.width, height: film.size.height)
         result.frameDuration = film.rate.time(ofFrame: 1)

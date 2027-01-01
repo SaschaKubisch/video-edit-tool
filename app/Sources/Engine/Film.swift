@@ -42,6 +42,9 @@ public enum FilmEdit: Sendable {
     case sound(SoundEdit)
     /// The sound known before the film's first clip.
     case sounds(SoundBook)
+    case colour(ColourEdit)
+    /// What was chosen about colour before the film's first clip.
+    case colours(FilmColour)
     /// The same clip in another place: every segment of the file at `missing` uses `file`.
     case relink(missing: URL, file: Clip)
     /// Undo and redo: the film as it was, except for the facts that are not the user's
@@ -64,6 +67,8 @@ public struct Film: Equatable, Sendable {
     private(set) var nextSegment: SegmentID = 1
     /// The recording and offset of each clip.
     public private(set) var sounds = SoundBook()
+    /// The looks and the user's word on each clip.
+    public private(set) var colour = FilmColour()
 
     public init(rate: FrameRate, size: FrameSize = .new) {
         self.rate = rate
@@ -117,14 +122,20 @@ public struct Film: Equatable, Sendable {
             try sounds.apply(edit)
         case .sounds(let book):
             sounds = book
+        case .colour(let edit):
+            try colour.apply(edit)
+        case .colours(let chosen):
+            colour = chosen
         case .relink(let missing, let file):
             segments = try relinked(segments, missing, to: file)
             sounds.moveClip(missing, to: file.url)
+            colour.moveClip(missing, to: file.url)
         case .restore(var earlier, let moved):
             for move in moved { earlier.follow(move) }
             let now = sounds
             (size, rate, segments, nextSegment) = (earlier.size, earlier.rate, earlier.segments, earlier.nextSegment)
             sounds = earlier.sounds.keepingFacts(of: now)
+            colour = earlier.colour
         }
     }
 
@@ -165,16 +176,19 @@ public struct Film: Equatable, Sendable {
             segments = segments.map { $0.clip.url == missing
                 ? Segment(id: $0.id, clip: file, start: $0.start, count: $0.count) : $0 }
             sounds.moveClip(missing, to: file.url)
+            colour.moveClip(missing, to: file.url)
         case .recording(let missing, let file):
             sounds.moveRecording(missing, to: file)
         }
     }
 
     /// The film that shows one whole clip in its own size and rate, for the viewer.
-    public static func preview(of clip: Clip, sounds: SoundBook = SoundBook()) throws -> Film {
+    public static func preview(of clip: Clip, sounds: SoundBook = SoundBook(),
+                               colour: FilmColour = FilmColour()) throws -> Film {
         var film = Film(rate: clip.rate, size: FrameSize(width: clip.width, height: clip.height))
         try film.apply(.append(clip, start: 0, count: clip.frameCount))
         try film.apply(.sounds(sounds))
+        try film.apply(.colours(colour))
         return film
     }
 }

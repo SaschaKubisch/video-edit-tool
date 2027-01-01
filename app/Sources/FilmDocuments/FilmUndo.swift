@@ -5,6 +5,7 @@ import Engine
 public struct FilmState: Equatable, Sendable {
     public var film: Film?
     public var loose: SoundBook
+    public var looseColour = FilmColour()
 }
 
 /// Undo and redo, on the document's undo manager, so that the Edit menu names each step.
@@ -12,7 +13,7 @@ public struct FilmState: Equatable, Sendable {
 /// The rule: a step is one thing the user did. What matching found and where moved files
 /// are is no step, and undo and redo leave it as it is now.
 extension FilmDocument {
-    public var state: FilmState { FilmState(film: film, loose: looseSounds) }
+    public var state: FilmState { FilmState(film: film, loose: looseSounds, looseColour: looseColour) }
 
     /// One action of the user. An action that is refused or changes nothing is no step.
     public func perform(_ name: String, _ change: (inout FilmState) throws -> Void) rethrows {
@@ -68,6 +69,7 @@ extension FilmDocument {
     private func set(_ state: FilmState) {
         film = state.film
         looseSounds = state.loose
+        looseColour = state.looseColour
     }
 
     private func keep(_ earlier: FilmState, named name: String, in manager: UndoManager) {
@@ -97,7 +99,7 @@ extension FilmDocument {
                 case .recording(let missing, let file): loose.moveRecording(missing, to: file)
                 }
             }
-            return FilmState(film: nil, loose: loose.keepingFacts(of: sounds))
+            return FilmState(film: nil, loose: loose.keepingFacts(of: sounds), looseColour: earlier.looseColour)
         }
         var film = now.film
         if film == nil {
