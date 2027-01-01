@@ -111,8 +111,10 @@ final class Viewer {
                 if asked > 0 { seek(toFrame: asked) }
             } catch {
                 if Task.isCancelled { return }
-                let problem = clipProblem(error)
-                failureDetail = problem.detail
+                // Only clips that were read once get here.
+                let problem = clipProblem(error, readBefore: true)
+                let step = composed == nil ? "Building the composition" : "The player"
+                failureDetail = problem.detail.map { "\(step): \($0)" }
                 state = .failed(problem.reason)
             }
         }
