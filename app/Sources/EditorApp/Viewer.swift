@@ -40,9 +40,14 @@ final class Viewer {
     /// The size of the picture area in pixels; the film is rendered no larger than this.
     @ObservationIgnored var viewSize: CGSize? {
         didSet {
-            guard viewSize != oldValue, let composed, let item = player.currentItem else { return }
-            item.videoComposition = composed.videoComposition(fitting: viewSize)
+            if viewSize != oldValue { refit() }
         }
+    }
+
+    /// The film at the size of the picture area. While it plays it keeps the size it has.
+    private func refit() {
+        guard let composed, let item = player.currentItem else { return }
+        composed.refit(item, of: player, to: viewSize)
     }
     @ObservationIgnored private(set) var composed: FilmComposition?
     @ObservationIgnored private var opening: Task<Void, Never>?
@@ -62,6 +67,7 @@ final class Viewer {
 
     private func follow(_ time: CMTime) {
         playing = player.rate != 0
+        if !playing { refit() }
         if !seeking, state == .ready { frame = min(max(rate.frame(at: time), 0), max(frameCount - 1, 0)) }
     }
 
@@ -179,6 +185,7 @@ final class Viewer {
         if player.rate != 0 {
             player.pause()
             playing = false
+            refit()
         } else {
             if frame >= frameCount - 1 { seek(toFrame: 0) }
             player.play()

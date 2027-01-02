@@ -23,6 +23,15 @@ public struct FilmComposition: @unchecked Sendable {
     /// Puts other gains on an item of this composition, while it plays too.
     @MainActor public func apply(_ mix: SoundMix, to item: AVPlayerItem) { item.audioMix = audioMix(mix) }
 
+    /// Sets the item's picture to the size of `view`, unless the player is playing it: a player
+    /// that gets another size while it plays stops, prepares again and goes on, and the picture
+    /// stands for most of a second. The caller asks again once it has stopped.
+    @MainActor public func refit(_ item: AVPlayerItem, of player: AVPlayer, to view: CGSize?) {
+        guard player.rate == 0 else { return }
+        let fitted = videoComposition(fitting: view)
+        if item.videoComposition?.renderScale != fitted?.renderScale { item.videoComposition = fitted }
+    }
+
     public func videoComposition(fitting view: CGSize?) -> AVVideoComposition? {
         guard let videoComposition, let view, view.width > 0, view.height > 0 else { return videoComposition }
         let frame = videoComposition.renderSize

@@ -346,7 +346,9 @@ is the film's size, so the viewer shows the film in it too.
 
 ## Playback
 
-The viewer plays the composition of the film, rendered no larger than the picture area.
+The viewer plays the composition of the film, rendered no larger than the picture area. While the film plays, the picture keeps its size, and it takes the new one when playing stops: a
+player that gets another size while it plays stood for about 0.8 s (ticket 0031). The area changes
+when a bar under the viewer does, not only with the window.
 
 `check-real.sh playback` plays films of cuts, two clips on top of each other (a composition
 built only for the measurement, both clips decoded for every frame) and jumps while playing. It
