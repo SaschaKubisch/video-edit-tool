@@ -55,3 +55,50 @@ exit 0 2027-01-02 12:43:54 load 27.03 28.93 37.81
 
 ## First full test run, 7fa5461, load 140
 Hung in an export (Pump.picture, copyNextSampleBuffer) for over 5 minutes; I stopped my own test process; exit 1.
+
+## After the narrower rule (a track for Blackmagic RAW, one for all others), 85464cd
+
+CodecChangeTests, first run (exit 1): the sample clip did not open, AVFoundation -11828, OSStatus -12847.
+Second run of the same code (exit 0):
+✔ Test run with 2 tests in 2 suites passed after 165.511 seconds.
+exit 0 2027-01-02 13:21:13 load 37.44 42.00 45.00
+Camera-clip test on the composition of 7fa5461 (one track), red:
+✘ Test anH264PieceFromBetweenItsKeyFramesPlaysAndExportsAfterACameraClip(graded:) recorded an issue with 1 argument graded → false at CodecChangeTests.swift:100:9: Expectation failed: arrived.count > 
+✘ Test anH264PieceFromBetweenItsKeyFramesPlaysAndExportsAfterACameraClip(graded:) recorded an issue with 1 argument graded → false at CodecChangeTests.swift:105:9: Expectation failed: wrong.isEmpty
+✘ Test anH264PieceFromBetweenItsKeyFramesPlaysAndExportsAfterACameraClip(graded:) recorded an issue with 1 argument graded → true at CodecChangeTests.swift:105:9: Expectation failed: wrong.isEmpty
+✘ Test run with 1 test in 2 suites failed after 45.744 seconds with 3 issues.
+exit 1 2027-01-02 13:22:23 load 32.42 39.52 43.83
+f-same:
+✔ Test run with 5 tests in 2 suites passed after 20.876 seconds.
+exit 0 2027-01-02 13:22:56 load 33.93 39.15 43.52
+f-play:
+✔ Test run with 7 tests in 2 suites passed after 10.645 seconds.
+exit 0 2027-01-02 13:23:09 load 34.84 39.18 43.48
+f-full: no test had failed; hung in an export (Export.swift:251, copyNextSampleBuffer) in
+MixedClipTests.everyFilmFrameShowsThePictureAndSoundOfItsTime, load 110 to 190; I stopped my own process, exit 1.
+The same hang happened in the first full run, on 7fa5461, before any change.
+Repeat and smoke.sh: refused, 2 GB free.
+
+## Final commit 26b626b (shorter generated clips)
+Camera-clip test on the composition of 7fa5461, red (a first try did not open the sample clip, -11828/-12847):
+✘ Test anH264PieceFromBetweenItsKeyFramesPlaysAndExportsAfterACameraClip(graded:) recorded an issue with 1 argument graded → false at CodecChangeTests.swift:102:9: Expectation failed: arrived.count > 
+✘ Test anH264PieceFromBetweenItsKeyFramesPlaysAndExportsAfterACameraClip(graded:) recorded an issue with 1 argument graded → false at CodecChangeTests.swift:107:9: Expectation failed: wrong.isEmpty
+✘ Test anH264PieceFromBetweenItsKeyFramesPlaysAndExportsAfterACameraClip(graded:) recorded an issue with 1 argument graded → true at CodecChangeTests.swift:107:9: Expectation failed: wrong.isEmpty
+✘ Test run with 1 test in 2 suites failed after 74.732 seconds with 3 issues.
+exit 1 2027-01-02 13:59:16 load 163.65 154.38 145.23
+g-codec:
+✔ Test run with 2 tests in 2 suites passed after 198.034 seconds.
+exit 0 2027-01-02 13:56:57 load 166.99 150.03 142.36
+g-full:
+✔ Test run with 226 tests in 29 suites passed after 1035.687 seconds.
+exit 0 2027-01-02 14:17:12 load 38.50 108.62 142.22
+g-same:
+✔ Test run with 5 tests in 2 suites passed after 12.201 seconds.
+exit 0 2027-01-02 14:19:58 load 31.91 75.42 122.47
+g-smoke (screen locked at the start):
+smoke: OK
+exit 0 2027-01-02 14:19:29 load 31.07 79.89 125.67
+g-python:
+Ran 1847 tests in 1079.976s
+OK (skipped=69)
+exit 0 2027-01-02 14:38:04 load 99.33 87.43 93.69
