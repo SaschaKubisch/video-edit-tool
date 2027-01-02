@@ -52,6 +52,8 @@ HUMAN CHECK
 - 0027-app-screen-recordings — Screen recordings (needs mixed clips)
 - 0029-app-rare-failures — Find two rare failures (needs a dependable export)
 - 0030-app-pair-by-sound — Pair by sound (needs the right recordings)
+- 0031-app-freeze-between-formats — No freeze between camera clips and other files (needs right pictures in the export)
+- 0032-app-recover-when-stuck — Playback and export recover or say so (needs an export that does not hang)
 
 ## Out of scope for this slice
 
