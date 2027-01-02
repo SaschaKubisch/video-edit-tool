@@ -102,3 +102,45 @@ g-python:
 Ran 1847 tests in 1079.976s
 OK (skipped=69)
 exit 0 2027-01-02 14:38:04 load 99.33 87.43 93.69
+
+## check-real.sh mixed, hold at film 17.3 to 17.9 s
+
+Unchanged a1d763f, 25 fps (BRAW 261219) and 29.97 fps (BRAW 261003), MIXED 261212: 4 of 4 passes failed,
+846, 795, 681, 731 ms. The same check without the export part (VE_ONLY_PLAY, my instrumented copy): 14 passes
+under load below 70 held at most 64 ms.
+
+Film that plays (25 fps): camera clip 0-5 s, screen recording 5-10, phone 10-15, camera clip 15-20, phone 20-25,
+screen 25-30. The hold lies inside the second camera clip, at no cut. The film's clock stood: item time
+17.350 to 17.415 s did not move for 0.34 to 0.94 s of host time. "0 late" cannot show that: lateness is
+measured on the item's clock.
+
+One change at a time, item time of the stand and its length:
+  no sound tap            17.35 s, 409 and 676 ms
+  no sound tracks         17.35 s, 496 and 339 ms
+  one picture track       17.35 s, 797 and 739 ms
+  no look composition     17.35 s, 814 ms (the viewer still set one when its size changed)
+
+System log at the stand: "playerfig_stopResetDisturbReprepareAndResumeWithTransaction called for reason:
+VideoCompositionPropertiesChanged". Call stack of the change: SizedPlayerView.layout, Viewer.viewSize,
+AVPlayerItem.videoComposition. The picture area went from 674x308 to 674x395 while playing.
+In the check the model still holds the exported film, which ends at frame 433 (17.32 s): past it no clip is
+under the playhead, the bars under the viewer go, and the area grows. In the app itself a bar's height can
+differ between clips or the window can be resized; that was not played by hand.
+
+Fix (05b25af): the viewer sets the picture size only while the player does not play.
+Test aPlayingItemKeepsItsPictureSizeUntilThePlayerStops: red without the guard (exit 1), green with it.
+
+After the fix, check-real.sh mixed:
+  load 220 (another program's browsers): pass 1 longest 55 ms; pass 2 121 dropped, 2651 ms; 29.97 run: export
+  timed out at load 140 to 200
+  load 25 to 40, screen locked: 25 fps 68 and 70 ms, 29.97 fps 66 and 66 ms, 0 dropped, both exit 0
+
+## Ticket commands on 05b25af (screen locked)
+check-real playback (five runs, 261207), export, mixed (both rates), smoke.sh, SameFrameTests, and
+swift test --package-path app (227 tests in 29 suites): all exit 0.
+Both sizes in turn, five runs: 749 of 749 frames each, longest 68 to 69 ms.
+
+## Seen, not explained
+In my traced runs playback stopped three times at load about 50, in different places: the player was paused
+(rate 0) by a rate call that did not come from the app's play button, and went on after pause and play.
+The Mac was in use. A key or media key reaching the window would do this; that is not shown.
