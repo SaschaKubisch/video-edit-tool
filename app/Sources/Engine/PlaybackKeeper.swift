@@ -72,6 +72,9 @@ import os
         guard watch.wanted, let item, let output, player.currentItem === item else { return }
         let preparing = busy() || item.status != .readyToPlay
         if preparing, watch.hold(at: Self.now) { return }
+        // A composition gives a new picture for every film frame, also while the clip's own
+        // picture stands, as in a screen recording. Only a player that stands gives none.
+        // CACurrentMediaTime, the time used here, does not run while the Mac sleeps.
         var picture: Int?
         var shown = CMTime.invalid
         let time = output.itemTime(forHostTime: CACurrentMediaTime())

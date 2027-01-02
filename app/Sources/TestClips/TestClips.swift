@@ -35,13 +35,13 @@ public enum TestClips {
     /// With `numbered`, the frame's number stands in the picture (`numberCells`).
     /// `turn` is the track's transform, as a phone held sideways writes it: the picture is
     /// stored as it is drawn here. `marked` puts a white square into its top left corner, to
-    /// see which way up it is shown.
+    /// see which way up it is shown. With `still`, every frame has the picture of the first.
     public static func write(to url: URL, frames: Int, width: Int, height: Int, fps: Int,
                              edges: Bool = false, sound: [Double] = [], moving: Bool = false, track: [Float]? = nil,
                              metadata: [String: String] = [:], tagged: Bool = true,
                              frameDuration: CMTime? = nil, times: [CMTime]? = nil, end: CMTime? = nil,
                              numbered: Bool = false, turn: CGAffineTransform? = nil, trackChannels: Int = 1,
-                             marked: Bool = false, codec: AVVideoCodecType? = nil) async throws {
+                             marked: Bool = false, codec: AVVideoCodecType? = nil, still: Bool = false) async throws {
         let step = frameDuration ?? CMTime(value: 1, timescale: Int32(fps))
         let frames = times?.count ?? frames
         func time(_ frame: Int) -> CMTime {
@@ -97,7 +97,7 @@ public enum TestClips {
             var made: CVPixelBuffer?
             CVPixelBufferPoolCreatePixelBuffer(nil, adaptor.pixelBufferPool!, &made)
             guard let buffer = made else { throw Failed(what: "no pixel buffer") }
-            let rgb = colour(frame)
+            let rgb = colour(still ? 0 : frame)
             CVPixelBufferLockBaseAddress(buffer, [])
             let base = CVPixelBufferGetBaseAddress(buffer)!.assumingMemoryBound(to: UInt8.self)
             let row = CVPixelBufferGetBytesPerRow(buffer)
