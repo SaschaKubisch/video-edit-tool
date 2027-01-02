@@ -4,6 +4,8 @@ import TestClips
 @testable import Engine
 
 private let camera = blackmagicBenchmark
+/// The generated pictures: small and short, to spare the disk.
+private let small = FrameSize(width: 180, height: 320), frames = 100
 
 /// The number each picture of a file carries, by its frame.
 private func numbers(inFile url: URL) async throws -> [Int: Int] {
@@ -75,15 +77,15 @@ extension OneAtATime {
     func anH264PieceFromBetweenItsKeyFramesPlaysAndExportsAfterACameraClip(graded: Bool) async throws {
         let folder = try TemporaryFolder(), out = try TemporaryFolder()
         let url = folder.url.appendingPathComponent("phone.mp4")
-        try await TestClips.write(to: url, frames: 200, width: 360, height: 640, fps: 25, moving: true,
-                                  numbered: true)
+        try await TestClips.write(to: url, frames: frames, width: small.width, height: small.height, fps: 25,
+                                  moving: true, numbered: true)
         let phone = try await openClip(url), other = try await openClip(camera)
         // The third piece must not begin on a key frame, or the test shows nothing.
-        #expect(try await isBetweenKeyFrames(phone, 127))
-        var film = Film(rate: phone.rate, size: FrameSize(width: 360, height: 640))
-        try film.apply(.append(phone, start: 0, count: 50))
+        #expect(try await isBetweenKeyFrames(phone, 37))
+        var film = Film(rate: phone.rate, size: small)
+        try film.apply(.append(phone, start: 0, count: 25))
         try film.apply(.append(other, start: 0, count: 1))
-        try film.apply(.append(phone, start: 127, count: 60))
+        try film.apply(.append(phone, start: 37, count: 40))
         var looks = LookFiles.installed
         if graded {
             let cube = try cubeFile(in: folder, "look.cube") { $0 }
@@ -94,16 +96,16 @@ extension OneAtATime {
         }
         let composed = try await composition(for: film, looks: looks)
 
-        let arrived = try await played(composed, rate: film.rate, to: 110).filter { (51..<111).contains($0) }
+        let arrived = try await played(composed, rate: film.rate, to: 64).filter { (26..<66).contains($0) }
 
         // Half of the third piece is far more than a busy Mac loses, and it had none.
-        #expect(arrived.count > 30, "\(arrived.count) of 60 pictures after the camera clip")
+        #expect(arrived.count > 20, "\(arrived.count) of 40 pictures after the camera clip")
         let target = out.url.appendingPathComponent("film.mp4")
         try await export(film, to: target, looks: looks)
         let written = try await numbers(inFile: target)
-        let wrong = (0..<60).filter { written[51 + $0] != 127 + $0 }
-        #expect(wrong.isEmpty, "\(wrong.count) wrong pictures, the first at film frame \(51 + (wrong.first ?? 0))")
-        #expect((0..<50).allSatisfy { written[$0] == $0 })
+        let wrong = (0..<40).filter { written[26 + $0] != 37 + $0 }
+        #expect(wrong.isEmpty, "\(wrong.count) wrong pictures, the first at film frame \(26 + (wrong.first ?? 0))")
+        #expect((0..<25).allSatisfy { written[$0] == $0 })
     }
 
     /// What shares the other track: H.264 and HEVC in turn, each way from between two key
@@ -114,19 +116,19 @@ extension OneAtATime {
         var clips: [Clip] = []
         for (name, codec) in [("h264.mp4", AVVideoCodecType.h264), ("hevc.mov", .hevc), ("prores.mov", .proRes422)] {
             let url = folder.url.appendingPathComponent(name)
-            try await TestClips.write(to: url, frames: 200, width: 360, height: 640, fps: 25, moving: true,
-                                      numbered: true, codec: codec)
+            try await TestClips.write(to: url, frames: frames, width: small.width, height: small.height, fps: 25,
+                                      moving: true, numbered: true, codec: codec)
             clips.append(try await openClip(url))
         }
         let (h264, hevc, prores) = (clips[0], clips[1], clips[2])
         let pieces: [(clip: Clip, start: Int)] =
-            [(h264, 0), (hevc, 67), (h264, 127), (prores, 20), (hevc, 137), (h264, 77)]
+            [(h264, 0), (hevc, 37), (h264, 67), (prores, 10), (hevc, 73), (h264, 47)]
         // Every piece of H.264 and HEVC after the first begins between two key frames.
         for piece in pieces.dropFirst() where piece.clip != prores {
             #expect(try await isBetweenKeyFrames(piece.clip, piece.start), "\(piece.clip.name) \(piece.start)")
         }
-        let length = 40
-        var film = Film(rate: h264.rate, size: FrameSize(width: 360, height: 640))
+        let length = 25
+        var film = Film(rate: h264.rate, size: small)
         for piece in pieces { try film.apply(.append(piece.clip, start: piece.start, count: length)) }
         var looks = LookFiles.installed
         if graded {
