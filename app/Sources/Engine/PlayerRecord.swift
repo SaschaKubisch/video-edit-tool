@@ -11,15 +11,16 @@ import os
 
     public init(_ player: AVPlayer, say: @escaping @Sendable (String) -> Void = PlayerRecord.toLog) {
         let centre = NotificationCenter.default
+        let key = AVPlayer.rateDidChangeReasonKey
         tokens.append(centre.addObserver(forName: AVPlayer.rateDidChangeNotification, object: player, queue: nil) {
             [weak player] note in
             guard let player else { return }
-            let reason = (note.userInfo?[AVPlayer.rateDidChangeReasonKey] as? AVPlayer.RateDidChangeReason)?.rawValue
+            let reason = (note.userInfo?[key] as? AVPlayer.RateDidChangeReason)?.rawValue
             say("rate \(player.rate) (\(reason ?? "no reason given")), \(Self.state(of: player))")
         })
         tokens.append(centre.addObserver(forName: AVPlayerItem.playbackStalledNotification, object: nil, queue: .main) {
             [weak player] note in
-            nonisolated(unsafe) let posted = note.object as? AVPlayerItem  // only compared on the main thread
+            let posted = note.object as? AVPlayerItem
             MainActor.assumeIsolated {
                 guard let player, let posted, posted === player.currentItem else { return }
                 let seconds = String(format: "%.2f", posted.currentTime().seconds)
