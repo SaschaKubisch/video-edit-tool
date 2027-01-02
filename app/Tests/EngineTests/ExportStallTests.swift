@@ -1,0 +1,142 @@
+import AVFoundation
+import Testing
+import TestClips
+import os
+@testable import Engine
+
+/// A compositor that takes each request and never answers: the system's reader then waits in
+/// `copyNextSampleBuffer`, as it did on a busy Mac (ticket 0032).
+final class StandingCompositor: NSObject, AVVideoCompositing, @unchecked Sendable {
+    let sourcePixelBufferAttributes: [String: any Sendable]? =
+        [kCVPixelBufferPixelFormatTypeKey as String: [kCVPixelFormatType_32BGRA]]
+    let requiredPixelBufferAttributesForRenderContext: [String: any Sendable] =
+        [kCVPixelBufferPixelFormatTypeKey as String: [kCVPixelFormatType_32BGRA]]
+    /// Kept, so that no request is dropped unanswered.
+    private static let held = OSAllocatedUnfairLock(uncheckedState: [AVAsynchronousVideoCompositionRequest]())
+
+    func renderContextChanged(_ context: AVVideoCompositionRenderContext) {}
+    func startRequest(_ request: AVAsynchronousVideoCompositionRequest) {
+        Self.held.withLockUnchecked { $0.append(request) }
+    }
+}
+
+/// What an export did within a time, without waiting for one that never ends.
+private enum Ended: Sendable { case finished, failed(String), cancelled, not }
+
+private func ending(within seconds: Double, cancelAfter: Double? = nil,
+                    _ export: @escaping @Sendable () async throws -> Void) async throws -> Ended {
+    let result = OSAllocatedUnfairLock<Ended>(initialState: .not)
+    let task = Task {
+        do {
+            try await export()
+            result.withLock { $0 = .finished }
+        } catch is CancellationError {
+            result.withLock { $0 = .cancelled }
+        } catch {
+            let message = describe(error)
+            result.withLock { $0 = .failed(message) }
+        }
+    }
+    let start = ContinuousClock.now
+    var cancelled = false
+    while ContinuousClock.now - start < .seconds(seconds) {
+        if case .not = result.withLock({ $0 }) {} else { break }
+        if let cancelAfter, !cancelled, ContinuousClock.now - start > .seconds(cancelAfter) {
+            cancelled = true
+            task.cancel()
+        }
+        try await Task.sleep(for: .milliseconds(50))
+    }
+    return result.withLock { $0 }
+}
+
+extension OneAtATime {
+struct ExportStallTests {
+    init() { registerProfessionalFormats() }
+
+    private func film(_ folder: TemporaryFolder, frames: Int = 48) async throws -> Film {
+        try Film.preview(of: try await generated(folder, "a.mov", width: 160, height: 90, frames: frames))
+    }
+
+    private let message = "The export made no progress for 5 seconds and was stopped, and no film was written. "
+        + "Start the export again."
+
+    /// What the watching relies on to free the reader. Apple's header asks not to cancel a
+    /// reader while it reads, so this is measured, not promised.
+    @Test func cancellingFromAnotherThreadBringsAStandingReadBack() async throws {
+        let clips = try TemporaryFolder()
+        var film = try await film(clips)
+        try film.apply(.setSize(FrameSize(width: 1280, height: 720)))
+        let composed = try await composition(for: film)
+        let standing = try #require(composed.videoComposition).mutableCopy() as! AVMutableVideoComposition
+        standing.customVideoCompositorClass = StandingCompositor.self
+        let reader = try AVAssetReader(asset: composed.composition)
+        let tracks = try await composed.composition.loadTracks(withMediaType: .video)
+        let output = AVAssetReaderVideoCompositionOutput(videoTracks: tracks, videoSettings: nil)
+        output.videoComposition = standing
+        reader.add(output)
+        #expect(reader.startReading())
+        let back = OSAllocatedUnfairLock(initialState: false)
+        nonisolated(unsafe) let read = (reader, output)
+        Thread.detachNewThread {
+            _ = read.1.copyNextSampleBuffer()
+            back.withLock { $0 = true }
+        }
+        try await Task.sleep(for: .seconds(3))
+        #expect(!back.withLock { $0 }, "the read did not stand")
+
+        Thread.detachNewThread { read.0.cancelReading() }
+
+        for _ in 0..<200 where !back.withLock({ $0 }) { try await Task.sleep(for: .milliseconds(100)) }
+        #expect(back.withLock { $0 } && reader.status == .cancelled, "\(reader.status.rawValue)")
+    }
+
+    @Test func anExportWhoseReaderStandsStillEndsAndLeavesNoFile() async throws {
+        let clips = try TemporaryFolder(), out = try TemporaryFolder()
+        let film = try await film(clips)
+        let target = out.url.appendingPathComponent("film.mp4")
+
+        let ended = try await ending(within: 40) {
+            try await export(film, to: target, stallLimit: 5, compositor: StandingCompositor.self)
+        }
+
+        guard case .failed(let reason) = ended else { Issue.record("\(ended)"); return }
+        #expect(reason == message)
+        #expect(try tree(out.url).isEmpty)
+    }
+
+    /// The case where cancelling the reader does not bring the reading back: the export ends
+    /// for its caller all the same.
+    @Test func anExportThatCannotBeBroughtBackEndsForItsCaller() async throws {
+        let clips = try TemporaryFolder(), out = try TemporaryFolder()
+        let film = try await film(clips)
+        let target = out.url.appendingPathComponent("film.mp4")
+        let hold = DispatchSemaphore(value: 0)
+        defer { hold.signal() }
+
+        let ended = try await ending(within: 40) {
+            try await export(film, to: target, stallLimit: 5, leavingOut: { frame, _ in
+                if frame == 10 { hold.wait(); hold.signal() }
+                return false
+            })
+        }
+
+        guard case .failed(let reason) = ended else { Issue.record("\(ended)"); return }
+        #expect(reason == message)
+        #expect(try tree(out.url).isEmpty)
+    }
+
+    @Test func aCancelledExportThatStandsStillEndsAsCancelled() async throws {
+        let clips = try TemporaryFolder(), out = try TemporaryFolder()
+        let film = try await film(clips)
+        let target = out.url.appendingPathComponent("film.mp4")
+
+        let ended = try await ending(within: 40, cancelAfter: 2) {
+            try await export(film, to: target, compositor: StandingCompositor.self)
+        }
+
+        guard case .cancelled = ended else { Issue.record("\(ended)"); return }
+        #expect(try tree(out.url).isEmpty)
+    }
+}
+}

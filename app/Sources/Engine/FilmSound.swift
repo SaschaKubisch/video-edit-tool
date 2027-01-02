@@ -37,8 +37,9 @@ private struct RunReader {
     private var held: (start: Int64, left: [Float], right: [Float])?
     private var ended = false
 
-    init(_ asset: AVAsset, _ track: AVAssetTrack, from: Int64, to: Int64) throws {
+    init(_ asset: AVAsset, _ track: AVAssetTrack, from: Int64, to: Int64, watch: ExportWatch?) throws {
         reader = try AVAssetReader(asset: asset)
+        watch?.reading(reader)
         output = AVAssetReaderTrackOutput(track: track, outputSettings: soundOutput)
         reader.timeRange = CMTimeRange(start: CMTime(value: from, timescale: CMTimeScale(soundRate)),
                                        duration: CMTime(value: to - from, timescale: CMTimeScale(soundRate)))
@@ -86,9 +87,12 @@ struct SoundMixer {
     private let tracks: [AVAssetTrack]
     private let envelope: Envelope
     private var open: [Int: RunReader] = [:]
+    /// The export's watching, which cancels the readers when nothing moves.
+    private let watch: ExportWatch?
     private(set) var at: Int64 = 0
 
-    init(_ composed: FilmComposition, mix: SoundMix) async throws {
+    init(_ composed: FilmComposition, mix: SoundMix, watch: ExportWatch? = nil) async throws {
+        self.watch = watch
         asset = composed.composition
         let found = try await composed.composition.loadTracks(withMediaType: .audio)
         tracks = composed.sound.tracks.compactMap { id in found.first { $0.trackID == id } }
@@ -107,7 +111,8 @@ struct SoundMixer {
                 continue
             }
             var reader = try open[index]
-                ?? RunReader(asset, tracks[run.track], from: max(run.start, 0), to: min(run.end, plan.total))
+                ?? RunReader(asset, tracks[run.track], from: max(run.start, 0), to: min(run.end, plan.total),
+                             watch: watch)
             var left = [Float](repeating: 0, count: count), right = left
             try reader.read(from: at, &left, &right)
             open[index] = reader

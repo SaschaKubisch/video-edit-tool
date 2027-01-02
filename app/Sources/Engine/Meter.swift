@@ -39,6 +39,11 @@ public actor SoundMeter {
     /// Measures what is not known yet. Cancelling the task stops it between two buffers; what
     /// was read stays known.
     public func measure(_ plan: SoundPlan, progress: (@Sendable (Double) -> Void)? = nil) async throws {
+        try await measure(plan, watch: nil, progress: progress)
+    }
+
+    /// The same under an export's watching: every buffer read is progress.
+    func measure(_ plan: SoundPlan, watch: ExportWatch?, progress: (@Sendable (Double) -> Void)?) async throws {
         var wanted: [Key: (url: URL, origin: Double, missing: IndexSet)] = [:]
         for run in plan.runs where plan.levels.levelled {
             guard let (url, origin, slices) = needed(run) else { continue }
@@ -64,7 +69,7 @@ public actor SoundMeter {
                 for start in Swift.stride(from: stretch.lowerBound, to: stretch.upperBound, by: 600) {
                     try Task.checkCancellation()
                     let part = start..<min(start + 600, stretch.upperBound)
-                    let found = try await slices(of: entry.url, origin: entry.origin, part)
+                    let found = try await slices(of: entry.url, origin: entry.origin, part, watch: watch)
                     for slice in part {
                         let at = slice - part.lowerBound
                         known[key, default: [:]][slice] = .some(at < found.count ? found[at] : nil)
@@ -206,7 +211,8 @@ public actor SoundMeter {
     }
 
     /// The slices `range` of a file, counted from `origin`. Fewer at the end of the file.
-    private func slices(of url: URL, origin: Double, _ range: Range<Int>) async throws -> [Slice] {
+    private func slices(of url: URL, origin: Double, _ range: Range<Int>,
+                        watch: ExportWatch? = nil) async throws -> [Slice] {
         let asset = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
         guard let track = try await asset.loadTracks(withMediaType: .audio).first else {
             throw Failure("\(url.lastPathComponent) has no sound to measure.")
@@ -221,7 +227,7 @@ public actor SoundMeter {
             try await withCheckedThrowingContinuation { done in
                 let thread = Thread {
                     done.resume(with: Result {
-                        try read(reading.0, reading.1, from: from, samples: count) { stopped.withLock { $0 } }
+                        try read(reading.0, reading.1, from: from, samples: count, watch: watch) { stopped.withLock { $0 } }
                     })
                 }
                 thread.qualityOfService = .utility
@@ -235,16 +241,18 @@ public actor SoundMeter {
 }
 
 private func read(_ asset: AVAsset, _ track: AVAssetTrack, from: Double, samples: Int,
-                  stopped: () -> Bool) throws -> [Slice] {
+                  watch: ExportWatch?, stopped: () -> Bool) throws -> [Slice] {
     let reader = try AVAssetReader(asset: asset)
     let output = AVAssetReaderTrackOutput(track: track, outputSettings: soundOutput)
     let start = CMTime(seconds: from, preferredTimescale: CMTimeScale(soundRate))
     reader.timeRange = CMTimeRange(start: start, duration: CMTime(value: Int64(samples), timescale: CMTimeScale(soundRate)))
     reader.add(output)
+    watch?.reading(reader)
     guard reader.startReading() else { throw reader.error ?? Failure("The sound cannot be measured.") }
     var meter = SliceMeter()
     var at = 0
     while at < samples, let buffer = output.copyNextSampleBuffer() {
+        watch?.beat()
         if stopped() {
             reader.cancelReading()
             throw CancellationError()

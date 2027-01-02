@@ -341,6 +341,14 @@ starting ones, so it sounds different from before.
   of the film or of a recording it names, the folder that is open, or a folder with a `.braw`,
   `.wav`, `.flac`, `.aif` or `.aiff` file.
 
+An export in which nothing moves for 60 seconds (`exportStallLimit`) is ended: its readers
+and writer are cancelled, the partial file is removed, and the sheet says so and offers to
+start again. Anything that moves counts: a picture or sound buffer read or written, also while
+the sound is measured and while left-out frames are read again. A slow export that moves is
+never ended. The readers are cancelled from another thread, which Apple's header asks not to do
+while one reads; a test shows that a standing read does come back. Should it not, the export
+still ends for the window, and the thread that stands is left behind until the app quits.
+
 The Export button is in the toolbar once the timeline has a clip. The size chosen in the sheet
 is the film's size, so the viewer shows the film in it too.
 
@@ -350,6 +358,16 @@ The viewer plays the composition of the film, rendered no larger than the pictur
 player that gets another size while it plays stood for about 0.8 s (ticket 0031). The area changes
 when a bar under the viewer does, not only with the window.
 
+While the film is meant to play and no new picture comes, the viewer goes on by itself from
+the place where it stands (`StallWatch` decides, `PlaybackKeeper` does it): after half a second
+when the player was paused, 3 s when it says it plays, 5 s when it says it waits. After three
+tries without getting on it stops, and the window says so. A pause by the user stays a pause,
+the keys that AVKit's own view takes (space, J, K, L, arrows) included. The end of the film, a
+seek and a film that is being opened start no recovery. The player view takes no system media
+keys: the app could not tell their pause from a fault. Each rate change (with the system's
+reason), wait and stall is logged (category `player`), as is each recovery. The cause of the
+stops seen on 2 January 2027 is not known (ticket 0032).
+
 `check-real.sh playback` plays films of cuts, two clips on top of each other (a composition
 built only for the measurement, both clips decoded for every frame) and jumps while playing. It
 counts the frames the player hands out, and compares that with the changes of the picture on
@@ -358,7 +376,8 @@ frame's duration after it was due. Start-up (from pressing play to the first mov
 counted apart. The report is written to `app/.build/playback-report.md`. The command fails when
 a picture is dropped after the first second of a stretch and more than half a second after a
 cut, or when one stays on the screen for more than half a second while the film plays (also
-when that is because the pictures after it never came). A busy Mac can drop pictures and fail
+when that is because the pictures after it never came). It counts and prints every recovery, so
+that a recovery cannot hide a loss. A busy Mac can drop pictures and fail
 it; run it again at a lower load before reading anything into that. `check-real.sh mixed`
 judges its playback the same way.
 

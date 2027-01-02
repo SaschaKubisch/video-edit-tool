@@ -14,7 +14,9 @@ public let exportSoundBitRate = 256_000
 /// without `replace`, or the volume has too little free space. The film is written to
 /// `partial`, a temporary name beside the target, and renamed when it is complete, so a
 /// stopped or failed export leaves nothing that could be taken for the film, and leaves an
-/// older file as it was. Cancelling the task stops it with `CancellationError`.
+/// older file as it was. Cancelling the task stops it with `CancellationError`. An export in
+/// which nothing moves for `exportStallLimit` seconds is ended with a failure that says so;
+/// one that is slow and moves goes on for as long as it takes.
 public func export(
     _ film: Film, to target: URL, protecting protected: [URL] = [], replace: Bool = false,
     partial: URL? = nil, progress: (@Sendable (Double) -> Void)? = nil,
@@ -35,7 +37,8 @@ func export(
     partial: URL? = nil, progress: (@Sendable (Double) -> Void)? = nil,
     freeSpace: (URL) -> Int64 = { Engine.freeSpace(at: $0) }, looks: LookFiles = .installed,
     meter: SoundMeter = .shared, measuring: (@Sendable (Double) -> Void)? = nil,
-    leavingOut: @escaping LeftOut
+    stallLimit: Double = exportStallLimit, compositor: (any AVVideoCompositing.Type)? = nil,
+    leavingOut: @escaping LeftOut = { _, _ in false }
 ) async throws {
     let files = FileManager.default
     if let reason = refusal(for: target, of: film, protecting: protected) { throw Failure(reason) }
@@ -48,14 +51,21 @@ func export(
         throw Failure("The film needs about \(words(needed + spaceLeftOver)) and only \(words(free)) are free.")
     }
 
-    let composed = try await composition(for: film, looks: looks)
-    // The film is written with measured levels only.
-    try await meter.measure(composed.sound, progress: measuring)
-    let mix = await meter.mix(for: composed.sound)
-    guard mix.complete else { throw Failure("The sound levels could not be measured.") }
     let partial = partial ?? partialFile(for: target)
+    let watch = ExportWatch()
     do {
-        try await write(composed, of: film, mix: mix, to: partial, progress: progress, leavingOut: leavingOut)
+        try await watched(watch, limit: stallLimit) {
+            let composed = try await composition(for: film, looks: looks)
+            watch.beat()
+            // The film is written with measured levels only.
+            try await meter.measure(composed.sound, watch: watch, progress: measuring)
+            let mix = await meter.mix(for: composed.sound)
+            guard mix.complete else { throw Failure("The sound levels could not be measured.") }
+            watch.beat()
+            try await write(composed, of: film, mix: mix, to: partial, watch: watch, progress: progress,
+                            compositor: compositor, leavingOut: leavingOut)
+        }
+        // Here and not in the watched work: work that was given up never puts its file in place.
         try Task.checkCancellation()
         if exists {
             _ = try files.replaceItemAt(target, withItemAt: partial)
@@ -77,10 +87,12 @@ public func partialFile(for target: URL) -> URL {
 /// Kept free on the volume besides the film.
 private let spaceLeftOver: Int64 = 200_000_000
 
-private func write(_ composed: FilmComposition, of film: Film, mix: SoundMix, to url: URL,
-                   progress: (@Sendable (Double) -> Void)?, leavingOut: @escaping LeftOut) async throws {
+private func write(_ composed: FilmComposition, of film: Film, mix: SoundMix, to url: URL, watch: ExportWatch,
+                   progress: (@Sendable (Double) -> Void)?, compositor: (any AVVideoCompositing.Type)?,
+                   leavingOut: @escaping LeftOut) async throws {
     let size = film.size
     let reader = try AVAssetReader(asset: composed.composition)
+    watch.reading(reader)
     let writer = try AVAssetWriter(outputURL: url, fileType: .mp4)
 
     var at = 0
@@ -94,7 +106,12 @@ private func write(_ composed: FilmComposition, of film: Film, mix: SoundMix, to
     // as the piece before it gets no picture of its own: a cut of two copies of a one-frame
     // clip came out with one frame. Apple's export preset loses it the same way.
     let videoTracks = try await composed.composition.loadTracks(withMediaType: .video)
-    let shown = composed.videoComposition ?? unchanged(videoTracks[0], of: film, pieces)
+    var shown = composed.videoComposition ?? unchanged(videoTracks[0], of: film, pieces)
+    // Only the tests put another one in, to make the reading stand.
+    if let compositor, let other = shown.mutableCopy() as? AVMutableVideoComposition {
+        other.customVideoCompositorClass = compositor
+        shown = other
+    }
     func pictureOutput() -> AVAssetReaderVideoCompositionOutput {
         let output = AVAssetReaderVideoCompositionOutput(videoTracks: videoTracks, videoSettings: [
             kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange
@@ -108,6 +125,7 @@ private func write(_ composed: FilmComposition, of film: Film, mix: SoundMix, to
     // The same composition once more, for a stretch the first read left out.
     let again: (Range<Int>) throws -> [CMSampleBuffer] = { frames in
         let reader = try AVAssetReader(asset: composed.composition)
+        watch.reading(reader)
         let output = pictureOutput()
         reader.timeRange = CMTimeRange(start: film.rate.time(ofFrame: frames.lowerBound),
                                        duration: film.rate.time(ofFrame: frames.count))
@@ -115,6 +133,7 @@ private func write(_ composed: FilmComposition, of film: Film, mix: SoundMix, to
         guard reader.startReading() else { throw reader.error ?? Failure("The film cannot be read.") }
         var found: [CMSampleBuffer] = []
         while let buffer = output.copyNextSampleBuffer() {
+            watch.beat()
             let frame = film.rate.nearestFrame(to: buffer.presentationTimeStamp)
             // In order and each once: the writer takes nothing else.
             guard buffer.imageBuffer != nil, let frame, frames.contains(frame), !leavingOut(frame, true),
@@ -149,7 +168,7 @@ private func write(_ composed: FilmComposition, of film: Film, mix: SoundMix, to
     var audio: AVAssetWriterInput?
     var sound: SoundMixer?
     if !composed.sound.tracks.isEmpty {
-        sound = try await SoundMixer(composed, mix: mix)
+        sound = try await SoundMixer(composed, mix: mix, watch: watch)
         let input = AVAssetWriterInput(mediaType: .audio, outputSettings: [
             AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 48000, AVNumberOfChannelsKey: 2,
             AVEncoderBitRateKey: exportSoundBitRate,
@@ -163,9 +182,10 @@ private func write(_ composed: FilmComposition, of film: Film, mix: SoundMix, to
     guard writer.startWriting() else { throw writer.error ?? Failure("The file cannot be written.") }
     let pump = Pump(reader: reader, pictures: pictures, writer: writer, video: video, audio: audio,
                     sound: sound, film: film, duration: composed.duration, progress: progress,
-                    again: again, leavingOut: leavingOut)
+                    again: again, leavingOut: leavingOut, watch: watch)
+    watch.onAbandon { pump.abandon() }
     try await pump.run()
-    await writer.finishWriting()
+    try await pump.finish()
     guard writer.status == .completed else { throw writer.error ?? Failure("The film could not be finished.") }
 }
 
@@ -196,11 +216,16 @@ private final class Pump: @unchecked Sendable {
     private var ended = false
     private let lock = NSLock()
     private var stopped = false
+    /// Held while the writer is worked, so that it is never cancelled in the middle of it.
+    private let writing = NSLock()
+    private var finishing = false
+    private let watch: ExportWatch
 
     init(reader: AVAssetReader, pictures: AVAssetReaderOutput, writer: AVAssetWriter, video: AVAssetWriterInput,
          audio: AVAssetWriterInput?, sound: SoundMixer?, film: Film, duration: CMTime,
          progress: (@Sendable (Double) -> Void)?, again: @escaping (Range<Int>) throws -> [CMSampleBuffer],
-         leavingOut: @escaping LeftOut) {
+         leavingOut: @escaping LeftOut, watch: ExportWatch) {
+        self.watch = watch
         self.again = again
         self.leavingOut = leavingOut
         self.reader = reader
@@ -216,6 +241,34 @@ private final class Pump: @unchecked Sendable {
 
     private var cancelled: Bool { lock.withLock { stopped } }
 
+    /// Does one thing with the writer, unless the export was stopped: a writer that was
+    /// cancelled takes nothing more.
+    private func onWriter<Value>(_ body: () throws -> Value) throws -> Value {
+        try writing.withLock {
+            if cancelled { throw CancellationError() }
+            return try body()
+        }
+    }
+
+    private func cancelWriter() {
+        if !finishing, writer.status == .writing { writer.cancelWriting() }
+    }
+
+    /// The export was given up while this may still wait somewhere. Cancels the writer,
+    /// unless it is just being worked.
+    func abandon() {
+        guard writing.try() else { return }
+        lock.withLock { stopped = true }
+        cancelWriter()
+        writing.unlock()
+    }
+
+    func finish() async throws {
+        try onWriter { finishing = true }
+        watch.beat()
+        await writer.finishWriting()
+    }
+
     /// Returns when everything is appended. Cancelling the task stops it between two frames.
     func run() async throws {
         try await withTaskCancellationHandler {
@@ -226,7 +279,7 @@ private final class Pump: @unchecked Sendable {
                             try self.move()
                         } catch {
                             self.reader.cancelReading()
-                            if self.writer.status == .writing { self.writer.cancelWriting() }
+                            self.writing.withLock { self.cancelWriter() }
                             throw error
                         }
                     })
@@ -249,6 +302,7 @@ private final class Pump: @unchecked Sendable {
             } else if ended {
                 break
             } else if let buffer = pictures.copyNextSampleBuffer() {
+                watch.beat()
                 guard buffer.imageBuffer != nil else {
                     log.noPicture(at: buffer.presentationTimeStamp, describeBare(buffer))
                     continue
@@ -279,7 +333,7 @@ private final class Pump: @unchecked Sendable {
     }
 
     private func move() throws {
-        writer.startSession(atSourceTime: .zero)
+        try onWriter { writer.startSession(atSourceTime: .zero) }
         var frames = 0
         var log = FrameLog(rate: film.rate)
         var videoDone = false, audioDone = audio == nil
@@ -293,11 +347,14 @@ private final class Pump: @unchecked Sendable {
                     moved = true
                     if let buffer = try picture(&log) {
                         log.picture(at: buffer.presentationTimeStamp)
-                        guard video.append(buffer) else { throw writer.error ?? Failure("A frame cannot be written.") }
+                        guard try onWriter({ video.append(buffer) }) else {
+                            throw writer.error ?? Failure("A frame cannot be written.")
+                        }
+                        watch.beat()
                         frames += 1
                         progress?(min(Double(frames) / Double(film.frameCount), 1))
                     } else {
-                        video.markAsFinished()
+                        try onWriter { video.markAsFinished() }
                         videoDone = true
                     }
                 }
@@ -305,9 +362,12 @@ private final class Pump: @unchecked Sendable {
                     moved = true
                     if let (at, samples) = try sound?.next() {
                         let buffer = try sampleBuffer(samples, at: at, stereoFormat)
-                        guard audio.append(buffer) else { throw writer.error ?? Failure("The sound cannot be written.") }
+                        guard try onWriter({ audio.append(buffer) }) else {
+                            throw writer.error ?? Failure("The sound cannot be written.")
+                        }
+                        watch.beat()
                     } else {
-                        audio.markAsFinished()
+                        try onWriter { audio.markAsFinished() }
                         audioDone = true
                     }
                 }
@@ -318,7 +378,7 @@ private final class Pump: @unchecked Sendable {
         guard frames == film.frameCount else {
             throw Failure("The export has \(frames) frames, the film \(film.frameCount). \(log.missing(of: film.frameCount))")
         }
-        writer.endSession(atSourceTime: duration)
+        try onWriter { writer.endSession(atSourceTime: duration) }
     }
 }
 
