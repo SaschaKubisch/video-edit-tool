@@ -83,4 +83,62 @@ struct StallWatchTests {
 
         #expect(done.last == .giveUp(.noPicture))
     }
+
+    @Test func aPauseByTheUserStartsNoRecovery() {
+        var film = Watching()
+        _ = film.plays(4)
+        film.watch.pause()
+
+        #expect(film.stands(30, .paused).isEmpty)
+    }
+
+    @Test func theEndOfTheFilmStartsNoRecovery() {
+        var film = Watching()
+        _ = film.plays(4)
+
+        let ended = film.watch.tick(at: film.now + 0.25, .paused, picture: nil, position: 100, second: 25, atEnd: true)
+
+        #expect(ended == .ended && !film.watch.wanted)
+        #expect(film.stands(30, .paused).isEmpty)
+    }
+
+    @Test func aSeekStartsNoRecoveryAndCountsAnew() {
+        var film = Watching()
+        _ = film.plays(4)
+        #expect(film.stands(7, .paused).count == 3)
+        // Dragging the scrub bar: a seek every quarter second and no picture of its own.
+        for _ in 0..<20 {
+            film.watch.moved(at: film.now)
+            #expect(film.stands(0.25, .paused).isEmpty)
+        }
+
+        #expect(film.stands(1, .paused) == [.goOn(.paused)])
+    }
+
+    @Test func aFilmThatIsBeingPreparedStartsNoRecovery() {
+        var film = Watching()
+        _ = film.plays(4)
+
+        for _ in 0..<32 {
+            film.now += 0.25
+            let held = film.watch.hold(at: film.now)
+            #expect(held)
+        }
+        #expect(film.stands(0.25, .waiting).isEmpty)
+    }
+
+    /// A preparing that never ends is a stop too.
+    @Test func aPreparingThatNeverEndsIsNotWaitedForEver() {
+        var film = Watching()
+        _ = film.plays(4)
+
+        var held = true
+        for _ in 0..<60 {
+            film.now += 0.25
+            held = film.watch.hold(at: film.now)
+        }
+
+        #expect(!held)
+        #expect(film.stands(1, .paused).first == .goOn(.paused))
+    }
 }

@@ -14,6 +14,8 @@ extension Smoke.Run {
         var screenPictures = 0
         var longestHoldMs = 0.0
         var longHolds = 0
+        /// How often the film stood and was set going again.
+        var recoveries = 0
         /// Film frames that were late or dropped, split by where they fell.
         var atStart = 0, atCuts = 0, elsewhere = 0
     }
@@ -116,8 +118,8 @@ extension Smoke.Run {
             \(Date().formatted(.iso8601)), \(framesPerSecond(rate)), window \(Int(window?.frame.width ?? 0))x\(Int(window?.frame.height ?? 0)) points, \
             picture area \(viewer) pixels, screen \(screen?.maximumFramesPerSecond ?? 0) Hz, film 3840x2160, look \(environment["VE_LOOK"] ?? "gen5"), sound muted, at the end \(presence).
 
-            | what | clips | start-up | frames due | dropped | late | at start / cuts / elsewhere | worst delay | pictures on screen | longest on screen | held too long | load average |
-            |---|---|---|---|---|---|---|---|---|---|---|---|
+            | what | clips | start-up | frames due | dropped | late | at start / cuts / elsewhere | worst delay | pictures on screen | longest on screen | held too long | load average | recoveries |
+            |---|---|---|---|---|---|---|---|---|---|---|---|---|
             \(lines.joined(separator: "\n"))
 
             """
@@ -130,7 +132,7 @@ extension Smoke.Run {
     private func row(_ what: String, _ clips: String, _ s: Stretch) -> String {
         "| \(what) | \(clips) | \(Int(s.startMs)) ms | \(s.tally.expected) | \(s.tally.dropped.count) | \(s.tally.late.count) "
             + "| \(s.atStart) / \(s.atCuts) / \(s.elsewhere) | \(Int(s.tally.worstDelayMs)) ms | \(s.screenPictures) "
-            + "| \(Int(s.longestHoldMs)) ms | \(s.longHolds) | \(load) |"
+            + "| \(Int(s.longestHoldMs)) ms | \(s.longHolds) | \(load) | \(s.recoveries) |"
     }
 
     /// Frame numbers as stretches: "370-387, 722".
@@ -180,6 +182,7 @@ extension Smoke.Run {
         meter.start()
         try await Task.sleep(for: .milliseconds(300))
 
+        let recovered = viewer.recoveries
         let pressed = CACurrentMediaTime()
         viewer.togglePlay()
         // Start-up: until the player hands out the first picture after the one it stood on.
@@ -190,11 +193,12 @@ extension Smoke.Run {
         try await wait("\(what) to end", seconds: limit) { viewer.player.currentTime().seconds >= rate.time(ofFrame: to - 1).seconds }
         let ended = CACurrentMediaTime()
         try await Task.sleep(for: .milliseconds(200))
-        viewer.player.pause()
+        viewer.pause()
         let seen = await meter.stop()
         let screen = await witness.stop().filter { $0 >= started && $0 <= ended }
 
         var result = Stretch(tally: PlaybackTally(seen.arrivals, from: first, through: to - 1, rate: rate))
+        result.recoveries = viewer.recoveries - recovered
         result.startMs = (started - pressed) * 1000
         result.pollGapMs = seen.longestPollGapMs
         let holds = zip(screen.dropFirst(), screen).map { $0 - $1 }
@@ -220,7 +224,7 @@ extension Smoke.Run {
         print("smoke:        \(what): started after \(Int(result.startMs)) ms, \(result.tally.shown) of \(result.tally.expected) frames, "
             + "\(result.tally.dropped.count) dropped, \(result.tally.late.count) late, worst \(Int(result.tally.worstDelayMs)) ms; "
             + "screen \(screen.count) pictures, longest \(Int(result.longestHoldMs)) ms \(stood), \(result.longHolds) held too long; "
-            + "longest poll gap \(Int(seen.longestPollGapMs)) ms, load \(load), \(presence)")
+            + "longest poll gap \(Int(seen.longestPollGapMs)) ms, recovered \(result.recoveries) times, load \(load), \(presence)")
         print("smoke:        dropped \(ranges(result.tally.dropped)) late \(ranges(result.tally.late)) cuts \(cuts)")
         check(result.tally.shown > 0 && screen.count > 0, "\(what): frames arrived and the screen changed")
         let faults = playbackFaults(dropped: result.tally.dropped, from: from, cuts: cuts, rate: rate,
@@ -243,6 +247,7 @@ extension Smoke.Run {
         var due = 0, dropped = 0, late = 0
         var faults: [String] = []
         var worst = 0.0
+        let recovered = viewer.recoveries
         viewer.togglePlay()
         try await Task.sleep(for: .seconds(1))
         for part in [13, 3, 17, 7, 1, 15, 9, 5] {  // twentieths of the film, forwards and back
@@ -267,14 +272,14 @@ extension Smoke.Run {
             faults += playbackFaults(dropped: tally.dropped, from: first, cuts: film.placements.dropFirst().map(\.start),
                                      rate: rate).map { "after the jump to frame \(target) \($0)" }
         }
-        viewer.player.pause()
+        viewer.pause()
         check(faults.isEmpty, "jumps \(clips): no picture is missing or stands still"
             + (faults.isEmpty ? "" : ": " + faults.joined(separator: ", ")))
         waits.sort()
         let median = Int(waits[waits.count / 2]), longest = Int(waits.last!)
-        print("smoke:        jumps \(clips): picture after \(waits.map { Int($0) }) ms; in the second after: \(due) due, \(dropped) dropped, \(late) late")
+        print("smoke:        jumps \(clips): picture after \(waits.map { Int($0) }) ms; in the second after: \(due) due, \(dropped) dropped, \(late) late; recovered \(viewer.recoveries - recovered) times")
         return "| 8 jumps while playing, the second after each | \(clips) | \(median) ms (longest \(longest)) | \(due) | \(dropped) | \(late) "
-            + "| - | \(Int(worst)) ms | - | - | - | \(load) |"
+            + "| - | \(Int(worst)) ms | - | - | - | \(load) | \(viewer.recoveries - recovered) |"
     }
 }
 

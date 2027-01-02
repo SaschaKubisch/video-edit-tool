@@ -50,5 +50,67 @@ struct PlaybackKeeperTests {
         #expect(film.keeper.recoveries >= 1 && film.keeper.wanted)
         film.keeper.pause()
     }
+
+    @MainActor @Test func aPauseByTheUserStaysAPause() async throws {
+        let folder = try TemporaryFolder()
+        let film = try await Kept(folder, seconds: 20)
+        film.keeper.play()
+        #expect(try await film.until(20) { film.time > 1 })
+
+        film.keeper.pause()
+        let stoodAt = film.time
+        try await film.wait(6)
+
+        #expect(film.player.rate == 0 && film.time < stoodAt + 0.5)
+        #expect(film.keeper.recoveries == 0 && !film.keeper.wanted)
+    }
+
+    /// A key in the player's view: the player is worked itself and the keeper is told.
+    @MainActor @Test func aPauseByAKeyInThePlayerViewStaysAPause() async throws {
+        let folder = try TemporaryFolder()
+        let film = try await Kept(folder, seconds: 20)
+        film.keeper.play()
+        #expect(try await film.until(20) { film.time > 1 })
+
+        film.player.pause()
+        film.keeper.adopt()
+        try await film.wait(3)
+
+        #expect(film.player.rate == 0 && film.keeper.recoveries == 0 && !film.keeper.wanted)
+        film.player.play()
+        film.keeper.adopt()
+        #expect(film.keeper.wanted)
+        film.keeper.pause()
+    }
+
+    @MainActor @Test func theEndOfTheFilmStartsNoRecovery() async throws {
+        let folder = try TemporaryFolder()
+        let film = try await Kept(folder, seconds: 2)
+        var changes = 0
+        film.keeper.changed = { changes += 1 }
+
+        film.keeper.play()
+        #expect(try await film.until(20) { !film.keeper.wanted })
+        try await film.wait(2)
+
+        #expect(changes == 1 && film.keeper.recoveries == 0 && film.player.rate == 0)
+        #expect(film.time > 1.9)
+    }
+
+    @MainActor @Test func aPlayerThatIsBeingPreparedStartsNoRecovery() async throws {
+        let folder = try TemporaryFolder()
+        let film = try await Kept(folder, seconds: 20)
+        var preparing = true
+        film.keeper.busy = { preparing }
+        film.keeper.play()
+        #expect(try await film.until(20) { film.time > 1 })
+        film.player.pause()
+        try await film.wait(4)
+
+        #expect(film.player.rate == 0 && film.keeper.recoveries == 0)
+        preparing = false
+        #expect(try await film.until(20) { film.keeper.recoveries == 1 })
+        film.keeper.pause()
+    }
 }
 }

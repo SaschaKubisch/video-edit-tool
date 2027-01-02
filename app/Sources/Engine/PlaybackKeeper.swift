@@ -15,6 +15,8 @@ import os
     public private(set) var recoveries = 0
     /// Called when the keeper itself changes whether the film is meant to play.
     public var changed: () -> Void = {}
+    /// Whether the film is being opened or a seek is under way.
+    public var busy: () -> Bool = { false }
     /// Called when the film stood and could not be set going; the player is paused then.
     public var gaveUp: () -> Void = {}
 
@@ -34,6 +36,9 @@ import os
         meant(true)
         player.play()
     }
+
+    /// The user went to another place in the film.
+    public func moved() { watch.moved(at: Self.now) }
 
     public func pause() {
         meant(false)
@@ -63,6 +68,8 @@ import os
 
     private func look() {
         guard watch.wanted, let item, let output, player.currentItem === item else { return }
+        let preparing = busy() || item.status != .readyToPlay
+        if preparing, watch.hold(at: Self.now) { return }
         var picture: Int?
         var shown = CMTime.invalid
         let time = output.itemTime(forHostTime: CACurrentMediaTime())
@@ -77,7 +84,8 @@ import os
         }
         let at = item.currentTime()
         let action = watch.tick(at: Self.now, state, picture: picture, position: rate.frame(at: at),
-                                second: Int(rate.perSecond.rounded()))
+                                second: Int(rate.perSecond.rounded()),
+                                atEnd: item.duration.isNumeric && (item.duration - at).seconds < 0.5 / rate.perSecond)
         switch action {
         case .none:
             break

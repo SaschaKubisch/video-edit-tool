@@ -39,6 +39,12 @@ final class Viewer {
     @ObservationIgnored let player = AVPlayer()
     /// Why the player pauses, waits or stalls, for the log and the playback check.
     @ObservationIgnored private var record: PlayerRecord?
+    /// Keeps the film playing while it is meant to play.
+    @ObservationIgnored private let keeper: PlaybackKeeper
+    /// Why playback stopped without being asked to, until it is played or moved again.
+    private(set) var stopped: String?
+    /// How often a film that stood was set going again, for the playback check.
+    var recoveries: Int { keeper.recoveries }
     /// The size of the picture area in pixels; the film is rendered no larger than this.
     @ObservationIgnored var viewSize: CGSize? {
         didSet {
@@ -48,7 +54,7 @@ final class Viewer {
 
     /// The film at the size of the picture area. While it plays it keeps the size it has.
     private func refit() {
-        guard let composed, let item = player.currentItem else { return }
+        guard !keeper.wanted, let composed, let item = player.currentItem else { return }
         composed.refit(item, of: player, to: viewSize)
     }
     @ObservationIgnored private(set) var composed: FilmComposition?
@@ -61,6 +67,16 @@ final class Viewer {
     @ObservationIgnored var beforeOpening: (@MainActor () async -> Void)?
 
     init() {
+        keeper = PlaybackKeeper(player)
+        keeper.busy = { [weak self] in
+            guard let self else { return false }
+            return self.state != .ready || self.seeking
+        }
+        keeper.changed = { [weak self] in self?.settle() }
+        keeper.gaveUp = { [weak self] in
+            self?.stopped = "The film stopped and could not go on by itself. "
+                + "Press play to try again, and close other busy programs if it stops again."
+        }
         player.actionAtItemEnd = .pause
         record = PlayerRecord(player)
         player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 30), queue: .main) { [weak self] time in
@@ -68,9 +84,22 @@ final class Viewer {
         }
     }
 
-    private func follow(_ time: CMTime) {
-        playing = player.rate != 0
+    /// The play button's look and the picture's size, after playing or stopping.
+    private func settle() {
+        playing = keeper.wanted || player.rate != 0
         if !playing { refit() }
+    }
+
+    /// A key reached the player's own view, which plays and pauses by itself: the user's wish.
+    func keyed() {
+        keeper.adopt()
+        if keeper.wanted { stopped = nil }
+        settle()
+    }
+
+    private func follow(_ time: CMTime) {
+        if player.rate > 0, !keeper.wanted { keeper.adopt() }
+        settle()
         if !seeking, state == .ready { frame = min(max(rate.frame(at: time), 0), max(frameCount - 1, 0)) }
     }
 
@@ -101,7 +130,8 @@ final class Viewer {
         levelsProblem = nil
         levelsShort = nil
         mix = nil
-        player.pause()
+        keeper.pause()
+        stopped = nil
         player.replaceCurrentItem(with: nil)
         film = nil
         sound = nil
@@ -134,6 +164,7 @@ final class Viewer {
                 self.mix = mix
                 levelsShort = film == nil ? nil : mix.shortfall
                 let item = composed.playerItem(fitting: viewSize, mix: mix)
+                keeper.attach(item, rate: shownRate)
                 player.replaceCurrentItem(with: item)
                 while item.status == .unknown { try await Task.sleep(for: .milliseconds(10)) }
                 if item.status == .failed { throw item.error ?? Failure("The clip cannot be played.") }
@@ -185,15 +216,20 @@ final class Viewer {
 
     func togglePlay() {
         guard state == .ready else { return }
-        if player.rate != 0 {
-            player.pause()
-            playing = false
-            refit()
+        if playing {
+            pause()
         } else {
             if frame >= frameCount - 1 { seek(toFrame: 0) }
-            player.play()
+            stopped = nil
+            keeper.play()
             playing = true
         }
+    }
+
+    func pause() {
+        keeper.pause()
+        playing = false
+        refit()
     }
 
     func seek(toFrame target: Int) {
@@ -201,6 +237,8 @@ final class Viewer {
         if state == .opening { frame = max(target, 0) }
         guard state == .ready else { return }
         frame = min(max(target, 0), frameCount - 1)
+        stopped = nil
+        keeper.moved()
         wanted = frame
         if !seeking { seekToWanted() }
     }

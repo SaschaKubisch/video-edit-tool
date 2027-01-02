@@ -13,6 +13,12 @@ struct ViewerPane: View {
             if viewer.state == .ready {
                 Transport(viewer: viewer, add: add)
             }
+            if let stopped = viewer.stopped {
+                Text(stopped).font(.system(size: 12)).foregroundStyle(Theme.error)
+                    .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, Theme.padding)
+                    .padding(.bottom, Theme.space)
+            }
             if let film = viewer.film, let segment = model.framingSubject {
                 PictureBar(model: model, film: film, segment: segment)
             }
@@ -125,6 +131,10 @@ struct PlayerView: NSViewRepresentable {
         let view = SizedPlayerView()
         view.controlsStyle = .none
         view.player = viewer.player
+        // A system control (a media key, a headset button) would pause the player unseen, and
+        // the film would go on by itself against it. The app's player takes none.
+        view.updatesNowPlayingInfoCenter = false
+        view.keyed = { [weak viewer] in viewer?.keyed() }
         // Only the size with the transport bar under it counts: while a clip opens the picture
         // area is taller, and the film would be set to a new size twice for each clip.
         view.resized = { [weak viewer] size in
@@ -139,6 +149,23 @@ struct PlayerView: NSViewRepresentable {
 /// Tells how many pixels the picture area has.
 final class SizedPlayerView: AVPlayerView {
     var resized: ((CGSize) -> Void)?
+    /// Called after a key reached the view: without controls, AVKit still plays and pauses
+    /// with the space bar, J, K, L and the arrows, and does not tell.
+    var keyed: (() -> Void)?
+    private var keys: Any?
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if let keys { NSEvent.removeMonitor(keys) }
+        keys = window == nil ? nil : NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            MainActor.assumeIsolated {
+                if let self, let inside = self.window?.firstResponder as? NSView, inside.isDescendant(of: self) {
+                    DispatchQueue.main.async { self.keyed?() }
+                }
+            }
+            return event
+        }
+    }
 
     override func layout() {
         super.layout()
