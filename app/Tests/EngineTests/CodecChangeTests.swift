@@ -36,10 +36,36 @@ private func numbers(inFile url: URL) async throws -> [Int: Int] {
     }
 }
 
+/// Plays the film until frame `to` and gives the frames that arrived.
+@MainActor private func played(_ composed: FilmComposition, rate: FrameRate, to: Int) async throws -> Set<Int> {
+    let item = composed.playerItem()
+    let player = AVPlayer(playerItem: item)
+    player.isMuted = true
+    player.actionAtItemEnd = .pause
+    let meter = FrameMeter(item: item, rate: rate)
+    meter.start()
+    player.play()
+    let end = ContinuousClock.now + .seconds(40)
+    while player.currentTime().seconds < rate.time(ofFrame: to).seconds, ContinuousClock.now < end {
+        try await Task.sleep(for: .milliseconds(20))
+    }
+    try await Task.sleep(for: .milliseconds(200))
+    player.pause()
+    return Set(await meter.stop().arrivals.map(\.frame))
+}
+
+/// Whether a clip's picture at a frame needs the ones before it.
+private func isBetweenKeyFrames(_ clip: Clip, _ frame: Int) async throws -> Bool {
+    let track = try #require(try await AVURLAsset(url: clip.url).loadTracks(withMediaType: .video).first)
+    let cursor = try #require(track.makeSampleCursor(presentationTimeStamp: clip.rate.time(ofFrame: frame)))
+    return !cursor.currentSampleSyncInfo.sampleIsFullSync.boolValue
+}
+
 extension OneAtATime {
-/// A film whose pictures come in two codecs (ticket 0031). On one video track, an H.264 piece
-/// that began between two key frames, after a Blackmagic RAW clip, stood still in the viewer
-/// and was exported as the camera's last picture.
+/// A film whose pictures come in several codecs (ticket 0031). On one video track with
+/// Blackmagic RAW, an H.264 piece that began between two key frames, after a camera clip,
+/// stood still in the viewer and was exported as the camera's last picture. Camera clips have
+/// a track of their own; all others share one.
 @MainActor struct CodecChangeTests {
     init() { registerProfessionalFormats() }
 
@@ -53,9 +79,7 @@ extension OneAtATime {
                                   numbered: true)
         let phone = try await openClip(url), other = try await openClip(camera)
         // The third piece must not begin on a key frame, or the test shows nothing.
-        let picture = try #require(try await AVURLAsset(url: url).loadTracks(withMediaType: .video).first)
-        let cursor = try #require(picture.makeSampleCursor(presentationTimeStamp: phone.rate.time(ofFrame: 127)))
-        #expect(!cursor.currentSampleSyncInfo.sampleIsFullSync.boolValue)
+        #expect(try await isBetweenKeyFrames(phone, 127))
         var film = Film(rate: phone.rate, size: FrameSize(width: 360, height: 640))
         try film.apply(.append(phone, start: 0, count: 50))
         try film.apply(.append(other, start: 0, count: 1))
@@ -70,30 +94,61 @@ extension OneAtATime {
         }
         let composed = try await composition(for: film, looks: looks)
 
-        let item = composed.playerItem()
-        let player = AVPlayer(playerItem: item)
-        player.isMuted = true
-        player.actionAtItemEnd = .pause
-        let meter = FrameMeter(item: item, rate: film.rate)
-        meter.start()
-        player.play()
-        let end = ContinuousClock.now + .seconds(20)
-        while player.currentTime().seconds < film.rate.time(ofFrame: 110).seconds, ContinuousClock.now < end {
-            try await Task.sleep(for: .milliseconds(20))
-        }
-        try await Task.sleep(for: .milliseconds(200))
-        player.pause()
-        let seen = await meter.stop().arrivals
-        // Half of the third piece is far more than a busy Mac loses, and it had none.
-        let arrived = Set(seen.map(\.frame).filter { (51..<111).contains($0) })
-        #expect(arrived.count > 30, "\(arrived.count) of 60 pictures after the camera clip")
+        let arrived = try await played(composed, rate: film.rate, to: 110).filter { (51..<111).contains($0) }
 
+        // Half of the third piece is far more than a busy Mac loses, and it had none.
+        #expect(arrived.count > 30, "\(arrived.count) of 60 pictures after the camera clip")
         let target = out.url.appendingPathComponent("film.mp4")
         try await export(film, to: target, looks: looks)
         let written = try await numbers(inFile: target)
         let wrong = (0..<60).filter { written[51 + $0] != 127 + $0 }
         #expect(wrong.isEmpty, "\(wrong.count) wrong pictures, the first at film frame \(51 + (wrong.first ?? 0))")
         #expect((0..<50).allSatisfy { written[$0] == $0 })
+    }
+
+    /// What shares the other track: H.264 and HEVC in turn, each way from between two key
+    /// frames, with a ProRes piece among them.
+    @Test(arguments: [false, true])
+    func h264HevcAndProResPiecesFromBetweenKeyFramesPlayAndExportOnTheirOneTrack(graded: Bool) async throws {
+        let folder = try TemporaryFolder(), out = try TemporaryFolder()
+        var clips: [Clip] = []
+        for (name, codec) in [("h264.mp4", AVVideoCodecType.h264), ("hevc.mov", .hevc), ("prores.mov", .proRes422)] {
+            let url = folder.url.appendingPathComponent(name)
+            try await TestClips.write(to: url, frames: 200, width: 360, height: 640, fps: 25, moving: true,
+                                      numbered: true, codec: codec)
+            clips.append(try await openClip(url))
+        }
+        let (h264, hevc, prores) = (clips[0], clips[1], clips[2])
+        let pieces: [(clip: Clip, start: Int)] =
+            [(h264, 0), (hevc, 67), (h264, 127), (prores, 20), (hevc, 137), (h264, 77)]
+        // Every piece of H.264 and HEVC after the first begins between two key frames.
+        for piece in pieces.dropFirst() where piece.clip != prores {
+            #expect(try await isBetweenKeyFrames(piece.clip, piece.start), "\(piece.clip.name) \(piece.start)")
+        }
+        let length = 40
+        var film = Film(rate: h264.rate, size: FrameSize(width: 360, height: 640))
+        for piece in pieces { try film.apply(.append(piece.clip, start: piece.start, count: length)) }
+        var looks = LookFiles.installed
+        if graded {
+            let cube = try cubeFile(in: folder, "look.cube") { $0 }
+            looks = LookFiles(gen5: cube, arriRec709: cube)
+            try film.apply(.colour(.clip(prores.url, .log)))
+        }
+        let composed = try await composition(for: film, looks: looks)
+        #expect(composed.composition.tracks(withMediaType: .video).count == 1)
+
+        let arrived = try await played(composed, rate: film.rate, to: film.frameCount - 2)
+
+        for index in pieces.indices {
+            let shown = arrived.filter { (index * length..<(index + 1) * length).contains($0) }.count
+            #expect(shown > length / 2, "piece \(index): \(shown) of \(length) pictures")
+        }
+        let target = out.url.appendingPathComponent("film.mp4")
+        try await export(film, to: target, looks: looks)
+        let written = try await numbers(inFile: target)
+        let due = pieces.flatMap { piece in (0..<length).map { piece.start + $0 } }
+        let wrong = due.indices.filter { written[$0] != due[$0] }
+        #expect(wrong.isEmpty, "\(wrong.count) wrong pictures, the first at film frame \(wrong.first ?? 0)")
     }
 }
 }

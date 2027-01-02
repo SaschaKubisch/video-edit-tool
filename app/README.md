@@ -270,10 +270,11 @@ One cube against the two steps done one after the other, in levels of 255
 The large differences are in input colours no surface gives: they come out of the gamut matrix
 as negative light, which the curve and ARRI's LUT clip, and no cube follows that kink.
 
-**Picture tracks.** The composition has a picture track for each codec of the film's clips
-(`Composition.swift`). On one track with Blackmagic RAW, an H.264 piece that began between two
-key frames stood still in the viewer, and the export wrote the camera's last picture in its
-place, without an error (ticket 0031).
+**Picture tracks.** The composition has one picture track for Blackmagic RAW clips and one for
+all others (`Composition.swift`). On one track for both, an H.264 piece that began between two
+key frames, after a camera clip, stood still in the viewer, and the export wrote the camera's
+last picture in its place, without an error (ticket 0031). H.264, HEVC and ProRes share a track
+and play and export right from between key frames (`CodecChangeTests`).
 
 **Viewer and export** draw a film with a look through one compositor (`LookCompositor.swift`):
 the decoded code values go into the LUT as they are, and the result is tagged Rec.709. A film

@@ -67,10 +67,10 @@ public func composition(for film: Film, looks: LookFiles = .installed) async thr
 func composition(for film: Film, looks: LookFiles = .installed, load: ClipLoader) async throws -> FilmComposition {
     guard !film.segments.isEmpty else { throw Failure("The film has no clips.") }
     let composition = AVMutableComposition()
-    /// A picture track for each codec. On one track with Blackmagic RAW, an H.264 piece that
-    /// began between two key frames stood still in the viewer, and the export wrote the
-    /// camera's last picture in its place.
-    var videos: [FourCharCode: AVMutableCompositionTrack] = [:]
+    /// One picture track for Blackmagic RAW and one for everything else. On one track for
+    /// both, an H.264 piece that began between two key frames, after a camera clip, stood still
+    /// in the viewer, and the export wrote the camera's last picture in its place.
+    var videos: [Bool: AVMutableCompositionTrack] = [:]
     /// The track of each segment.
     var pictured: [CMPersistentTrackID] = []
     /// What each segment sounds from, for the scenes below.
@@ -102,11 +102,11 @@ func composition(for film: Film, looks: LookFiles = .installed, load: ClipLoader
         let at = film.rate.time(ofFrame: frames)
         let source = CMTimeRange(start: range.start + film.rate.time(ofFrame: segment.start),
                                  duration: film.rate.time(ofFrame: segment.count))
-        let codec = try await picture.load(.formatDescriptions).first?.mediaSubType.rawValue ?? 0
-        guard let video = videos[codec] ?? composition.addMutableTrack(withMediaType: .video,
-                                                                       preferredTrackID: kCMPersistentTrackID_Invalid)
+        let braw = url.pathExtension.lowercased() == "braw"
+        guard let video = videos[braw] ?? composition.addMutableTrack(withMediaType: .video,
+                                                                      preferredTrackID: kCMPersistentTrackID_Invalid)
         else { throw Failure("Cannot add a video track.") }
-        videos[codec] = video
+        videos[braw] = video
         try video.insertTimeRange(source, of: picture, at: at)
         pictured.append(video.trackID)
 
@@ -142,7 +142,7 @@ func composition(for film: Film, looks: LookFiles = .installed, load: ClipLoader
         // step, which it may name rounded.
         let (shortest, average) = try await picture.load(.minFrameDuration, .nominalFrameRate)
         let own = segment.clip.rate
-        let uneven = url.pathExtension.lowercased() != "braw"
+        let uneven = !braw
             && (shortest != own.time(ofFrame: 1) || abs(Double(average) - own.perSecond) > own.perSecond * 0.0001)
         let outOfStep = own != film.rate || segment.clip.variable || uneven
         // Without instructions only one of several picture tracks would be shown.
