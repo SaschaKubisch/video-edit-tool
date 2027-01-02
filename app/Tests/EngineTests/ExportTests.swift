@@ -45,6 +45,8 @@ struct ExportTests {
         let silent = try await generated(clips, "silent.mov")
         let loud = try await generated(clips, "loud.mov", sound: [0.5, 0.25])
         var film = Film(rate: silent.rate, size: FrameSize(width: 512, height: 270))
+        // The samples are checked at the level they were recorded at.
+        try film.apply(.levels(.off))
         try film.apply(.append(silent, start: 0, count: 24))
         try film.apply(.append(loud, start: 0, count: 24))
         try film.apply(.append(silent, start: 0, count: 24))
@@ -72,6 +74,8 @@ struct ExportTests {
         let clips = try TemporaryFolder(), out = try TemporaryFolder()
         let clip = try await generated(clips, "a.mov", sound: sound)
         var film = Film(rate: clip.rate, size: FrameSize(width: 512, height: 270))
+        // The samples are checked at the level they were recorded at.
+        try film.apply(.levels(.off))
         try film.apply(.append(clip, start: 0, count: 24))
         let target = out.url.appendingPathComponent("film.mp4")
 
@@ -90,6 +94,8 @@ struct ExportTests {
         let stereo = try await generated(clips, "stereo.mov", sound: [0.5, 0])
         let many = try await generated(clips, "many.mov", sound: [0, 0.5, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0])
         var film = Film(rate: stereo.rate, size: FrameSize(width: 512, height: 270))
+        // The samples are checked at the level they were recorded at.
+        try film.apply(.levels(.off))
         try film.apply(.append(stereo, start: 0, count: 24))
         try film.apply(.append(many, start: 0, count: 24))
         let target = out.url.appendingPathComponent("film.mp4")

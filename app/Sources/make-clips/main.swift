@@ -11,6 +11,12 @@ if CommandLine.arguments.count == 3, CommandLine.arguments[2] == "mixed" {
     try await writeMixedClips(to: folder)
     exit(0)
 }
+// `make-clips FOLDER levels` writes only the clips of `smoke.sh levels`, into FOLDER/levels.
+if CommandLine.arguments.count == 3, CommandLine.arguments[2] == "levels" {
+    let folder = URL(fileURLWithPath: CommandLine.arguments[1]).appendingPathComponent("levels")
+    try await writeLevelClips(to: folder)
+    exit(0)
+}
 // `make-clips FOLDER screen` writes 15 s of a screen recording, for check-real.sh mixed.
 if CommandLine.arguments.count == 3, CommandLine.arguments[2] == "screen" {
     let file = URL(fileURLWithPath: CommandLine.arguments[1]).appendingPathComponent("screen.mov")
@@ -18,7 +24,7 @@ if CommandLine.arguments.count == 3, CommandLine.arguments[2] == "screen" {
     exit(0)
 }
 guard CommandLine.arguments.count == 2 || playback else {
-    print("usage: make-clips FOLDER [playback|mixed|screen]")
+    print("usage: make-clips FOLDER [playback|mixed|screen|levels]")
     exit(2)
 }
 let root = URL(fileURLWithPath: CommandLine.arguments[1])

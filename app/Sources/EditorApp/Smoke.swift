@@ -11,6 +11,8 @@ enum Smoke {
         let environment = ProcessInfo.processInfo.environment
         guard let mode = environment["VE_SMOKE"] else { return }
         // Never outlive a hang.
+        // A line at a time, so that a run that dies has said how far it came.
+        setvbuf(stdout, nil, _IOLBF, 0)
         let patience = environment["VE_TIMEOUT"].flatMap(Int.init) ?? 120
         DispatchQueue.global().asyncAfter(deadline: .now() + .seconds(patience)) {
             print("smoke: FAILED, no result after \(patience) s")
@@ -51,6 +53,13 @@ enum Smoke {
             case "colour":
                 guard let out = environment["VE_OUT"] else { throw Failure("VE_OUT is not set") }
                 try await run.colourReal(folder: URL(fileURLWithPath: folder), out: URL(fileURLWithPath: out))
+            case "levels":
+                guard let out = environment["VE_OUT"] else { throw Failure("VE_OUT is not set") }
+                try await run.levels(folder: URL(fileURLWithPath: folder), out: URL(fileURLWithPath: out))
+            case "loudness":
+                guard let out = environment["VE_OUT"] else { throw Failure("VE_OUT is not set") }
+                try await run.loudnessReal(folder: URL(fileURLWithPath: folder),
+                                           limit: environment["VE_LIMIT"].flatMap(Int.init), out: URL(fileURLWithPath: out))
             case "mixed":
                 guard let out = environment["VE_OUT"] else { throw Failure("VE_OUT is not set") }
                 try await run.mixed(folder: URL(fileURLWithPath: folder), out: URL(fileURLWithPath: out))

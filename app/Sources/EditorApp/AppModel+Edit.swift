@@ -81,6 +81,7 @@ extension AppModel {
     /// The viewer goes on from the picture it showed, and keeps playing.
     private func filmEdited(from old: Film?) {
         guard old?.segments != film?.segments || old?.size != film?.size || old?.colour != film?.colour
+                || old?.levels != film?.levels
         else { return }
         drag = nil
         if let selectedSegment, film?.segment(selectedSegment) == nil { self.selectedSegment = nil }
@@ -169,6 +170,35 @@ extension AppModel {
     var framingSubject: Segment? {
         guard viewer.film != nil, let film else { return nil }
         return selectedSegment.flatMap { film.segment($0) } ?? film.placement(at: playhead)?.segment
+    }
+
+    // MARK: - Sound levels
+
+    /// One value of the film's sound. Refused values say why and change nothing.
+    func setLevels(_ change: (inout SoundLevels) -> Void) {
+        guard mayEdit, let film else { return }
+        var levels = film.levels
+        change(&levels)
+        levelsNotice = nil
+        guard levels != film.levels else { return }
+        do {
+            try perform("Set Sound Levels") { try $0.film?.apply(.levels(levels)) }
+        } catch {
+            levelsNotice = describe(error)
+        }
+    }
+
+    /// The crossfade of the cut before a clip of the timeline; nil for the film's.
+    func setCrossfade(_ seconds: Double?, of id: SegmentID) {
+        guard mayEdit, let segment = film?.segment(id) else { return }
+        levelsNotice = nil
+        guard segment.crossfade != seconds else { return }
+        showFilm()
+        do {
+            try perform("Set Crossfade") { try $0.film?.apply(.crossfade(id, seconds)) }
+        } catch {
+            levelsNotice = describe(error)
+        }
     }
 
     func deleteSelected() {

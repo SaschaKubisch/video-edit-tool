@@ -261,6 +261,8 @@ extension OneAtATime.MatchTests {
         let b = try await toned(folder, "b.mov")
         let wav = try burst(folder, "a.wav", seconds: 3, from: 1.5, to: 2)
         var film = Film(rate: a.rate, size: FrameSize(width: 160, height: 90))
+        // The samples are checked at the level they were recorded at.
+        try film.apply(.levels(.off))
         try film.apply(.append(b, start: 0, count: 24))
         // The second second of the clip: the recording from 1.25 s, its tone 0.25 s in.
         try film.apply(.append(a, start: 24, count: 24))

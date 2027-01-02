@@ -8,10 +8,16 @@
 # smoke.sh mixed puts a camera clip and a screen recording on one timeline, tries each
 # picture setting, and checks the exported pictures and sound.
 # smoke.sh colour checks the looks per clip and the question about an unknown clip.
+# smoke.sh levels changes the film's sound values and the crossfade of one cut, saves, opens
+# and exports, and measures the exported file with ffmpeg.
 # smoke.sh switching changes from clip to clip VE_CHANGES times (500) and takes no screenshots.
 set -eu
 mode=${1:-states}
-case "$mode" in states | relink | edit | mixed | colour | switching) ;; *) echo "usage: smoke.sh [relink|edit|mixed|colour|switching]"; exit 64 ;; esac
+case "$mode" in states | relink | edit | mixed | colour | levels | switching) ;; *) echo "usage: smoke.sh [relink|edit|mixed|colour|levels|switching]"; exit 64 ;; esac
+if [ "$mode" = levels ] && ! command -v ffmpeg >/dev/null; then
+    echo "smoke: FAILED, ffmpeg is missing: the exported file cannot be measured" >&2
+    exit 2
+fi
 cd "$(dirname "$0")/.."
 export APP=.build/smoke/VideoEdit.app BUNDLE_ID=local.video-edit.smoke
 ./scripts/build-app.sh
@@ -79,6 +85,32 @@ if [ "$mode" = mixed ]; then
     [ -s "$shots/invariant-I2-mixed-one-composition-1280x800.png" ] ||
         { echo "smoke: FAILED, no screenshot of invariant I2"; exit 1; }
     sips -z 800 1280 "$shots/invariant-I2-mixed-one-composition-1280x800.png" >/dev/null
+    echo "smoke: OK, screenshots in $shots"
+    exit 0
+fi
+if [ "$mode" = levels ]; then
+    names='80-levels-measuring 81-levels-measured 82-levels-changed 83-levels-refused 84-levels-cut
+        85-levels-undone 86-levels-reopened 87-levels-export-measuring 88-levels-exported'
+    for name in $names; do rm -f "$shots/walkthrough-$name-1280x800.png"; done
+    rm -f "$shots/invariant-I2-levels-one-composition-1280x800.png"
+    swift run make-clips "$work" levels
+    mkdir "$work/out"
+    VE_SMOKE=levels VE_TIMEOUT=600 VE_OUT="$work/out" VE_FOLDER="$work/levels" VE_SHOTS="$shots" \
+        "$APP/Contents/MacOS/VideoEdit" -ApplePersistenceIgnoreState YES || { echo "smoke: FAILED (exit $?)"; exit 1; }
+    # The film was set to -18 LUFS, peak -1 dBTP.
+    ffmpeg -hide_banner -nostdin -i "$work/out/levels.mp4" -map 0:a:0 -af ebur128=peak=true -f null - 2>"$work/r128.txt"
+    awk '/Summary:/ { s = 1 } s && $1 == "I:" { i = $2 } s && $1 == "Peak:" { p = $2 }
+        END { printf "smoke:        ffmpeg measures the file: %s LUFS, true peak %s dBTP\n", i, p
+              exit !(i != "" && p != "" && i >= -18.5 && i <= -17.5 && p <= -1.0) }' "$work/r128.txt" ||
+        { echo "smoke: FAILED, the exported file is not at -18 LUFS (0.5) under -1 dBTP"; exit 1; }
+    echo "smoke: ok     the exported file is at the film's values"
+    for name in $names; do
+        [ -s "$shots/walkthrough-$name-1280x800.png" ] || { echo "smoke: FAILED, no screenshot $name"; exit 1; }
+        sips -z 800 1280 "$shots/walkthrough-$name-1280x800.png" >/dev/null
+    done
+    [ -s "$shots/invariant-I2-levels-one-composition-1280x800.png" ] ||
+        { echo "smoke: FAILED, no screenshot of invariant I2"; exit 1; }
+    sips -z 800 1280 "$shots/invariant-I2-levels-one-composition-1280x800.png" >/dev/null
     echo "smoke: OK, screenshots in $shots"
     exit 0
 fi

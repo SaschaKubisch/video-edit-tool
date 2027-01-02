@@ -33,6 +33,8 @@ extension Smoke.Run {
 
         // Every other clip, from two thirds into it, between the two camera clips.
         var film = Film(rate: rate)
+        // The sound is compared with the source's, at the level it was recorded at.
+        try film.apply(.levels(.off))
         func add(_ clip: Clip, seconds: Double) throws {
             let count = Int(seconds * Double(second))
             let start = max(min(clip.frames(at: rate) * 2 / 3, clip.frames(at: rate) - count), 0)

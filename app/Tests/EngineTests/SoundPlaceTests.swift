@@ -20,6 +20,8 @@ extension OneAtATime {
                                   frameDuration: rate.time(ofFrame: 1))
         let clip = try await openClip(url)
         var film = Film(rate: rate, size: FrameSize(width: 160, height: 90))
+        // The samples are checked at the level they were recorded at.
+        try film.apply(.levels(.off))
         let starts = [4, 1, 3, 2, 10, 7, 5, 9]
         for start in starts { try film.apply(.append(clip, start: start, count: 11)) }
         let target = out.url.appendingPathComponent("f.mp4")

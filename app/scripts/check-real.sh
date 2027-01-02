@@ -7,6 +7,10 @@
 # colour reads the gamma of every .braw of the folder, draws one frame of three clips and
 # compares them with the Python tool's picture (colour-compare.py). It needs the Python
 # tool's environment (VE_PYTHON, else .venv of the checkout) and exits 2 without it.
+# loudness matches the folder's sound, exports a film of up to five clips (8 s each) with
+# the starting sound levels, and measures the file with ffmpeg against them: true peak at
+# most the limit, loudness within 0.5 LU of the target unless the film is silent. It exits 2
+# without ffmpeg.
 # VE_LOOK (none, arri) and VE_LUT (a .cube file) set the looks of playback and export; export
 # also runs with no look in every case.
 # match pairs the folder's clips with its WAV files, prints each offset, and checks on an
@@ -29,11 +33,16 @@ case "$mode" in
     export) patience=600 ;;
     match) patience=1800; LIMIT=${LIMIT:-0} ;;
     colour) patience=900 ;;
+    loudness) patience=1800 ;;
     mixed) patience=1800 ;;
-    *) echo "usage: check-real.sh open|playback|export|match|colour|mixed"; exit 64 ;;
+    *) echo "usage: check-real.sh open|playback|export|match|colour|loudness|mixed"; exit 64 ;;
 esac
 if [ -z "${BRAW_CLIPS:-}" ] || [ ! -d "${BRAW_CLIPS:-}" ]; then
     echo "check-real: the drive is missing. Set BRAW_CLIPS to a folder of real clips (now: '${BRAW_CLIPS:-}')." >&2
+    exit 2
+fi
+if [ "$mode" = loudness ] && ! command -v ffmpeg >/dev/null; then
+    echo "check-real: ffmpeg is missing: the exported file cannot be measured." >&2
     exit 2
 fi
 clips=$(cd "$BRAW_CLIPS" && pwd)
@@ -77,6 +86,33 @@ VE_SMOKE="$smoke" VE_FOLDER="$clips" VE_OUT="$to" VE_LIMIT="${LIMIT:-8}" VE_TIME
     "$APP/Contents/MacOS/VideoEdit" -ApplePersistenceIgnoreState YES || status=$?
 if [ "$mode" = colour ] && [ "$status" -eq 0 ]; then
     PYTHONDONTWRITEBYTECODE=1 "$python" scripts/colour-compare.py "$out/frames.tsv" || status=$?
+fi
+if [ "$mode" = loudness ] && [ "$status" -eq 0 ]; then
+    value() { sed -n "s/^$1=//p" "$out/expected.txt"; }
+    # Integrated loudness and true peak of a file, or of a stretch of it.
+    r128() {
+        ffmpeg -hide_banner -nostdin "$@" -map 0:a:0 -af ebur128=peak=true -f null - 2>&1 |
+            awk '/Summary:/ { s = 1 } s && $1 == "I:" { i = $2 } s && $1 == "Peak:" { p = $2 } END { print i, p }'
+    }
+    file=$(value file)
+    set -- $(r128 -i "$file")
+    echo "check-real: ffmpeg measures the file: $1 LUFS, true peak $2 dBTP (expected $(value expected) LUFS,"
+    echo "check-real: target $(value target) LUFS, limit $(value peak) dBTP, scenes at the largest gain: $(value held))"
+    sed -n 's/^scene=//p' "$out/expected.txt" | while read -r from long wanted _; do
+        set -- $(r128 -ss "$from" -t "$long" -i "$file")
+        echo "check-real: scene at $from s: ffmpeg $1 LUFS, $2 dBTP in the file (its own gain and the film's give $wanted LUFS before fades and limiter)"
+    done
+    set -- $(r128 -i "$file")
+    awk -v i="$1" -v p="$2" -v target="$(value target)" -v limit="$(value peak)" \
+        -v expected="$(value expected)" 'BEGIN {
+        # Only a film the app found silent may miss the target: it is left as it is.
+        if (expected <= -200) { print "check-real: the film is silent, nothing to level"; exit 0 }
+        bad = 0
+        if (i == "" || p == "") { print "check-real: FAILED, ffmpeg gave no measurement"; bad = 1 }
+        if (p > limit) { print "check-real: FAILED, the true peak is over the limit"; bad = 1 }
+        if (i - target > 0.5 || target - i > 0.5) { print "check-real: FAILED, not within 0.5 LU of the target"; bad = 1 }
+        if (i - expected > 0.7 || expected - i > 0.7) { print "check-real: FAILED, not what the app expected"; bad = 1 }
+        exit bad }' || status=1
 fi
 [ "$(listing)" = "$before" ] || { echo "check-real: FAILED, the listing of $clips ${other:-} changed"; exit 1; }
 echo "check-real: the listing of the folders is unchanged"

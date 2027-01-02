@@ -4,6 +4,8 @@ import Observation
 
 enum ExportState: Equatable {
     case ready
+    /// The sound levels are measured before the first frame is written.
+    case measuring(Double)
     case running(Double)
     case stopped
     case done(URL, seconds: Double, bytes: Int)
@@ -23,6 +25,9 @@ final class ExportModel: Identifiable {
     @ObservationIgnored private var quitting: (any NSObjectProtocol)?
     /// The smoke run uses this to hold the export half way.
     @ObservationIgnored var atProgress: (@Sendable (Double) -> Void)?
+    /// Another meter and a hold, for the smoke run's look at the measuring state.
+    @ObservationIgnored var meter = SoundMeter.shared
+    @ObservationIgnored var atMeasuring: (@Sendable (Double) -> Void)?
 
     init(model: AppModel) {
         self.model = model
@@ -43,7 +48,12 @@ final class ExportModel: Identifiable {
         get { model.film?.size ?? .new }
         set { model.setFilmSize(newValue) }
     }
-    var running: Bool { if case .running = state { true } else { false } }
+    var running: Bool {
+        switch state {
+        case .running, .measuring: true
+        default: false
+        }
+    }
 
     var target: URL {
         let typed = name.trimmingCharacters(in: .whitespaces)
@@ -99,19 +109,23 @@ final class ExportModel: Identifiable {
         let partial = partialFile(for: target)
         self.partial = partial
         state = .running(0)
-        let atProgress = atProgress
-        let (fractions, report) = AsyncStream.makeStream(of: Double.self, bufferingPolicy: .bufferingNewest(1))
+        let atProgress = atProgress, atMeasuring = atMeasuring, meter = meter
+        let (states, report) = AsyncStream.makeStream(of: ExportState.self, bufferingPolicy: .bufferingNewest(1))
         task = Task {
             let showing = Task {
-                for await fraction in fractions where running { state = .running(fraction) }
+                for await next in states where running { state = next }
             }
             let start = ContinuousClock.now
             var result: ExportState
             do {
-                try await export(film, to: target, protecting: protected, replace: replace, partial: partial) {
-                    report.yield($0)
+                try await export(film, to: target, protecting: protected, replace: replace, partial: partial,
+                                 progress: {
+                    report.yield(.running($0))
                     atProgress?($0)
-                }
+                }, meter: meter, measuring: {
+                    report.yield(.measuring($0))
+                    atMeasuring?($0)
+                })
                 let bytes = try target.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
                 result = .done(target, seconds: (ContinuousClock.now - start) / .seconds(1), bytes: bytes)
             } catch is CancellationError {

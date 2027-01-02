@@ -16,6 +16,7 @@ struct ViewerPane: View {
             if let film = viewer.film, let segment = model.framingSubject {
                 PictureBar(model: model, film: film, segment: segment)
             }
+            if viewer.film != nil, let film = model.film { LevelsBar(model: model, film: film) }
             if let clip = model.colourSubject { ColourBar(model: model, clip: clip) }
             if let clip = model.selected?.clip { SoundBar(model: model, clip: clip).id(clip.url) }
         }

@@ -91,7 +91,7 @@ extension Smoke.Run {
         try await pause()
     }
 
-    private func key(_ characters: String, code: UInt16, _ modifiers: NSEvent.ModifierFlags = []) async throws {
+    func key(_ characters: String, code: UInt16, _ modifiers: NSEvent.ModifierFlags = []) async throws {
         // A sheet or a field has its own window state; the first responder stays as it is.
         try await front()
         var made = window.flatMap { window in
@@ -117,7 +117,9 @@ extension Smoke.Run {
         let events = (CGKeyCode(0)..<60).lazy.compactMap { code -> NSEvent? in
             guard let key = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: true) else { return nil }
             key.flags = flags
-            return NSEvent(cgEvent: key)
+            // The codes of the modifier keys make other events, which have no characters: asking
+            // them raises an exception, and one inside a task ends the app later.
+            return NSEvent(cgEvent: key).flatMap { $0.type == .keyDown ? $0 : nil }
         }
         let taken = events.contains {
             signs.contains($0.charactersIgnoringModifiers?.lowercased() ?? "") && NSApp.mainMenu?.performKeyEquivalent(with: $0) == true

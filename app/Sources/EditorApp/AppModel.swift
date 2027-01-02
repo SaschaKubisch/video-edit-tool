@@ -48,6 +48,9 @@ final class AppModel {
     /// The viewer played when an edit rebuilt it, and goes on when it is ready.
     @ObservationIgnored var resuming = false
     var chatVisible = true
+    /// The sound levels under the viewer are opened, and why a typed value was not taken.
+    var levelsShown = false
+    var levelsNotice: String?
     /// Set while the export sheet is open.
     var exporting: ExportModel?
     let viewer = Viewer()
@@ -129,6 +132,7 @@ final class AppModel {
         viewer.show(nil)
         keptPlayhead = 0
         timelineNotice = nil
+        levelsNotice = nil
         selectedSegment = nil
         drag = nil
         zoom = nil
