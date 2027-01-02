@@ -8,6 +8,9 @@ settled decisions are in `context/swift-app.md`, the window in `DESIGN.md`.
 ```
 swift test --package-path app                # the tests, from the repository root
 app/scripts/build-app.sh                     # builds app/.build/VideoEdit.app, signed for this Mac only
+app/scripts/check-originals.sh list FOLDER   # record the originals before working with them
+app/scripts/check-originals.sh compare       # exit 0: none was added, removed or changed
+app/scripts/check-originals-test.sh          # the tests of that check, on temporary folders
 app/scripts/smoke.sh                         # the window on generated clips, with screenshots
 app/scripts/smoke.sh relink                  # save a film, move its clips, find them again
 app/scripts/smoke.sh edit                    # edit the timeline by mouse and keys
@@ -23,6 +26,13 @@ BRAW_CLIPS=FOLDER app/scripts/check-real.sh colour     # compare colours with th
 BRAW_CLIPS=FOLDER app/scripts/check-real.sh loudness   # export real clips and measure the file
 BRAW_CLIPS=A MIXED_CLIPS=B app/scripts/check-real.sh mixed  # camera and phone clips on one film
 ```
+
+`check-originals.sh` keeps its record (every file's size, modification time and path) in
+`app/.originals.json`, which git ignores and `swift package clean` leaves. The record belongs to
+the checkout the script runs from. A second `list` is refused unless given `--again`, because the
+first record is the proof. Files macOS writes by itself (`.DS_Store`, `.Spotlight-V100`,
+`.fseventsd`, `.Trashes`, `._*`) are printed as notes and do not fail `compare`. Contents are
+not read: a file written with the same size and its old time set back is not seen.
 
 `smoke.sh edit` sends mouse and keys, so it needs an unlocked screen and the front: it waits
 for it and stops with that reason. Clicks and keys that are not the run's own are set aside

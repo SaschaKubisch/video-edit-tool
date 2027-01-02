@@ -155,3 +155,6 @@ timeline.history/
 
 # macOS
 .DS_Store
+
+# The record of the originals (app/scripts/check-originals.sh)
+app/.originals.json
