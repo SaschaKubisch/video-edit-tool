@@ -89,6 +89,32 @@ struct ChannelCrossfadeTests {
         #expect(viewer.most < 0.0005, "\(viewer)")
     }
 
+    /// A player with a tap stopped moving on a film whose sound track held a .braw's PCM and
+    /// then a phone's AAC. That needs a window to see; this holds what prevents it.
+    @Test func noSoundTrackHoldsTwoFormats() async throws {
+        let folder = try TemporaryFolder()
+        let plain = folder.url.appendingPathComponent("pcm.mov")
+        try await TestClips.write(to: plain, frames: 60, width: 64, height: 36, fps: 30, sound: [0.4, 0.2])
+        // The same two channels at the same rate, as AAC: an export of the clip.
+        var source = Film(rate: FrameRate(30, 1), size: FrameSize(width: 64, height: 36))
+        try source.apply(.append(try await openClip(plain), start: 0, count: 60))
+        let out = try TemporaryFolder()
+        let packed = out.url.appendingPathComponent("aac.mp4")
+        try await export(source, to: packed, meter: SoundMeter())
+
+        let pcm = try await openClip(plain), aac = try await openClip(packed)
+        var film = Film(rate: FrameRate(30, 1), size: FrameSize(width: 64, height: 36))
+        // No crossfades, so that the scenes would follow each other on one track.
+        try film.apply(.levels(.off))
+        for (clip, start) in [(pcm, 0), (aac, 10), (pcm, 20)] { try film.apply(.append(clip, start: start, count: 30)) }
+        let composed = try await composition(for: film)
+        var held: [Set<String>] = []
+        for track in composed.composition.tracks(withMediaType: .audio) {
+            held.append(Set(track.segments.filter { !$0.isEmpty }.compactMap { $0.sourceURL?.lastPathComponent }))
+        }
+        #expect(held.count == 2 && held.allSatisfy { $0.count == 1 }, "\(held)")
+    }
+
     private func sound(of url: URL) async throws -> (left: [Float], right: [Float]) {
         let asset = AVURLAsset(url: url)
         let track = try await asset.loadTracks(withMediaType: .audio)[0]

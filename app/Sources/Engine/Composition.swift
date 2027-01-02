@@ -190,7 +190,8 @@ func composition(for film: Film, looks: LookFiles = .installed, load: ClipLoader
 /// times of 29.97 frames, and a sample can then round to the wrong side.
 private struct SoundSource {
     let track: AVAssetTrack
-    let channels: UInt32
+    /// Codec, rate, channels and sample type.
+    let format: String
     let range: CMTimeRange
     let from: CMTime
     /// The same for the plan and the meter.
@@ -198,7 +199,10 @@ private struct SoundSource {
 
     init(_ track: AVAssetTrack, of url: URL, range: CMTimeRange, from: CMTime) async throws {
         (self.track, self.range, self.from) = (track, range, from)
-        channels = try await track.load(.formatDescriptions).first?.audioStreamBasicDescription?.mChannelsPerFrame ?? 0
+        let stream = try await track.load(.formatDescriptions).first?.audioStreamBasicDescription
+        format = stream.map {
+            "\($0.mFormatID) \($0.mSampleRate) \($0.mChannelsPerFrame) \($0.mBitsPerChannel) \($0.mFormatFlags)"
+        } ?? ""
         scene = SceneSound(url: url, material: range.start.seconds...max(range.end, range.start).seconds,
                            start: from.seconds)
     }
@@ -211,9 +215,11 @@ private func continues(_ film: Film, _ index: Int) -> Bool {
 
 /// Puts each scene's sound on the composition, with what it gives to its crossfades.
 ///
-/// A composition track for each number of channels, and a second one of it where two such
-/// scenes sound at once. A track takes the channels of what is put into it first: one channel
-/// after two was heard on the left only, and what came after one channel lost all but its first.
+/// A composition track for each sound format, and a second one of it where two such scenes
+/// sound at once. A track takes the channels of what is put into it first: one channel after
+/// two was heard on the left only, and what came after one channel lost all but its first.
+/// And a player with a tap on a track of two formats (a .braw's PCM, then a phone's AAC)
+/// stopped moving after a cut or a jump: time stood still at rate 1, with nothing waiting.
 private func insertSound(of film: Film, from heard: [SoundSource?],
                          into composition: AVMutableComposition) throws -> SoundPlan {
     func sample(ofFrame frame: Int) -> Int64 {
@@ -237,7 +243,7 @@ private func insertSound(of film: Film, from heard: [SoundSource?],
     var plan = SoundPlan(scenes: scenes, total: sample(ofFrame: frames), levels: film.levels)
 
     var tracks: [AVMutableCompositionTrack] = []
-    var held: [(overlap: Int, channels: UInt32)] = []
+    var held: [(overlap: Int, format: String)] = []
     let rate = CMTimeScale(soundRate)
     for (number, run) in plan.runs.enumerated() {
         let index = firsts[number]
@@ -251,12 +257,12 @@ private func insertSound(of film: Film, from heard: [SoundSource?],
         let range = CMTimeRangeGetIntersection(wanted, otherRange: source.range)
         guard range.duration.seconds > 0 else { continue }
         let at = frame - CMTime(value: run.head, timescale: rate) + (range.start - wanted.start)
-        let place = held.firstIndex { $0 == (run.track, source.channels) } ?? held.count
+        let place = held.firstIndex { $0 == (run.track, source.format) } ?? held.count
         if place == held.count {
             guard let made = composition.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid)
             else { throw Failure("Cannot add a sound track.") }
             tracks.append(made)
-            held.append((run.track, source.channels))
+            held.append((run.track, source.format))
         }
         let placed = onSamples(range, at: CMTimeMaximum(at, .zero))
         try tracks[place].insertTimeRange(placed.source, of: source.track, at: placed.at)
