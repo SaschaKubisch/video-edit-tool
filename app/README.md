@@ -8,6 +8,7 @@ settled decisions are in `context/swift-app.md`, the window in `DESIGN.md`.
 ```
 swift test --package-path app                # the tests, from the repository root
 app/scripts/build-app.sh                     # builds app/.build/VideoEdit.app, signed for this Mac only
+CONFIG=release app/scripts/build-app.sh      # the same app, built optimised (the default is debug)
 app/scripts/check-originals.sh list FOLDER   # record the originals before working with them
 app/scripts/check-originals.sh compare       # exit 0: none was added, removed or changed
 app/scripts/check-originals-test.sh          # the tests of that check, on temporary folders

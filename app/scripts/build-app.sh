@@ -2,12 +2,14 @@
 # Builds .build/VideoEdit.app, signed to run on this Mac only (ad hoc).
 # APP and BUNDLE_ID give the smoke and check runs their own copy: what macOS remembers for an
 # app (recent films, unsaved films to bring back) then never mixes with the owner's.
+# CONFIG=release builds the optimised app; without it the build is a debug build.
 set -eu
 cd "$(dirname "$0")/.."
-swift build --product EditorApp
+config=${CONFIG:-debug}
+swift build -c "$config" --product EditorApp
 app=${APP:-.build/VideoEdit.app}
 mkdir -p "$app/Contents/MacOS"
-cp "$(swift build --show-bin-path)/EditorApp" "$app/Contents/MacOS/VideoEdit"
+cp "$(swift build -c "$config" --show-bin-path)/EditorApp" "$app/Contents/MacOS/VideoEdit"
 cat > "$app/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
