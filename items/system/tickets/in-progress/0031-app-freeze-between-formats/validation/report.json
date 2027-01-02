@@ -1,0 +1,186 @@
+{
+ "ticket": "0031-app-freeze-between-formats",
+ "title": "No freeze where camera clips and other files alternate",
+ "spec": "context/swift-app.md",
+ "branch": "feat/0031-app-freeze-between-formats",
+ "started": "2027-01-02T11:25:00+07:00",
+ "ended": "2027-01-02T13:10:00+07:00",
+ "ended_by": "under 12 GB free on the disk",
+ "verdict": {
+  "builder": "not_ready",
+  "reasons": [
+   "smoke.sh is expected to fail: SmokeTimeline.swift:25 asks one video track",
+   "No completion condition has run on the final commit",
+   "Real footage not played back with the final engine"
+  ],
+  "judge": null
+ },
+ "summary": "Cause found: an H.264 piece starting between key frames after Blackmagic RAW, on one shared picture track, froze playback and was exported wrong. Each codec now has its own track. The final checks have not run.",
+ "steps": [
+  {
+   "n": 3,
+   "summary": "Trigger known; the old export was wrong at frames 500 to 624"
+  },
+  {
+   "n": 4,
+   "summary": "A picture track per codec; a generated test fails without it and passes with it"
+  }
+ ],
+ "tests": [
+  {
+   "kind": "unit",
+   "name": "aDroppedPictureAwayFromAStartOrACutAndOneThatStaysOverHalfASecondAreFaults",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "end to end",
+   "name": "anH264PieceFromBetweenItsKeyFramesPlaysAndExportsAfterACameraClip",
+   "proves": "step 4, invariant I2",
+   "result": "pass",
+   "evidence": null,
+   "bug_fix": true,
+   "proved_failing": true
+  }
+ ],
+ "not_tested": [
+  {
+   "what": "smoke.sh check at SmokeTimeline.swift:25",
+   "reason": "read only: its ProRes plus H.264 film now has two picture tracks; not edited"
+  },
+  {
+   "what": "All completion conditions",
+   "reason": "disk below 12 GB after the fix was built"
+  },
+  {
+   "what": "Playback of the real film with the final engine, five runs",
+   "reason": "disk below 12 GB"
+  },
+  {
+   "what": "New check failing on the old engine",
+   "reason": "run refused, 10 GB free"
+  },
+  {
+   "what": "Longest hold in check-real.sh mixed, start-up time",
+   "reason": "printing added, mixed not run"
+  },
+  {
+   "what": "Held-too-long against screen lock and idle time",
+   "reason": "printing added, no run since"
+  },
+  {
+   "what": "smoke.sh edit, mixed, levels",
+   "reason": "need the window in front; left to the caller"
+  },
+  {
+   "what": "HEVC and other codecs after Blackmagic RAW; listening; watching a film",
+   "reason": "not tried"
+  }
+ ],
+ "commands": [
+  {
+   "command": "swift test --package-path app",
+   "exit_code": 1,
+   "commit": "7fa5461",
+   "whole_suite": false
+  },
+  {
+   "command": "BRAW_CLIPS=/Volumes/Untitled/Recordings_261207 app/scripts/check-real.sh playback",
+   "exit_code": 0,
+   "commit": "7fa5461",
+   "whole_suite": false
+  },
+  {
+   "command": "swift test --package-path app --filter PlaybackTests",
+   "exit_code": 0,
+   "commit": "4125f3a",
+   "whole_suite": false
+  },
+  {
+   "command": "swift test --package-path app --filter CodecChangeTests",
+   "exit_code": 0,
+   "commit": "219bd5e",
+   "whole_suite": false
+  },
+  {
+   "command": "swift build --package-path app --build-tests",
+   "exit_code": 0,
+   "commit": "219bd5e",
+   "whole_suite": false
+  }
+ ],
+ "screenshots": [],
+ "journeys": [],
+ "changes": [
+  {
+   "file": "app/README.md",
+   "module": "docs",
+   "added": 11,
+   "removed": 2,
+   "risk": "low",
+   "risk_reason": "no other code imports it"
+  },
+  {
+   "file": "app/Sources/EditorApp/SmokePlayback.swift",
+   "module": "window check",
+   "added": 35,
+   "removed": 6,
+   "risk": "low",
+   "risk_reason": "no other code imports it"
+  },
+  {
+   "file": "app/Sources/Engine/Composition.swift",
+   "module": "engine",
+   "added": 22,
+   "removed": 7,
+   "risk": "medium",
+   "risk_reason": "viewer and export both build from it"
+  },
+  {
+   "file": "app/Sources/Engine/PlaybackMeter.swift",
+   "module": "engine",
+   "added": 39,
+   "removed": 0,
+   "risk": "medium",
+   "risk_reason": "viewer and export both build from it"
+  },
+  {
+   "file": "app/Tests/EngineTests/CodecChangeTests.swift",
+   "module": "tests",
+   "added": 99,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "no other code imports it"
+  },
+  {
+   "file": "app/Tests/EngineTests/PlaybackTests.swift",
+   "module": "tests",
+   "added": 22,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "no other code imports it"
+  }
+ ],
+ "problems": [
+  {
+   "problem": "Third .mov piece froze for 5 s",
+   "cause": "H.264 piece from between key frames after Blackmagic RAW on one track",
+   "fix": "A picture track per codec",
+   "commit": "219bd5e"
+  },
+  {
+   "problem": "Export wrote a camera picture for that whole piece and reported success",
+   "cause": "Same track layout",
+   "fix": "Same fix",
+   "commit": "219bd5e"
+  },
+  {
+   "problem": "Playback check passed while the picture stood",
+   "cause": "It only asked that pictures arrived",
+   "fix": "Fails on drops away from starts and cuts, and holds over 0.5 s",
+   "commit": "4125f3a"
+  }
+ ],
+ "rounds": []
+}
