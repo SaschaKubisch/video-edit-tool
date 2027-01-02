@@ -136,6 +136,12 @@ extension Smoke.Run {
         try await wait("\(what) in the viewer", seconds: 60) { model.viewer.state != .opening }
         guard model.viewer.state == .ready else { throw Failure("\(what) does not play: \(model.viewer.state)") }
         model.viewer.player.isMuted = true
+        // The frames are counted with the film's levels and its limiter on the sound.
+        try await wait("the levels of \(what)", seconds: 300) { model.viewer.measuring == nil }
+        if let mix = model.viewer.mix, model.viewer.film != nil {
+            print(String(format: "smoke:        %@: levels measured, the limiter takes up to %.1f dB over %d points",
+                         what, -20 * log10(Double(mix.limiter.min() ?? 1)), mix.limiter.count))
+        }
         // Let the window lay out and the first picture appear before the clock starts.
         try await Task.sleep(for: .seconds(1))
     }
