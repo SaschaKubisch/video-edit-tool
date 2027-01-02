@@ -55,7 +55,12 @@ func export(
     let watch = ExportWatch()
     do {
         try await watched(watch, limit: stallLimit) {
-            let composed = try await composition(for: film, looks: looks)
+            // Opening the clips of a long film takes a while: each one opened is progress.
+            let composed = try await composition(for: film, looks: looks) { url, withSound in
+                let clip = try await loadClipSource(url, withSound: withSound)
+                watch.beat()
+                return clip
+            }
             watch.beat()
             // The film is written with measured levels only.
             try await meter.measure(composed.sound, watch: watch, progress: measuring)

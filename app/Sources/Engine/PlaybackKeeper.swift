@@ -61,7 +61,9 @@ import os
         looking = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(250))
-                if !Task.isCancelled { self?.look() }
+                // A viewer that is gone takes its keeper with it.
+                guard !Task.isCancelled, let self else { return }
+                self.look()
             }
         }
     }
