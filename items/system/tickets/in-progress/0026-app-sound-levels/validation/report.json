@@ -4,18 +4,17 @@
  "spec": "context/swift-app.md",
  "branch": "feat/0026-app-sound-levels",
  "started": "2027-01-01T23:06:55+07:00",
- "ended": "2027-01-02T09:57:35+07:00",
- "ended_by": "window runs wait for an unlocked screen",
+ "ended": "2027-01-02T12:19:43+07:00",
+ "ended_by": "smoke.sh mixed is to be repeated by the main session",
  "verdict": {
   "builder": "not_ready",
   "reasons": [
-   "smoke.sh levels has never passed; the screen is locked",
-   "smoke.sh edit and mixed not run on this commit",
+   "smoke.sh mixed must be repeated after the check was fixed",
    "Nobody has listened to any film"
   ],
   "judge": null
  },
- "summary": "Cuts crossfade, the film fades, each scene is levelled and the film is brought to -14 LUFS with a limiter, in viewer and export from one gain plan. Three real films measure -14.1 LUFS with true peaks of -1.1 to -1.3 dBTP in ffmpeg. The checks that need the window in front are still open.",
+ "summary": "Cuts crossfade, the film fades, each scene is levelled and the film is brought to -14 LUFS with a limiter, in viewer and export from one gain plan. Three real films measure -14.1 LUFS with true peaks of -1.1 to -1.3 dBTP in ffmpeg. smoke.sh levels and edit passed in the main session's runs; mixed is open.",
  "steps": [
   {
    "n": 1,
@@ -35,11 +34,11 @@
   },
   {
    "n": 5,
-   "summary": "Built, not verified: the values in the window"
+   "summary": "Values in the window: smoke.sh levels passed in the main session's run"
   },
   {
    "n": 6,
-   "summary": "README, DESIGN.md and check-real.sh loudness; window runs open"
+   "summary": "README, DESIGN.md, check-real.sh loudness; smoke.sh mixed to be repeated"
   }
  ],
  "tests": [
@@ -397,16 +396,12 @@
  ],
  "not_tested": [
   {
-   "what": "smoke.sh levels: values, cut crossfade, undo, save, reopen, export in the window",
-   "reason": "Screen locked since about 02:30; clicks and menu keys do not arrive"
-  },
-  {
-   "what": "smoke.sh edit and smoke.sh mixed",
-   "reason": "Both need the window in front"
+   "what": "smoke.sh mixed after its fix",
+   "reason": "It needs an idle Mac; the main session runs it"
   },
   {
    "what": "Screenshots of the sound levels rows",
-   "reason": "Only from failed runs on older code, so not given as evidence"
+   "reason": "From the main session's run; the builder did not look at them, so not evidence"
   },
   {
    "what": "How any film sounds",
@@ -437,75 +432,93 @@
    "whole_suite": false
   },
   {
+   "command": "app/scripts/smoke.sh levels",
+   "exit_code": 0,
+   "commit": "9854c68",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/smoke.sh edit",
+   "exit_code": 0,
+   "commit": "9854c68",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/smoke.sh mixed",
+   "exit_code": 1,
+   "commit": "9854c68",
+   "whole_suite": false
+  },
+  {
    "command": ".venv/bin/python -m unittest discover -s tests",
    "exit_code": 0,
-   "commit": "b8f16cd",
+   "commit": "f897248",
    "whole_suite": false
   },
   {
    "command": "swift test --package-path app",
    "exit_code": 0,
-   "commit": "b8f16cd",
+   "commit": "f897248",
    "whole_suite": false
   },
   {
    "command": "swift test --package-path app --filter FadeTests",
    "exit_code": 0,
-   "commit": "b8f16cd",
+   "commit": "f897248",
    "whole_suite": false
   },
   {
    "command": "swift test --package-path app --filter LevelTests",
    "exit_code": 0,
-   "commit": "b8f16cd",
+   "commit": "f897248",
    "whole_suite": false
   },
   {
    "command": "app/scripts/check-real.sh loudness",
    "exit_code": 0,
-   "commit": "b8f16cd",
+   "commit": "f897248",
    "whole_suite": false
   },
   {
    "command": "BRAW_CLIPS=/Volumes/Untitled/Recordings_261219 app/scripts/check-real.sh loudness",
    "exit_code": 0,
-   "commit": "b8f16cd",
+   "commit": "f897248",
    "whole_suite": false
   },
   {
    "command": "BRAW_CLIPS=/Volumes/Untitled/Recordings_261003 app/scripts/check-real.sh loudness",
    "exit_code": 0,
-   "commit": "b8f16cd",
+   "commit": "f897248",
    "whole_suite": false
   },
   {
    "command": "app/scripts/check-real.sh export",
    "exit_code": 0,
-   "commit": "b8f16cd",
+   "commit": "f897248",
    "whole_suite": false
   },
   {
    "command": "app/scripts/check-real.sh playback",
    "exit_code": 0,
-   "commit": "b8f16cd",
+   "commit": "f897248",
    "whole_suite": false
   },
   {
    "command": "app/scripts/check-real.sh mixed",
    "exit_code": 0,
-   "commit": "b8f16cd",
+   "commit": "f897248",
    "whole_suite": false
   },
   {
    "command": "app/scripts/smoke.sh",
    "exit_code": 0,
-   "commit": "b8f16cd",
+   "commit": "f897248",
    "whole_suite": false
   },
   {
    "command": "app/scripts/smoke.sh relink",
    "exit_code": 0,
-   "commit": "b8f16cd",
+   "commit": "f897248",
    "whole_suite": false
   }
  ],
@@ -603,7 +616,7 @@
   {
    "file": "app/Sources/EditorApp/SmokeMixed.swift",
    "module": "app",
-   "added": 2,
+   "added": 4,
    "removed": 0,
    "risk": "low",
    "risk_reason": "checks only"
@@ -903,6 +916,12 @@
    "commit": "1b9ca98"
   },
   {
+   "problem": "smoke.sh mixed failed every time at redo twice is fill again",
+   "cause": "In the check: it switched levels off after two undos, which takes the redo steps away",
+   "fix": "Switched off before the first undo",
+   "commit": "f897248"
+  },
+  {
    "problem": "The film of five real clips ended at -27.7 LUFS against -14, and the check said OK",
    "cause": "My decision to use no limiter let the sharpest peak hold the whole film down",
    "fix": "Look-ahead limiter as a gain curve over film time, as the Python tool does; the check fails past 0.5 LU",
@@ -930,25 +949,25 @@
    "problem": "Playback of the film of both sizes in turn drops 121 of 749 frames and holds one picture 4.9 s",
    "cause": "Not looked into; the code before this ticket (0c2babd) gives the same numbers",
    "fix": "Not fixed",
-   "commit": "b8f16cd"
+   "commit": "f897248"
   },
   {
    "problem": "check-real.sh loudness timed out once while exporting",
    "cause": "Load 227 at the start, 140 at the end; other runs exported the film in 39 to 63 s",
    "fix": "Run again at load 40: passed. No limit changed",
-   "commit": "b8f16cd"
+   "commit": "f897248"
   },
   {
    "problem": "A freshly built app twice failed at once with Cannot Open (-12847), once on the code before this ticket",
    "cause": "Not looked into; the next start worked both times",
    "fix": "None",
-   "commit": "b8f16cd"
+   "commit": "f897248"
   },
   {
    "problem": "Margin of the smoke.sh levels film is 0.09 LU (file -18.41, target -18) and iteration cannot widen it",
    "cause": "The loss is in the AAC encoder, after the gain calculation",
    "fix": "None",
-   "commit": "b8f16cd"
+   "commit": "f897248"
   },
   {
    "problem": "Claps in full-band noise measure -14.56 LUFS in the file, -14.02 before the encoder",
@@ -960,7 +979,7 @@
    "problem": "On Recordings_261207 the limiter takes up to 33.8 dB",
    "cause": "Scenes of -26 to -50 LUFS brought to -14; one scene has no sound at all",
    "fix": "None; whether it sounds acceptable is for a listener",
-   "commit": "b8f16cd"
+   "commit": "f897248"
   }
  ],
  "videos": [],
