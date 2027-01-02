@@ -37,6 +37,8 @@ final class Viewer {
     /// The looks a single clip is shown with.
     @ObservationIgnored private(set) var colour = FilmColour()
     @ObservationIgnored let player = AVPlayer()
+    /// Why the player pauses, waits or stalls, for the log and the playback check.
+    @ObservationIgnored private var record: PlayerRecord?
     /// The size of the picture area in pixels; the film is rendered no larger than this.
     @ObservationIgnored var viewSize: CGSize? {
         didSet {
@@ -60,6 +62,7 @@ final class Viewer {
 
     init() {
         player.actionAtItemEnd = .pause
+        record = PlayerRecord(player)
         player.addPeriodicTimeObserver(forInterval: CMTime(value: 1, timescale: 30), queue: .main) { [weak self] time in
             MainActor.assumeIsolated { self?.follow(time) }
         }
