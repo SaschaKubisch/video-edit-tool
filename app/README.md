@@ -345,7 +345,7 @@ An export in which nothing moves for 60 seconds (`exportStallLimit`) is ended: i
 and writer are cancelled, the partial file is removed, and the sheet says so and offers to
 start again. Anything that moves counts: a picture or sound buffer read or written, also while
 the sound is measured and while left-out frames are read again. A slow export that moves is
-never ended. The readers are cancelled from another thread, which Apple's header asks not to do
+never ended. Time during which the Mac sleeps does not count. The readers are cancelled from another thread, which Apple's header asks not to do
 while one reads; a test shows that a standing read does come back. Should it not, the export
 still ends for the window, and the thread that stands is left behind until the app quits.
 
@@ -362,7 +362,9 @@ While the film is meant to play and no new picture comes, the viewer goes on by 
 the place where it stands (`StallWatch` decides, `PlaybackKeeper` does it): after half a second
 when the player was paused, 3 s when it says it plays, 5 s when it says it waits. After three
 tries without getting on it stops, and the window says so. A pause by the user stays a pause,
-the keys that AVKit's own view takes (space, J, K, L, arrows) included. The end of the film, a
+the keys that AVKit's own view takes (space, J, K, L, arrows) included. A picture that stands, as in
+a screen recording while nothing moves, is not a stop: the composition gives a new picture for every
+frame of the film all the same. The end of the film, a
 seek and a film that is being opened start no recovery. The player view takes no system media
 keys: the app could not tell their pause from a fault. Each rate change (with the system's
 reason), wait and stall is logged (category `player`), as is each recovery. The cause of the
