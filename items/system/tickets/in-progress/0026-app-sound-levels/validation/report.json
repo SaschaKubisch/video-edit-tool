@@ -4,7 +4,7 @@
  "spec": "context/swift-app.md",
  "branch": "feat/0026-app-sound-levels",
  "started": "2027-01-01T23:06:55+07:00",
- "ended": "2027-01-02T06:58:02+07:00",
+ "ended": "2027-01-02T09:57:35+07:00",
  "ended_by": "window runs wait for an unlocked screen",
  "verdict": {
   "builder": "not_ready",
@@ -15,7 +15,7 @@
   ],
   "judge": null
  },
- "summary": "Cuts crossfade, the film fades and its loudness is evened, in viewer and export from one plan. Every check that needs no window passes. The window runs are still open.",
+ "summary": "Cuts crossfade, the film fades, each scene is levelled and the film is brought to -14 LUFS with a limiter, in viewer and export from one gain plan. Three real films measure -14.1 LUFS with true peaks of -1.1 to -1.3 dBTP in ffmpeg. The checks that need the window in front are still open.",
  "steps": [
   {
    "n": 1,
@@ -27,11 +27,11 @@
   },
   {
    "n": 3,
-   "summary": "Loudness and true peak after BS.1770, checked against ffmpeg"
+   "summary": "Loudness and true peak after BS.1770, checked against ffmpeg; 763 s recording measured in 2.2 s (release build, 53 MB largest footprint) and 3.3 s (debug)"
   },
   {
    "n": 4,
-   "summary": "One sound plan gives viewer tap and export the same gains"
+   "summary": "One sound plan and one limiter curve give viewer tap and export the same gains; tap work 0.6 ms per second of sound on two tracks, 1.2 ms over a 5 s crossfade (release)"
   },
   {
    "n": 5,
@@ -225,7 +225,7 @@
   },
   {
    "kind": "unit",
-   "name": "thePeakLimitHoldsAScenWithSharpSoundsBelowTheTarget",
+   "name": "sharpSoundsAreLimitedAndTheSceneReachesTheTarget",
    "proves": "step 4",
    "result": "pass",
    "evidence": null,
@@ -324,6 +324,60 @@
   },
   {
    "kind": "unit",
+   "name": "peakySoundReachesTheTargetUnderThePeakLimit",
+   "proves": "limiter, I2",
+   "result": "pass",
+   "evidence": null,
+   "bug_fix": true,
+   "proved_failing": true
+  },
+  {
+   "kind": "unit",
+   "name": "theViewerStartingInsideAReductionHearsWhatTheExportWrites",
+   "proves": "limiter, I2",
+   "result": "pass",
+   "evidence": null,
+   "bug_fix": false,
+   "proved_failing": false
+  },
+  {
+   "kind": "unit",
+   "name": "noSamplePassesTheCeilingAndTheCurveMovesSmoothly",
+   "proves": "limiter, I2",
+   "result": "pass",
+   "evidence": null,
+   "bug_fix": false,
+   "proved_failing": false
+  },
+  {
+   "kind": "unit",
+   "name": "aSceneThatNeedsNoReductionIsLeftAsItIs",
+   "proves": "limiter, I2",
+   "result": "pass",
+   "evidence": null,
+   "bug_fix": false,
+   "proved_failing": false
+  },
+  {
+   "kind": "unit",
+   "name": "theCurveNeverLiesAboveWhatABlockNeeds",
+   "proves": "limiter, I2",
+   "result": "pass",
+   "evidence": null,
+   "bug_fix": false,
+   "proved_failing": false
+  },
+  {
+   "kind": "unit",
+   "name": "noSoundTrackHoldsTwoFormats",
+   "proves": "bug fix: the player stopped with the tap on a track of two formats",
+   "result": "pass",
+   "evidence": null,
+   "bug_fix": true,
+   "proved_failing": true
+  },
+  {
+   "kind": "unit",
    "name": "aLongStretchIsReadAgainAFewFramesAtATime",
    "proves": "bug fix: bounded memory in the export",
    "result": "pass",
@@ -359,12 +413,16 @@
    "reason": "Nobody can listen during the build; only samples were measured"
   },
   {
-   "what": "check-real.sh mixed",
-   "reason": "No MIXED_CLIPS folder given; its film now has levels off"
+   "what": "Measuring a recording an hour long, for time and memory",
+   "reason": "The longest recording found on the drive is 763 s"
   },
   {
-   "what": "Measuring a recording an hour long, for time and memory",
-   "reason": "Longest real file measured in part; no measurement of a whole hour"
+   "what": "The exported file of the comparison with the Python tool",
+   "reason": "Compared before the encoder only; that export was refused"
+  },
+  {
+   "what": "smoke.sh levels with the limiter",
+   "reason": "Its film needs no reduction, so it would not exercise the limiter"
   },
   {
    "what": "Measured levels kept across app launches",
@@ -379,51 +437,75 @@
    "whole_suite": false
   },
   {
+   "command": ".venv/bin/python -m unittest discover -s tests",
+   "exit_code": 0,
+   "commit": "b8f16cd",
+   "whole_suite": false
+  },
+  {
    "command": "swift test --package-path app",
    "exit_code": 0,
-   "commit": "1b9ca98",
-   "whole_suite": false
-  },
-  {
-   "command": "app/scripts/check-real.sh loudness",
-   "exit_code": 0,
-   "commit": "1b9ca98",
-   "whole_suite": false
-  },
-  {
-   "command": "app/scripts/check-real.sh export",
-   "exit_code": 0,
-   "commit": "1b9ca98",
-   "whole_suite": false
-  },
-  {
-   "command": "app/scripts/smoke.sh",
-   "exit_code": 0,
-   "commit": "1b9ca98",
-   "whole_suite": false
-  },
-  {
-   "command": "app/scripts/smoke.sh relink",
-   "exit_code": 0,
-   "commit": "1b9ca98",
+   "commit": "b8f16cd",
    "whole_suite": false
   },
   {
    "command": "swift test --package-path app --filter FadeTests",
    "exit_code": 0,
-   "commit": "1b9ca98",
+   "commit": "b8f16cd",
    "whole_suite": false
   },
   {
    "command": "swift test --package-path app --filter LevelTests",
    "exit_code": 0,
-   "commit": "1b9ca98",
+   "commit": "b8f16cd",
    "whole_suite": false
   },
   {
-   "command": ".venv/bin/python -m unittest discover -s tests",
+   "command": "app/scripts/check-real.sh loudness",
    "exit_code": 0,
-   "commit": "1b9ca98",
+   "commit": "b8f16cd",
+   "whole_suite": false
+  },
+  {
+   "command": "BRAW_CLIPS=/Volumes/Untitled/Recordings_261219 app/scripts/check-real.sh loudness",
+   "exit_code": 0,
+   "commit": "b8f16cd",
+   "whole_suite": false
+  },
+  {
+   "command": "BRAW_CLIPS=/Volumes/Untitled/Recordings_261003 app/scripts/check-real.sh loudness",
+   "exit_code": 0,
+   "commit": "b8f16cd",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/check-real.sh export",
+   "exit_code": 0,
+   "commit": "b8f16cd",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/check-real.sh playback",
+   "exit_code": 0,
+   "commit": "b8f16cd",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/check-real.sh mixed",
+   "exit_code": 0,
+   "commit": "b8f16cd",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/smoke.sh",
+   "exit_code": 0,
+   "commit": "b8f16cd",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/smoke.sh relink",
+   "exit_code": 0,
+   "commit": "b8f16cd",
    "whole_suite": false
   }
  ],
@@ -433,7 +515,7 @@
   {
    "file": "app/DESIGN.md",
    "module": "docs",
-   "added": 20,
+   "added": 21,
    "removed": 0,
    "risk": "low",
    "risk_reason": "text"
@@ -441,7 +523,7 @@
   {
    "file": "app/README.md",
    "module": "docs",
-   "added": 50,
+   "added": 55,
    "removed": 4,
    "risk": "low",
    "risk_reason": "text"
@@ -481,7 +563,7 @@
   {
    "file": "app/Sources/EditorApp/LevelsViews.swift",
    "module": "app",
-   "added": 136,
+   "added": 139,
    "removed": 0,
    "risk": "medium",
    "risk_reason": "app and engine behaviour"
@@ -513,7 +595,7 @@
   {
    "file": "app/Sources/EditorApp/SmokeLoudness.swift",
    "module": "app",
-   "added": 69,
+   "added": 73,
    "removed": 0,
    "risk": "low",
    "risk_reason": "checks only"
@@ -535,9 +617,17 @@
    "risk_reason": "checks only"
   },
   {
+   "file": "app/Sources/EditorApp/SmokePlayback.swift",
+   "module": "app",
+   "added": 6,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "checks only"
+  },
+  {
    "file": "app/Sources/EditorApp/Viewer.swift",
    "module": "app",
-   "added": 47,
+   "added": 52,
    "removed": 1,
    "risk": "medium",
    "risk_reason": "app and engine behaviour"
@@ -553,7 +643,7 @@
   {
    "file": "app/Sources/Engine/Composition.swift",
    "module": "engine",
-   "added": 113,
+   "added": 119,
    "removed": 32,
    "risk": "high",
    "risk_reason": "decides what is heard, written or saved"
@@ -599,9 +689,17 @@
    "risk_reason": "app and engine behaviour"
   },
   {
+   "file": "app/Sources/Engine/Limiter.swift",
+   "module": "engine",
+   "added": 103,
+   "removed": 0,
+   "risk": "medium",
+   "risk_reason": "app and engine behaviour"
+  },
+  {
    "file": "app/Sources/Engine/Loudness.swift",
    "module": "engine",
-   "added": 157,
+   "added": 180,
    "removed": 0,
    "risk": "medium",
    "risk_reason": "app and engine behaviour"
@@ -609,7 +707,7 @@
   {
    "file": "app/Sources/Engine/Meter.swift",
    "module": "engine",
-   "added": 257,
+   "added": 274,
    "removed": 0,
    "risk": "high",
    "risk_reason": "decides what is heard, written or saved"
@@ -633,10 +731,18 @@
   {
    "file": "app/Sources/Engine/SoundPlan.swift",
    "module": "engine",
-   "added": 275,
+   "added": 269,
    "removed": 0,
    "risk": "high",
    "risk_reason": "decides what is heard, written or saved"
+  },
+  {
+   "file": "app/Sources/TestClips/TestClips.swift",
+   "module": "scripts",
+   "added": 6,
+   "removed": 4,
+   "risk": "medium",
+   "risk_reason": "app and engine behaviour"
   },
   {
    "file": "app/Sources/make-clips/LevelClips.swift",
@@ -657,7 +763,7 @@
   {
    "file": "app/Tests/EngineTests/ChannelCrossfadeTests.swift",
    "module": "tests",
-   "added": 109,
+   "added": 135,
    "removed": 0,
    "risk": "low",
    "risk_reason": "checks only"
@@ -697,7 +803,15 @@
   {
    "file": "app/Tests/EngineTests/LevelTests.swift",
    "module": "tests",
-   "added": 536,
+   "added": 542,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "checks only"
+  },
+  {
+   "file": "app/Tests/EngineTests/LimiterTests.swift",
+   "module": "tests",
+   "added": 193,
    "removed": 0,
    "risk": "low",
    "risk_reason": "checks only"
@@ -737,7 +851,7 @@
   {
    "file": "app/scripts/check-real.sh",
    "module": "scripts",
-   "added": 35,
+   "added": 37,
    "removed": 1,
    "risk": "low",
    "risk_reason": "checks only"
@@ -787,6 +901,66 @@
    "cause": "Scene start passed through a Double and time scale 96000",
    "fix": "Exact file times to the insertion",
    "commit": "1b9ca98"
+  },
+  {
+   "problem": "The film of five real clips ended at -27.7 LUFS against -14, and the check said OK",
+   "cause": "My decision to use no limiter let the sharpest peak hold the whole film down",
+   "fix": "Look-ahead limiter as a gain curve over film time, as the Python tool does; the check fails past 0.5 LU",
+   "commit": "0328471"
+  },
+  {
+   "problem": "Two tests asserted the replaced peak rule",
+   "cause": "They kept a scene quiet because of its peaks",
+   "fix": "Rewritten: a quiet scene stays under a loud one only by the 12 dB cap; sharp sounds are limited and the scene reaches the target",
+   "commit": "0328471"
+  },
+  {
+   "problem": "Two measurements of one file differed",
+   "cause": "The vector filter depends on the reader's buffer lengths",
+   "fix": "Filter whole 100 ms slices",
+   "commit": "b0565e9"
+  },
+  {
+   "problem": "The player stopped after a cut or a jump on a film of .braw and phone clips: time stood still at rate 1",
+   "cause": "The level tap on a composition track holding PCM and AAC; without the tap, or before this ticket, it did not happen",
+   "fix": "A sound track for each format; check-real.sh mixed then passed, and 5 of 5 playback repeats",
+   "commit": "b8f16cd"
+  },
+  {
+   "problem": "Playback of the film of both sizes in turn drops 121 of 749 frames and holds one picture 4.9 s",
+   "cause": "Not looked into; the code before this ticket (0c2babd) gives the same numbers",
+   "fix": "Not fixed",
+   "commit": "b8f16cd"
+  },
+  {
+   "problem": "check-real.sh loudness timed out once while exporting",
+   "cause": "Load 227 at the start, 140 at the end; other runs exported the film in 39 to 63 s",
+   "fix": "Run again at load 40: passed. No limit changed",
+   "commit": "b8f16cd"
+  },
+  {
+   "problem": "A freshly built app twice failed at once with Cannot Open (-12847), once on the code before this ticket",
+   "cause": "Not looked into; the next start worked both times",
+   "fix": "None",
+   "commit": "b8f16cd"
+  },
+  {
+   "problem": "Margin of the smoke.sh levels film is 0.09 LU (file -18.41, target -18) and iteration cannot widen it",
+   "cause": "The loss is in the AAC encoder, after the gain calculation",
+   "fix": "None",
+   "commit": "b8f16cd"
+  },
+  {
+   "problem": "Claps in full-band noise measure -14.56 LUFS in the file, -14.02 before the encoder",
+   "cause": "AAC drops highs of full-band noise",
+   "fix": "Documented in README; not asserted on the file",
+   "commit": "0328471"
+  },
+  {
+   "problem": "On Recordings_261207 the limiter takes up to 33.8 dB",
+   "cause": "Scenes of -26 to -50 LUFS brought to -14; one scene has no sound at all",
+   "fix": "None; whether it sounds acceptable is for a listener",
+   "commit": "b8f16cd"
   }
  ],
  "videos": [],
