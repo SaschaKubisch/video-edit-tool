@@ -138,5 +138,50 @@ struct ExportStallTests {
         guard case .cancelled = ended else { Issue.record("\(ended)"); return }
         #expect(try tree(out.url).isEmpty)
     }
+
+    /// 48 frames at 5 a second take several times the limit, and each one is progress.
+    @Test func aSlowExportThatMovesIsFinished() async throws {
+        let clips = try TemporaryFolder(), out = try TemporaryFolder()
+        let film = try await film(clips)
+        let target = out.url.appendingPathComponent("film.mp4")
+        let start = ContinuousClock.now
+
+        try await export(film, to: target, stallLimit: 3, leavingOut: { _, _ in
+            Thread.sleep(forTimeInterval: 0.2)
+            return false
+        })
+
+        #expect(ContinuousClock.now - start > .seconds(9))
+        #expect(try await Written(target).frames == 48)
+    }
+
+    /// A second read of left-out frames takes several times the limit, and moves.
+    @Test func aSlowSecondReadIsProgressToo() async throws {
+        let clips = try TemporaryFolder(), out = try TemporaryFolder()
+        let film = try await film(clips)
+        let target = out.url.appendingPathComponent("film.mp4")
+
+        try await export(film, to: target, stallLimit: 3, leavingOut: { frame, again in
+            if again { Thread.sleep(forTimeInterval: 0.2) }
+            return !again && (1..<31).contains(frame)
+        })
+
+        #expect(try await Written(target).frames == 48)
+    }
+
+    @Test func measuringTheSoundIsProgress() async throws {
+        let clips = try TemporaryFolder()
+        // A film on the timeline: its sound is brought to a loudness, so it is measured.
+        let film = try Film.adding(try await generated(clips, "a.mov", width: 160, height: 90, sound: [0.5]), to: nil)
+        let composed = try await composition(for: film)
+        let watch = ExportWatch()
+        try await Task.sleep(for: .seconds(3))
+
+        let meter = SoundMeter()
+        try await meter.measure(composed.sound, watch: watch, progress: nil)
+        #expect(await meter.slicesRead > 0)
+
+        #expect(watch.quiet < 2.9)
+    }
 }
 }
