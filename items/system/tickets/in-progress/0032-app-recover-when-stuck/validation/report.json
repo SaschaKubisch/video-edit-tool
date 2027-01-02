@@ -4,12 +4,12 @@
  "spec": "context/swift-app.md",
  "branch": "feat/0032-app-recover-when-stuck",
  "started": "2027-01-02T20:23:00+07:00",
- "ended": "2027-01-02T22:35:00+07:00",
- "ended_by": "every completion condition exits 0 on 8c61dac, playback and mixed on the second run",
+ "ended": "2027-01-02T23:15:00+07:00",
+ "ended_by": "review round done on 719c6e3; the real-clip and window checks on it are run by the main session",
  "verdict": {
   "builder": "not_ready",
   "reasons": [
-   "playback and mixed each failed once on 8c61dac, then passed",
+   "The real-clip checks have not run on 719c6e3; the main session runs them. On 8c61dac playback and mixed each failed once, then passed",
    "The cause of the playback stops is not known",
    "Media keys no longer reach the player view; nobody pressed one"
   ],
@@ -44,6 +44,14 @@
   {
    "n": 7,
    "summary": "All commands exit 0; two needed a second run"
+  },
+  {
+   "n": 8,
+   "summary": "Review: the export watchdog does not count sleep"
+  },
+  {
+   "n": 9,
+   "summary": "Review: a picture that stands starts no recovery; passed before any change"
   }
  ],
  "tests": [
@@ -201,9 +209,65 @@
    "proves": "invariant I1",
    "result": "pass",
    "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "theWatchingDoesNotCountSleep",
+   "proves": "step 8",
+   "result": "pass",
+   "evidence": null,
+   "bug_fix": true,
+   "proved_failing": true
+  },
+  {
+   "kind": "end to end",
+   "name": "theLimitIsCountedOnTheWatchsClock",
+   "proves": "step 8",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "end to end",
+   "name": "aStandingRecordingAloneIsNoStop",
+   "proves": "step 9",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "end to end",
+   "name": "aStandingRecordingOnATimelineIsNoStop",
+   "proves": "step 9",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "end to end",
+   "name": "aStandingRecordingBesideALookIsNoStop",
+   "proves": "step 9",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "end to end",
+   "name": "aClipOfOneStillPictureIsNoStop",
+   "proves": "step 9",
+   "result": "pass",
+   "evidence": null
   }
  ],
  "not_tested": [
+  {
+   "what": "check-real.sh playback, export and mixed on 719c6e3",
+   "reason": "left to the main session by its instruction"
+  },
+  {
+   "what": "A real sleep of the Mac during an export",
+   "reason": "the Mac was not put to sleep; an injected clock stood in"
+  },
+  {
+   "what": "A real screen recording that stands, in the app window",
+   "reason": "generated clips and the keeper without a window"
+  },
   {
    "what": "smoke.sh edit, mixed, levels",
    "reason": "left to the caller: they need an idle, unlocked Mac"
@@ -322,6 +386,54 @@
    "commit": "8c61dac",
    "whole_suite": false,
    "env": "BRAW_CLIPS=/Volumes/Untitled/Recordings_261219 MIXED_CLIPS=/Volumes/Untitled/Recordings_261212"
+  },
+  {
+   "command": "swift test --package-path app --filter PlaybackKeeperTests (new still-picture tests, nothing changed)",
+   "exit_code": 0,
+   "commit": "dac1df2",
+   "whole_suite": false
+  },
+  {
+   "command": "swift test --package-path app --filter PlaybackKeeperTests probe (control without composition)",
+   "exit_code": 1,
+   "commit": "dac1df2",
+   "whole_suite": false
+  },
+  {
+   "command": "swift test --package-path app --filter ExportStallTests (sleep test, old clock)",
+   "exit_code": 1,
+   "commit": "dac1df2",
+   "whole_suite": false
+  },
+  {
+   "command": "swift test --package-path app --filter ExportStallTests|PlaybackKeeperTests|StallWatchTests",
+   "exit_code": 0,
+   "commit": "dac1df2",
+   "whole_suite": false
+  },
+  {
+   "command": "swift test --package-path app",
+   "exit_code": 0,
+   "commit": "719c6e3",
+   "whole_suite": false
+  },
+  {
+   "command": "swift test --package-path app --filter SameFrameTests",
+   "exit_code": 0,
+   "commit": "719c6e3",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/smoke.sh",
+   "exit_code": 0,
+   "commit": "719c6e3",
+   "whole_suite": false
+  },
+  {
+   "command": ".venv/bin/python -m unittest discover -s tests",
+   "exit_code": 0,
+   "commit": "719c6e3",
+   "whole_suite": false
   }
  ],
  "screenshots": [
@@ -376,7 +488,7 @@
   {
    "file": "app/README.md",
    "module": "docs",
-   "added": 20,
+   "added": 22,
    "removed": 1,
    "risk": "low",
    "risk_reason": "no shipped code imports it"
@@ -440,7 +552,7 @@
   {
    "file": "app/Sources/Engine/ExportWatch.swift",
    "module": "engine",
-   "added": 129,
+   "added": 138,
    "removed": 0,
    "risk": "medium",
    "risk_reason": "every export goes through it"
@@ -464,7 +576,7 @@
   {
    "file": "app/Sources/Engine/PlaybackKeeper.swift",
    "module": "engine",
-   "added": 115,
+   "added": 118,
    "removed": 0,
    "risk": "medium",
    "risk_reason": "playback or export goes through it"
@@ -486,9 +598,17 @@
    "risk_reason": "playback or export goes through it"
   },
   {
+   "file": "app/Sources/TestClips/TestClips.swift",
+   "module": "app",
+   "added": 3,
+   "removed": 3,
+   "risk": "medium",
+   "risk_reason": "playback or export goes through it"
+  },
+  {
    "file": "app/Tests/EngineTests/ExportStallTests.swift",
    "module": "tests",
-   "added": 187,
+   "added": 218,
    "removed": 0,
    "risk": "low",
    "risk_reason": "no shipped code imports it"
@@ -496,7 +616,7 @@
   {
    "file": "app/Tests/EngineTests/PlaybackKeeperTests.swift",
    "module": "tests",
-   "added": 116,
+   "added": 195,
    "removed": 0,
    "risk": "low",
    "risk_reason": "no shipped code imports it"
@@ -550,6 +670,12 @@
    "cause": "Opening clips counted as no progress",
    "fix": "Each opened clip is progress",
    "commit": "a5dc14f"
+  },
+  {
+   "problem": "A Mac that slept would end a healthy export",
+   "cause": "ContinuousClock runs during sleep",
+   "fix": "The watchdog measures with SuspendingClock",
+   "commit": "cfa94a4"
   }
  ],
  "rounds": [],

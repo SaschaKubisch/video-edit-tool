@@ -38,3 +38,19 @@ done; the check stood while comparing it, after the phone clips and before the s
 Not sampled, cause not known. Rerun: OK in 11 minutes, load 31 to 35.
 
 Sample clip not opening (-11828/-12847): seen once, in ExportTests during step 5; passed on the next run.
+
+## Review round: a picture that stands (before any change, on dac1df2 with the new tests)
+A generated H.264 recording at 60 fps: 2 s moving, 14 s without a new source picture, 2 s moving.
+Alone (the viewer's preview), on a timeline, beside a log clip with a look (LookCompositor), and a
+24 fps H.264 clip of one identical picture for 14 s: all four played to the end, 0 recoveries.
+A probe (not committed) counted the looks, every 250 ms, that found a new picture: the longest wait
+for one was 0.26 to 0.27 s in all four. Control, the same recording played without any composition:
+longest wait 3.32 s, 3 recoveries, given up at 15.00 s. The app plays no film that way. The signal
+that tells a standing picture from a stall is the composition's new buffer for every film frame.
+
+## Review round: sleep
+The watchdog measured with ContinuousClock, which runs during sleep. It uses SuspendingClock now, the
+loop's sleep too. The Mac was not put to sleep. The test of the default clock failed before the change;
+the test with a clock that stands still passed once "now" could be injected, and passes after.
+CACurrentMediaTime converts mach_absolute_time (CABase.h), which does not run during sleep
+(mach_time.h: mach_continuous_time is "like mach_absolute_time, but advances during sleep").

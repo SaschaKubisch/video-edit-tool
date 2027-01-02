@@ -98,3 +98,71 @@ exit 0 2027-01-02 22:15:56 load 30.68 34.90 45.14
 Ran 1847 tests in 642.951s
 OK (skipped=69)
 
+== r2-still-before
+start 2027-01-02 22:35:32 free 11GB load 23.71 27.65 32.70 commit dac1df2 dirty 2 :: swift test --package-path app --filter PlaybackKeeperTests
+exit 0 2027-01-02 22:37:54 load 28.46 28.31 32.21
+player: recovery 1: the film stood at 1.02 s (paused); going on from there
+player: recovery 1: the film stood at 1.02 s (paused); going on from there
+✔ Test run with 9 tests in 2 suites passed after 118.061 seconds.
+
+== r2-probe
+start 2027-01-02 22:38:10 free 10GB load 29.51 28.54 32.23 commit dac1df2 dirty 3 :: swift test --package-path app --filter PlaybackKeeperTests/(aStanding|aClipOf|probe)
+exit 1 2027-01-02 22:40:06 load 32.56 29.99 32.31
+PROBE at 18.0: 71 looks with a new picture, longest wait 0.26 s, recoveries 0
+PROBE at 20.0: 79 looks with a new picture, longest wait 0.26 s, recoveries 0
+PROBE at 20.0: 79 looks with a new picture, longest wait 0.27 s, recoveries 0
+PROBE at 14.0: 55 looks with a new picture, longest wait 0.26 s, recoveries 0
+player: recovery 1: the film stood at 5.10 s (no new picture); going on from there
+player: recovery 2: the film stood at 8.40 s (no new picture); going on from there
+player: recovery 3: the film stood at 11.71 s (no new picture); going on from there
+player: gave up: the film stood at 15.00 s (no new picture) and did not go on
+✘ Test probeBareRecording() recorded an issue at PlaybackKeeperTests.swift:135:9: Expectation failed: ended && !gaveUp
+↳ ended true, gave up true, at 14.99877925
+✘ Test probeBareRecording() recorded an issue at PlaybackKeeperTests.swift:136:9: Expectation failed: film.keeper.recoveries == 0
+✘ Test probeBareRecording() recorded an issue at PlaybackKeeperTests.swift:137:9: Expectation failed: (film.item.duration.seconds - film.time) < 0.1
+PROBE at 14.99877925: 11 looks with a new picture, longest wait 3.32 s, recoveries 3
+✘ Test probeBareRecording() failed after 18.133 seconds with 3 issues.
+✘ Test run with 5 tests in 2 suites failed after 106.000 seconds with 3 issues.
+
+== r2-sleep-red
+start 2027-01-02 22:40:40 free 10GB load 33.15 30.39 32.38 commit dac1df2 dirty 4 :: swift test --package-path app --filter ExportStallTests
+exit 1 2027-01-02 22:41:47 load 31.19 30.59 32.31
+✘ Test theWatchingDoesNotCountSleep() recorded an issue at ExportStallTests.swift:189:9: Expectation failed: ExportWatch.Instant.self == SuspendingClock.Instant.self
+✘ Test theWatchingDoesNotCountSleep() failed after 0.003 seconds with 1 issue.
+✘ Test run with 9 tests in 2 suites failed after 54.981 seconds with 1 issue.
+
+== r2-sleep-green
+start 2027-01-02 22:41:53 free 10GB load 30.29 30.42 32.24 commit dac1df2 dirty 5 :: swift test --package-path app --filter ExportStallTests|PlaybackKeeperTests|StallWatchTests
+exit 0 2027-01-02 22:44:54 load 27.96 29.85 31.69
+player: recovery 1: the film stood at 1.01 s (paused); going on from there
+player: recovery 1: the film stood at 1.02 s (paused); going on from there
+✔ Test run with 28 tests in 4 suites passed after 172.825 seconds.
+
+== r2-swift-test
+start 2027-01-02 22:45:21 free 10GB load 26.52 29.36 31.45 commit 719c6e3 dirty 0 :: swift test --package-path app
+exit 0 2027-01-02 22:54:58 load 29.75 29.62 30.75
+player: recovery 1: the film stood at 1.02 s (paused); going on from there
+player: recovery 1: the film stood at 1.00 s (paused); going on from there
+✔ Test run with 256 tests in 33 suites passed after 573.646 seconds.
+
+== r2-same
+start 2027-01-02 22:56:52 free 10GB load 26.29 28.46 30.16 commit 719c6e3 dirty 0 :: swift test --package-path app --filter SameFrameTests
+exit 0 2027-01-02 22:57:07 load 27.81 28.71 30.22
+✔ Test run with 5 tests in 2 suites passed after 9.412 seconds.
+
+== r2-smoke
+start 2027-01-02 22:57:07 free 10GB load 27.81 28.71 30.22 commit 719c6e3 dirty 0 :: app/scripts/smoke.sh
+exit 0 2027-01-02 22:59:37 load 29.04 29.75 30.46
+player: recovery 1: the film stood at 0.29 s (paused); going on from there
+player: recovery 2: the film stood at 0.00 s (paused); going on from there
+player: recovery 3: the film stood at 0.02 s (paused); going on from there
+player: recovery 4: the film stood at 0.02 s (paused); going on from there
+player: gave up: the film stood at 0.02 s (paused) and did not go on
+smoke: OK, screenshots in /private/tmp/claude-501/s/877334287393/scratchpad/t32/r2-shots
+
+== r2-python
+start 2027-01-02 22:59:37 free 10GB load 29.04 29.75 30.46 commit 719c6e3 dirty 0 :: .venv/bin/python -m unittest discover -s tests
+exit 0 2027-01-02 23:11:24 load 123.51 88.19 57.75
+Ran 1847 tests in 703.327s
+OK (skipped=69)
+
