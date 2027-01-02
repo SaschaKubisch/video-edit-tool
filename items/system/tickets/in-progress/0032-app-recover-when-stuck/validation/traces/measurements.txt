@@ -54,3 +54,18 @@ loop's sleep too. The Mac was not put to sleep. The test of the default clock fa
 the test with a clock that stands still passed once "now" could be injected, and passes after.
 CACurrentMediaTime converts mach_absolute_time (CABase.h), which does not run during sleep
 (mach_time.h: mach_continuous_time is "like mach_absolute_time, but advances during sleep").
+
+## Review round: the export sheet listed folders on every redraw
+Probe (not committed) in one smoke run on 876fa6b: 346 body evaluations of the sheet, 308 of them
+for export progress (ExportModel.state), which list nothing. No continuous redraw. Every other
+evaluation ran the originals rule twice (refused for the button and for the status line), 52 listings,
+9.1 s in all on the main thread; after "Replace is offered" four listings of 1.0, 1.3, 1.6 and 1.4 s.
+The same as a test: 20 redraws asked the rule 40 times. It is asked once now.
+Still on the main thread: one listing per change of the name, folder, size, film or open folder,
+per end of an export, and one at Export.
+
+Times, states run = first check to "smoke: OK", without the build:
+                              Replace to recovery 1    states run       cancelled to done
+before, 876fa6b, three runs   14, 18, 16 s             101, 94, 92 s    15, 5, 6 s
+after, 7cb826a, three runs    6.5, 6.1, 6.0 s          81, 80, 84 s     5, 5, 4 s
+Before: whole-second stamps, from the main session's logs. Others loaded the Mac in all runs.

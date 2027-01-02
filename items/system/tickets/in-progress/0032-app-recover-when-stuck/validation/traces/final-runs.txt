@@ -166,3 +166,77 @@ exit 0 2027-01-02 23:11:24 load 123.51 88.19 57.75
 Ran 1847 tests in 703.327s
 OK (skipped=69)
 
+== r3-red
+start 2027-01-03 00:59:39 free 10GB load 29.73 30.37 31.38 commit 876fa6b dirty 3 :: swift test --package-path app --filter ExportSheetTests
+exit 1 2027-01-03 01:00:25 load 36.84 32.28 32.04
+✘ Test aChangeAsksAnew() recorded an issue at ExportSheetTests.swift:52:9: Expectation failed: sheet.asked == 2
+✘ Test aChangeAsksAnew() recorded an issue at ExportSheetTests.swift:58:9: Expectation failed: sheet.asked == 3
+✘ Test aChangeAsksAnew() recorded an issue at ExportSheetTests.swift:64:9: Expectation failed: sheet.asked == 4
+✘ Test aChangeAsksAnew() failed after 0.866 seconds with 3 issues.
+✘ Test manyRedrawsAskTheFoldersOnce() recorded an issue at ExportSheetTests.swift:43:9: Expectation failed: sheet.asked == 1
+✘ Test manyRedrawsAskTheFoldersOnce() failed after 4.101 seconds with 1 issue.
+✘ Test theEndOfAnExportAsksAnew() recorded an issue at ExportSheetTests.swift:74:9: Expectation failed: sheet.asked == before + 1
+✘ Test theEndOfAnExportAsksAnew() failed after 6.073 seconds with 1 issue.
+✘ Test run with 4 tests in 1 suite failed after 6.073 seconds with 5 issues.
+
+== r3-green
+start 2027-01-03 01:00:37 free 10GB load 34.91 32.09 31.97 commit 876fa6b dirty 3 :: swift test --package-path app --filter ExportSheetTests
+exit 0 2027-01-03 01:00:54 load 38.89 33.13 32.35
+✔ Test run with 4 tests in 1 suite passed after 1.666 seconds.
+
+== r3-mutation
+start 2027-01-03 01:00:59 free 10GB load 37.69 32.98 32.30 commit 876fa6b dirty 3 :: swift test --package-path app --filter ExportSheetTests
+exit 1 2027-01-03 01:01:07 load 35.21 32.60 32.17
+✘ Test originalsThatAppearAfterTheAnswerAreRefusedAtStart() recorded an issue at ExportSheetTests.swift:86:9: Expectation failed: !sheet.export.running && sheet.export.state == .ready
+✘ Test originalsThatAppearAfterTheAnswerAreRefusedAtStart() recorded an issue at ExportSheetTests.swift:87:9: Expectation failed: sheet.redraw()?.contains("holds original recordings") == true
+✘ Test originalsThatAppearAfterTheAnswerAreRefusedAtStart() failed after 0.789 seconds with 2 issues.
+✘ Test run with 4 tests in 1 suite failed after 1.672 seconds with 2 issues.
+
+== r3-swift-test
+start 2027-01-03 01:01:28 free 10GB load 35.43 32.82 32.26 commit 7cb826a dirty 0 :: swift test --package-path app
+exit 0 2027-01-03 01:11:12 load 30.53 33.22 33.53
+player: recovery 1: the film stood at 1.00 s (paused); going on from there
+player: recovery 1: the film stood at 1.00 s (paused); going on from there
+✔ Test run with 260 tests in 34 suites passed after 576.563 seconds.
+
+== r3-same
+start 2027-01-03 01:11:12 free 10GB load 30.53 33.22 33.53 commit 7cb826a dirty 0 :: swift test --package-path app --filter SameFrameTests
+exit 0 2027-01-03 01:11:26 load 32.79 33.58 33.65
+✔ Test run with 5 tests in 2 suites passed after 9.686 seconds.
+
+== r3-smoke1
+start 2027-01-03 01:11:26 free 10GB load 32.79 33.58 33.65 commit 7cb826a dirty 0 :: /private/tmp/claude-501/s/877334287393/scratchpad/t32/stamped.sh /private/tmp/claude-501/s/877334287393/scratchpad/t32/r3-shots1
+exit 0 2027-01-03 01:13:55 load 31.65 32.94 33.39
+01:13:17.320 player: recovery 1: the film stood at 0.28 s (paused); going on from there
+01:13:18.703 player: recovery 2: the film stood at 0.00 s (paused); going on from there
+01:13:21.864 player: recovery 3: the film stood at 0.00 s (paused); going on from there
+01:13:24.958 player: recovery 4: the film stood at 0.00 s (paused); going on from there
+01:13:28.096 player: gave up: the film stood at 0.00 s (paused) and did not go on
+01:13:55.538 smoke: OK, screenshots in /private/tmp/claude-501/s/877334287393/scratchpad/t32/r3-shots1
+
+== r3-smoke2
+start 2027-01-03 01:13:55 free 10GB load 31.65 32.94 33.39 commit 7cb826a dirty 0 :: /private/tmp/claude-501/s/877334287393/scratchpad/t32/stamped.sh /private/tmp/claude-501/s/877334287393/scratchpad/t32/r3-shots2
+exit 0 2027-01-03 01:16:22 load 30.56 32.67 33.25
+01:15:44.315 player: recovery 1: the film stood at 0.28 s (paused); going on from there
+01:15:45.764 player: recovery 2: the film stood at 0.00 s (paused); going on from there
+01:15:48.891 player: recovery 3: the film stood at 0.02 s (paused); going on from there
+01:15:52.034 player: recovery 4: the film stood at 0.03 s (paused); going on from there
+01:15:55.060 player: gave up: the film stood at 0.05 s (paused) and did not go on
+01:16:22.344 smoke: OK, screenshots in /private/tmp/claude-501/s/877334287393/scratchpad/t32/r3-shots2
+
+== r3-smoke3
+start 2027-01-03 01:16:22 free 10GB load 30.56 32.67 33.25 commit 7cb826a dirty 0 :: /private/tmp/claude-501/s/877334287393/scratchpad/t32/stamped.sh /private/tmp/claude-501/s/877334287393/scratchpad/t32/r3-shots3
+exit 0 2027-01-03 01:18:49 load 32.75 32.77 33.19
+01:18:11.522 player: recovery 1: the film stood at 0.28 s (paused); going on from there
+01:18:12.969 player: recovery 2: the film stood at 0.00 s (paused); going on from there
+01:18:16.134 player: recovery 3: the film stood at 0.00 s (paused); going on from there
+01:18:19.270 player: recovery 4: the film stood at 0.02 s (paused); going on from there
+01:18:22.350 player: gave up: the film stood at 0.03 s (paused) and did not go on
+01:18:49.671 smoke: OK, screenshots in /private/tmp/claude-501/s/877334287393/scratchpad/t32/r3-shots3
+
+== r3-python
+start 2027-01-03 01:18:49 free 10GB load 32.75 32.77 33.19 commit 7cb826a dirty 0 :: .venv/bin/python -m unittest discover -s tests
+exit 0 2027-01-03 01:28:56 load 26.56 29.66 31.18
+Ran 1847 tests in 603.264s
+OK (skipped=69)
+
