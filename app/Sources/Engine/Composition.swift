@@ -23,6 +23,15 @@ public struct FilmComposition: @unchecked Sendable {
     /// Puts other gains on an item of this composition, while it plays too.
     @MainActor public func apply(_ mix: SoundMix, to item: AVPlayerItem) { item.audioMix = audioMix(mix) }
 
+    /// Sets the item's picture to the size of `view`, unless the player is playing it: a player
+    /// that gets another size while it plays stops, prepares again and goes on, and the picture
+    /// stands for most of a second. The caller asks again once it has stopped.
+    @MainActor public func refit(_ item: AVPlayerItem, of player: AVPlayer, to view: CGSize?) {
+        guard player.rate == 0 else { return }
+        let fitted = videoComposition(fitting: view)
+        if item.videoComposition?.renderScale != fitted?.renderScale { item.videoComposition = fitted }
+    }
+
     public func videoComposition(fitting view: CGSize?) -> AVVideoComposition? {
         guard let videoComposition, let view, view.width > 0, view.height > 0 else { return videoComposition }
         let frame = videoComposition.renderSize
@@ -67,8 +76,12 @@ public func composition(for film: Film, looks: LookFiles = .installed) async thr
 func composition(for film: Film, looks: LookFiles = .installed, load: ClipLoader) async throws -> FilmComposition {
     guard !film.segments.isEmpty else { throw Failure("The film has no clips.") }
     let composition = AVMutableComposition()
-    guard let video = composition.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid)
-    else { throw Failure("Cannot add a video track.") }
+    /// One picture track for Blackmagic RAW and one for everything else. On one track for
+    /// both, an H.264 piece that began between two key frames, after a camera clip, stood still
+    /// in the viewer, and the export wrote the camera's last picture in its place.
+    var videos: [Bool: AVMutableCompositionTrack] = [:]
+    /// The track of each segment.
+    var pictured: [CMPersistentTrackID] = []
     /// What each segment sounds from, for the scenes below.
     var heard: [(asset: AVURLAsset?, source: SoundSource)?] = []
     /// Where each segment lies, how its picture goes into the frame, and whether the film's
@@ -98,7 +111,13 @@ func composition(for film: Film, looks: LookFiles = .installed, load: ClipLoader
         let at = film.rate.time(ofFrame: frames)
         let source = CMTimeRange(start: range.start + film.rate.time(ofFrame: segment.start),
                                  duration: film.rate.time(ofFrame: segment.count))
+        let braw = url.pathExtension.lowercased() == "braw"
+        guard let video = videos[braw] ?? composition.addMutableTrack(withMediaType: .video,
+                                                                      preferredTrackID: kCMPersistentTrackID_Invalid)
+        else { throw Failure("Cannot add a video track.") }
+        videos[braw] = video
         try video.insertTimeRange(source, of: picture, at: at)
+        pictured.append(video.trackID)
 
         // A scene takes its sound as one: what follows on in the same file needs nothing here.
         if continues(film, heard.count) {
@@ -132,10 +151,11 @@ func composition(for film: Film, looks: LookFiles = .installed, load: ClipLoader
         // step, which it may name rounded.
         let (shortest, average) = try await picture.load(.minFrameDuration, .nominalFrameRate)
         let own = segment.clip.rate
-        let uneven = url.pathExtension.lowercased() != "braw"
+        let uneven = !braw
             && (shortest != own.time(ofFrame: 1) || abs(Double(average) - own.perSecond) > own.perSecond * 0.0001)
         let outOfStep = own != film.rate || segment.clip.variable || uneven
-        needsFit = needsFit || size != frame || turned || outOfStep
+        // Without instructions only one of several picture tracks would be shown.
+        needsFit = needsFit || size != frame || turned || outOfStep || videos.count > 1
         // The picture is turned upright first and then put into the frame.
         let transform = clip.upright.transform.concatenating(framingTransform(size, in: film.size, segment.framing))
         fits.append((CMTimeRange(start: at, duration: source.duration), transform, turned, outOfStep))
@@ -151,16 +171,20 @@ func composition(for film: Film, looks: LookFiles = .installed, load: ClipLoader
         result.colorPrimaries = AVVideoColorPrimaries_ITU_R_709_2
         result.colorTransferFunction = AVVideoTransferFunction_ITU_R_709_2
         result.colorYCbCrMatrix = AVVideoYCbCrMatrix_ITU_R_709_2
-        result.instructions = zip(fits, graded).map { fit, cubes in
-            LookInstruction(fit.0, track: video.trackID, transform: fit.1, turned: fit.turned, cubes: cubes)
+        result.instructions = fits.indices.map { index in
+            let fit = fits[index]
+            return LookInstruction(fit.0, track: pictured[index], transform: fit.1, turned: fit.turned,
+                                   cubes: graded[index])
         }
         fitting = (result.copy() as! AVVideoComposition)
     } else if needsFit {
         let result = AVMutableVideoComposition()
         result.renderSize = CGSize(width: film.size.width, height: film.size.height)
         result.frameDuration = film.rate.time(ofFrame: 1)
-        result.instructions = fits.map { range, transform, _, outOfStep in
-            let layer = AVMutableVideoCompositionLayerInstruction(assetTrack: video)
+        result.instructions = zip(fits, pictured).map { fit, track in
+            let (range, transform, _, outOfStep) = fit
+            let layer = AVMutableVideoCompositionLayerInstruction()
+            layer.trackID = track
             layer.setTransform(transform, at: range.start)
             if outOfStep {
                 // A reader hands out no picture for a film frame that shows the same source

@@ -1,0 +1,146 @@
+Measurements of ticket 0031, 2 January 2027. Film: pieces of 125 frames at 25 fps.
+M = Pizza Cappriciosa.mov (H.264), B = A013_02191621_C001.braw; both from Recordings_261207.
+Base film: M 0, B 0, M 125, B 125, M 250, B 250. Key frames of M near the pieces: 0, 125, 246, 270.
+
+## Headless AVPlayer probe (no window)
+p-base             frames 749 dropped 117 [500-616] late 0 pollgap 16 load 30
+p-nosound          frames 748 dropped 138 [4-6, 125-132, 500-624, 626-627] late 4 pollgap 28 load 101
+v-nolook           frames 749 dropped 132 [125-130, 132, 500-624] late 1 pollgap 26 load 95
+v-movonly          frames 749 dropped 0 [] late 0 pollgap 19 load 83
+v-sync             frames 749 dropped 0 [] late 1 pollgap 24 load 89
+v-prores           frames 749 dropped 0 [] late 0 pollgap 20 load 85
+v-gen              frames 749 dropped 0 [] late 1 pollgap 26 load 96
+w-tracks           frames 749 dropped 1 [352] late 0 pollgap 49 load 29
+w-two              frames 249 dropped 79 [130, 132, 143, 147, 159, 167, 172, 175, 179-249] late 46 pollgap 9 load 30
+w-127              frames 499 dropped 125 [250-374] late 0 pollgap 21 load 33
+w-first250         frames 355 dropped 0 [] late 0 pollgap 17 load 30
+x-h-tall           frames 399 dropped 0 [] late 0 pollgap 13 load 28
+x-braw-genh        frames 424 dropped 325 [100-424] late 0 pollgap 22 load 28
+x-genh-braw-genh   frames 324 dropped 124 [200-323] late 0 pollgap 14 load 28
+y-sample1          frames 200 dropped 99 [102-200] late 0 pollgap 18 load 32
+y-sample8          frames 157 dropped 99 [59-157] late 0 pollgap 18 load 31
+y-braw1s           frames 150 dropped 100 [51-150] late 0 pollgap 14 load 29
+
+p-base, p-nosound: base film, with and without sound. v-nolook: no look. v-movonly: no B.
+v-sync: third M piece from key frame 270. v-prores: generated ProRes in place of B.
+v-gen: generated H.264 and ProRes only. w-tracks: base film, a picture track per file type (by hand).
+w-two: B 0, M 250. w-127: second M piece from 127. w-first250: M 250 first. x-h-tall: two generated
+H.264 files. x-braw-genh, x-genh-braw-genh: generated H.264 around B. y-*: generated H.264 around
+Blackmagic's sample clip or one frame of B. Runs before w-* are probes of the old engine.
+
+## Export of the base film
+Old engine, no look: "The reader left out frames 501 to 624"; exit 0; frame 500 wrong (mean difference 45.8).
+Old engine, film look: frames 500 to 624 hold a camera picture instead of M (seen in cut-out frames).
+New engine, no look: 750 of 750 frames match their source picture, largest mean difference 1.81.
+New engine, film look, against the old export (192x108 grey): frames differ over 2 levels at
+500 to 624 only (smallest difference there 39.4); largest difference elsewhere 0.39.
+
+## Playback check on 7fa5461 (old engine, old check), load 79 to 116
+smoke:        plain cuts both sizes in turn: started after 525 ms, 616 of 749 frames, 133 dropped, 0 late, worst 3 ms; screen 615 pictures, longest 5367 ms, 1 held too long; longest poll gap 4 ms, load 89.8 91.2 86.6
+smoke:        dropped [500-632] late [] cuts [125, 250, 375, 500, 625]
+smoke:        overlap both sizes in turn: started after 590 ms, 249 of 249 frames, 0 dropped, 0 late, worst 3 ms; screen 247 pictures, longest 52 ms, 0 held too long; longest poll gap 3 ms, load 78.9 88.4 85.8
+| plain cuts | both sizes in turn | 525 ms | 749 | 133 | 0 | 0 / 20 / 113 | 3 ms | 615 | 5367 ms | 1 | 89.8 91.2 86.6 |
+| 8 jumps while playing, the second after each | both sizes in turn | 833 ms (longest 1200) | 200 | 13 | 0 | - | 3 ms | - | - | - | 83.8 89.7 86.2 |
+| two clips overlapping | both sizes in turn | 590 ms | 249 | 0 | 0 | 0 / 0 / 0 | 3 ms | 247 | 52 ms | 0 | 78.9 88.4 85.8 |
+exit 0 2027-01-02 11:55:08 load 78.91 88.36 85.77
+
+## New test against the old engine (s4-red), then with the fix (s4-green)
+✘ Test anH264PieceFromBetweenItsKeyFramesPlaysAndExportsAfterACameraClip(graded:) recorded an issue with 1 argument graded → false at CodecChangeTests.swift:89:9: Expectation failed: arrived.count > 30
+✘ Test anH264PieceFromBetweenItsKeyFramesPlaysAndExportsAfterACameraClip(graded:) recorded an issue with 1 argument graded → false at CodecChangeTests.swift:95:9: Expectation failed: wrong.isEmpty
+✘ Test anH264PieceFromBetweenItsKeyFramesPlaysAndExportsAfterACameraClip(graded:) recorded an issue with 1 argument graded → true at CodecChangeTests.swift:95:9: Expectation failed: wrong.isEmpty
+✘ Test run with 1 test in 2 suites failed after 32.960 seconds with 3 issues.
+exit 1 2027-01-02 12:42:37 load 26.55 29.02 38.64
+✔ Test run with 1 test in 2 suites passed after 33.058 seconds.
+exit 0 2027-01-02 12:43:54 load 27.03 28.93 37.81
+
+## First full test run, 7fa5461, load 140
+Hung in an export (Pump.picture, copyNextSampleBuffer) for over 5 minutes; I stopped my own test process; exit 1.
+
+## After the narrower rule (a track for Blackmagic RAW, one for all others), 85464cd
+
+CodecChangeTests, first run (exit 1): the sample clip did not open, AVFoundation -11828, OSStatus -12847.
+Second run of the same code (exit 0):
+✔ Test run with 2 tests in 2 suites passed after 165.511 seconds.
+exit 0 2027-01-02 13:21:13 load 37.44 42.00 45.00
+Camera-clip test on the composition of 7fa5461 (one track), red:
+✘ Test anH264PieceFromBetweenItsKeyFramesPlaysAndExportsAfterACameraClip(graded:) recorded an issue with 1 argument graded → false at CodecChangeTests.swift:100:9: Expectation failed: arrived.count > 
+✘ Test anH264PieceFromBetweenItsKeyFramesPlaysAndExportsAfterACameraClip(graded:) recorded an issue with 1 argument graded → false at CodecChangeTests.swift:105:9: Expectation failed: wrong.isEmpty
+✘ Test anH264PieceFromBetweenItsKeyFramesPlaysAndExportsAfterACameraClip(graded:) recorded an issue with 1 argument graded → true at CodecChangeTests.swift:105:9: Expectation failed: wrong.isEmpty
+✘ Test run with 1 test in 2 suites failed after 45.744 seconds with 3 issues.
+exit 1 2027-01-02 13:22:23 load 32.42 39.52 43.83
+f-same:
+✔ Test run with 5 tests in 2 suites passed after 20.876 seconds.
+exit 0 2027-01-02 13:22:56 load 33.93 39.15 43.52
+f-play:
+✔ Test run with 7 tests in 2 suites passed after 10.645 seconds.
+exit 0 2027-01-02 13:23:09 load 34.84 39.18 43.48
+f-full: no test had failed; hung in an export (Export.swift:251, copyNextSampleBuffer) in
+MixedClipTests.everyFilmFrameShowsThePictureAndSoundOfItsTime, load 110 to 190; I stopped my own process, exit 1.
+The same hang happened in the first full run, on 7fa5461, before any change.
+Repeat and smoke.sh: refused, 2 GB free.
+
+## Final commit 26b626b (shorter generated clips)
+Camera-clip test on the composition of 7fa5461, red (a first try did not open the sample clip, -11828/-12847):
+✘ Test anH264PieceFromBetweenItsKeyFramesPlaysAndExportsAfterACameraClip(graded:) recorded an issue with 1 argument graded → false at CodecChangeTests.swift:102:9: Expectation failed: arrived.count > 
+✘ Test anH264PieceFromBetweenItsKeyFramesPlaysAndExportsAfterACameraClip(graded:) recorded an issue with 1 argument graded → false at CodecChangeTests.swift:107:9: Expectation failed: wrong.isEmpty
+✘ Test anH264PieceFromBetweenItsKeyFramesPlaysAndExportsAfterACameraClip(graded:) recorded an issue with 1 argument graded → true at CodecChangeTests.swift:107:9: Expectation failed: wrong.isEmpty
+✘ Test run with 1 test in 2 suites failed after 74.732 seconds with 3 issues.
+exit 1 2027-01-02 13:59:16 load 163.65 154.38 145.23
+g-codec:
+✔ Test run with 2 tests in 2 suites passed after 198.034 seconds.
+exit 0 2027-01-02 13:56:57 load 166.99 150.03 142.36
+g-full:
+✔ Test run with 226 tests in 29 suites passed after 1035.687 seconds.
+exit 0 2027-01-02 14:17:12 load 38.50 108.62 142.22
+g-same:
+✔ Test run with 5 tests in 2 suites passed after 12.201 seconds.
+exit 0 2027-01-02 14:19:58 load 31.91 75.42 122.47
+g-smoke (screen locked at the start):
+smoke: OK
+exit 0 2027-01-02 14:19:29 load 31.07 79.89 125.67
+g-python:
+Ran 1847 tests in 1079.976s
+OK (skipped=69)
+exit 0 2027-01-02 14:38:04 load 99.33 87.43 93.69
+
+## check-real.sh mixed, hold at film 17.3 to 17.9 s
+
+Unchanged a1d763f, 25 fps (BRAW 261219) and 29.97 fps (BRAW 261003), MIXED 261212: 4 of 4 passes failed,
+846, 795, 681, 731 ms. The same check without the export part (VE_ONLY_PLAY, my instrumented copy): 14 passes
+under load below 70 held at most 64 ms.
+
+Film that plays (25 fps): camera clip 0-5 s, screen recording 5-10, phone 10-15, camera clip 15-20, phone 20-25,
+screen 25-30. The hold lies inside the second camera clip, at no cut. The film's clock stood: item time
+17.350 to 17.415 s did not move for 0.34 to 0.94 s of host time. "0 late" cannot show that: lateness is
+measured on the item's clock.
+
+One change at a time, item time of the stand and its length:
+  no sound tap            17.35 s, 409 and 676 ms
+  no sound tracks         17.35 s, 496 and 339 ms
+  one picture track       17.35 s, 797 and 739 ms
+  no look composition     17.35 s, 814 ms (the viewer still set one when its size changed)
+
+System log at the stand: "playerfig_stopResetDisturbReprepareAndResumeWithTransaction called for reason:
+VideoCompositionPropertiesChanged". Call stack of the change: SizedPlayerView.layout, Viewer.viewSize,
+AVPlayerItem.videoComposition. The picture area went from 674x308 to 674x395 while playing.
+In the check the model still holds the exported film, which ends at frame 433 (17.32 s): past it no clip is
+under the playhead, the bars under the viewer go, and the area grows. In the app itself a bar's height can
+differ between clips or the window can be resized; that was not played by hand.
+
+Fix (05b25af): the viewer sets the picture size only while the player does not play.
+Test aPlayingItemKeepsItsPictureSizeUntilThePlayerStops: red without the guard (exit 1), green with it.
+
+After the fix, check-real.sh mixed:
+  load 220 (another program's browsers): pass 1 longest 55 ms; pass 2 121 dropped, 2651 ms; 29.97 run: export
+  timed out at load 140 to 200
+  load 25 to 40, screen locked: 25 fps 68 and 70 ms, 29.97 fps 66 and 66 ms, 0 dropped, both exit 0
+
+## Ticket commands on 05b25af (screen locked)
+check-real playback (five runs, 261207), export, mixed (both rates), smoke.sh, SameFrameTests, and
+swift test --package-path app (227 tests in 29 suites): all exit 0.
+Both sizes in turn, five runs: 749 of 749 frames each, longest 68 to 69 ms.
+
+## Seen, not explained
+In my traced runs playback stopped three times at load about 50, in different places: the player was paused
+(rate 0) by a rate call that did not come from the app's play button, and went on after pause and play.
+The Mac was in use. A key or media key reaching the window would do this; that is not shown.

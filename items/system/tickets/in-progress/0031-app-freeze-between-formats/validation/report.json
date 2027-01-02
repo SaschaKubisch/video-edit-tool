@@ -1,0 +1,394 @@
+{
+ "ticket": "0031-app-freeze-between-formats",
+ "title": "No freeze where camera clips and other files alternate",
+ "spec": "context/swift-app.md",
+ "branch": "feat/0031-app-freeze-between-formats",
+ "started": "2027-01-02T11:25:00+07:00",
+ "ended": "2027-01-02T18:57:00+07:00",
+ "ended_by": "every completion condition and the Python check exit 0 on 05b25af",
+ "verdict": {
+  "builder": "not_ready",
+  "reasons": [
+   "Every completion condition and the check exit 0 on 05b25af",
+   "Rules give not_ready: recorded runs on earlier commits exited 1",
+   "Screen locked on the final runs; nobody watched a film"
+  ],
+  "judge": null
+ },
+ "summary": "Two causes of standing pictures, both fixed. H.264 between key frames after Blackmagic RAW on one shared picture track froze and exported wrong. Setting a new picture size on a playing item held the picture 0.7 to 0.8 s.",
+ "steps": [
+  {
+   "n": 1,
+   "summary": "Playback recorded; full tests hung in an export at load over 110"
+  },
+  {
+   "n": 2,
+   "summary": "Check fails on the old engine: 327 of 749 missing (caller's run)"
+  },
+  {
+   "n": 3,
+   "summary": "Trigger known; the old export was wrong at frames 500 to 624"
+  },
+  {
+   "n": 4,
+   "summary": "A track for camera clips and one for the rest; tests red on the old, green on the new"
+  },
+  {
+   "n": 5,
+   "summary": "Five playback runs, 749 of 749 frames each"
+  },
+  {
+   "n": 6,
+   "summary": "Every completion condition exits 0"
+  }
+ ],
+ "tests": [
+  {
+   "kind": "unit",
+   "name": "aDroppedPictureAwayFromAStartOrACutAndOneThatStaysOverHalfASecondAreFaults",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "end to end",
+   "name": "anH264PieceFromBetweenItsKeyFramesPlaysAndExportsAfterACameraClip",
+   "proves": "step 4, invariant I2",
+   "result": "pass",
+   "evidence": null,
+   "bug_fix": true,
+   "proved_failing": true
+  },
+  {
+   "kind": "end to end",
+   "name": "h264HevcAndProResPiecesFromBetweenKeyFramesPlayAndExportOnTheirOneTrack",
+   "proves": "step 4, invariant I2",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "aPlayingItemKeepsItsPictureSizeUntilThePlayerStops",
+   "proves": "step 4",
+   "result": "pass",
+   "evidence": null,
+   "bug_fix": true,
+   "proved_failing": true
+  }
+ ],
+ "not_tested": [
+  {
+   "what": "Runs on the final commit with the screen unlocked",
+   "reason": "the screen was locked"
+  },
+  {
+   "what": "smoke.sh edit, mixed, levels",
+   "reason": "left to the caller: they need the window in front"
+  },
+  {
+   "what": "Resizing the window or crossing cuts by hand in the app; listening; watching a film",
+   "reason": "no person at the Mac for it"
+  },
+  {
+   "what": "Why playback was paused three times in traced runs",
+   "reason": "Mac in use; not reproduced with the trace on"
+  },
+  {
+   "what": "Playback and export under load above 90",
+   "reason": "they fail or hang there; a later ticket"
+  }
+ ],
+ "commands": [
+  {
+   "command": "swift test --package-path app",
+   "exit_code": 1,
+   "commit": "7fa5461",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/check-real.sh playback",
+   "exit_code": 0,
+   "commit": "7fa5461",
+   "whole_suite": false,
+   "env": "BRAW_CLIPS=/Volumes/Untitled/Recordings_261207"
+  },
+  {
+   "command": "swift test --package-path app --filter PlaybackTests",
+   "exit_code": 0,
+   "commit": "4125f3a",
+   "whole_suite": false
+  },
+  {
+   "command": "swift test --package-path app --filter CodecChangeTests",
+   "exit_code": 0,
+   "commit": "219bd5e",
+   "whole_suite": false
+  },
+  {
+   "command": "swift build --package-path app --build-tests",
+   "exit_code": 0,
+   "commit": "219bd5e",
+   "whole_suite": false
+  },
+  {
+   "command": "swift test --package-path app --filter CodecChangeTests",
+   "exit_code": 0,
+   "commit": "85464cd",
+   "whole_suite": false
+  },
+  {
+   "command": "swift test --package-path app --filter SameFrameTests",
+   "exit_code": 0,
+   "commit": "85464cd",
+   "whole_suite": false
+  },
+  {
+   "command": "swift test --package-path app --filter PlaybackTests",
+   "exit_code": 0,
+   "commit": "85464cd",
+   "whole_suite": false
+  },
+  {
+   "command": "swift test --package-path app",
+   "exit_code": 1,
+   "commit": "85464cd",
+   "whole_suite": false
+  },
+  {
+   "command": ".venv/bin/python -m unittest discover -s tests",
+   "exit_code": 0,
+   "commit": "26b626b",
+   "whole_suite": false
+  },
+  {
+   "command": "swift test --package-path app --filter CodecChangeTests",
+   "exit_code": 0,
+   "commit": "26b626b",
+   "whole_suite": false
+  },
+  {
+   "command": "swift test --package-path app",
+   "exit_code": 0,
+   "commit": "26b626b",
+   "whole_suite": false
+  },
+  {
+   "command": "swift test --package-path app --filter SameFrameTests",
+   "exit_code": 0,
+   "commit": "26b626b",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/smoke.sh",
+   "exit_code": 0,
+   "commit": "26b626b",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/check-real.sh mixed",
+   "exit_code": 1,
+   "commit": "a1d763f",
+   "whole_suite": false,
+   "env": "BRAW_CLIPS=/Volumes/Untitled/Recordings_261219 MIXED_CLIPS=/Volumes/Untitled/Recordings_261212"
+  },
+  {
+   "command": "swift test --package-path app --filter aPlayingItemKeepsItsPictureSize",
+   "exit_code": 0,
+   "commit": "05b25af",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/check-real.sh playback",
+   "exit_code": 0,
+   "commit": "05b25af",
+   "whole_suite": false,
+   "env": "BRAW_CLIPS=/Volumes/Untitled/Recordings_261207"
+  },
+  {
+   "command": "app/scripts/check-real.sh export",
+   "exit_code": 0,
+   "commit": "05b25af",
+   "whole_suite": false,
+   "env": "BRAW_CLIPS=/Volumes/Untitled/Recordings_261207"
+  },
+  {
+   "command": "app/scripts/check-real.sh mixed",
+   "exit_code": 0,
+   "commit": "05b25af",
+   "whole_suite": false,
+   "env": "BRAW_CLIPS=/Volumes/Untitled/Recordings_261219 MIXED_CLIPS=/Volumes/Untitled/Recordings_261212"
+  },
+  {
+   "command": "app/scripts/check-real.sh mixed",
+   "exit_code": 0,
+   "commit": "05b25af",
+   "whole_suite": false,
+   "env": "BRAW_CLIPS=/Volumes/Untitled/Recordings_261003 MIXED_CLIPS=/Volumes/Untitled/Recordings_261212"
+  },
+  {
+   "command": "swift test --package-path app --filter SameFrameTests",
+   "exit_code": 0,
+   "commit": "05b25af",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/smoke.sh",
+   "exit_code": 0,
+   "commit": "05b25af",
+   "whole_suite": false
+  },
+  {
+   "command": "swift test --package-path app",
+   "exit_code": 0,
+   "commit": "05b25af",
+   "whole_suite": false
+  },
+  {
+   "command": ".venv/bin/python -m unittest discover -s tests",
+   "exit_code": 0,
+   "commit": "05b25af",
+   "whole_suite": false
+  }
+ ],
+ "screenshots": [
+  {
+   "file": "walkthrough-15-timeline",
+   "claim": "A ProRes and an H.264 clip on the timeline",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-16-film-playhead",
+   "claim": "The film in the viewer at the playhead, in the H.264 clip",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-17-film-playing",
+   "claim": "The film playing after the cut",
+   "sizes": [
+    "1280x800"
+   ]
+  }
+ ],
+ "journeys": [
+  {
+   "role": "owner",
+   "steps": [
+    {
+     "n": 1,
+     "caption": "Two clips go on the timeline",
+     "screenshot": "walkthrough-15-timeline",
+     "before": null
+    },
+    {
+     "n": 2,
+     "caption": "The playhead moves into the second clip",
+     "screenshot": "walkthrough-16-film-playhead",
+     "before": null
+    },
+    {
+     "n": 3,
+     "caption": "The film plays on after the cut",
+     "screenshot": "walkthrough-17-film-playing",
+     "before": null
+    }
+   ]
+  }
+ ],
+ "changes": [
+  {
+   "file": "app/README.md",
+   "module": "docs",
+   "added": 15,
+   "removed": 3,
+   "risk": "low",
+   "risk_reason": "no shipped code imports it"
+  },
+  {
+   "file": "app/Sources/EditorApp/Viewer.swift",
+   "module": "viewer",
+   "added": 9,
+   "removed": 2,
+   "risk": "medium",
+   "risk_reason": "the picture keeps its size while playing"
+  },
+  {
+   "file": "app/Sources/EditorApp/SmokePlayback.swift",
+   "module": "window check",
+   "added": 35,
+   "removed": 6,
+   "risk": "low",
+   "risk_reason": "no shipped code imports it"
+  },
+  {
+   "file": "app/Sources/Engine/Composition.swift",
+   "module": "engine",
+   "added": 32,
+   "removed": 8,
+   "risk": "medium",
+   "risk_reason": "viewer and export both build from it"
+  },
+  {
+   "file": "app/Sources/Engine/PlaybackMeter.swift",
+   "module": "engine",
+   "added": 39,
+   "removed": 0,
+   "risk": "medium",
+   "risk_reason": "viewer and export both build from it"
+  },
+  {
+   "file": "app/Sources/TestClips/TestClips.swift",
+   "module": "test clips",
+   "added": 3,
+   "removed": 3,
+   "risk": "low",
+   "risk_reason": "no shipped code imports it"
+  },
+  {
+   "file": "app/Tests/EngineTests/CodecChangeTests.swift",
+   "module": "tests",
+   "added": 156,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "no shipped code imports it"
+  },
+  {
+   "file": "app/Tests/EngineTests/PlaybackTests.swift",
+   "module": "tests",
+   "added": 46,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "no shipped code imports it"
+  }
+ ],
+ "problems": [
+  {
+   "problem": "Third .mov piece froze for 5 s",
+   "cause": "H.264 piece from between key frames after Blackmagic RAW on one track",
+   "fix": "A track for camera clips, one for the rest",
+   "commit": "85464cd"
+  },
+  {
+   "problem": "Export wrote a camera picture for that whole piece and reported success",
+   "cause": "Same track layout",
+   "fix": "A track for camera clips, one for the rest",
+   "commit": "85464cd"
+  },
+  {
+   "problem": "Playback check passed while the picture stood",
+   "cause": "It only asked that pictures arrived",
+   "fix": "Fails on drops away from starts and cuts, and holds over 0.5 s",
+   "commit": "4125f3a"
+  },
+  {
+   "problem": "The picture stood 0.7 to 0.8 s in the middle of a clip",
+   "cause": "A new picture size was set on the playing item when a bar under the viewer changed",
+   "fix": "Fit the size once playing has stopped",
+   "commit": "05b25af"
+  }
+ ],
+ "rounds": []
+}

@@ -270,6 +270,12 @@ One cube against the two steps done one after the other, in levels of 255
 The large differences are in input colours no surface gives: they come out of the gamut matrix
 as negative light, which the curve and ARRI's LUT clip, and no cube follows that kink.
 
+**Picture tracks.** The composition has one picture track for Blackmagic RAW clips and one for
+all others (`Composition.swift`). On one track for both, an H.264 piece that began between two
+key frames, after a camera clip, stood still in the viewer, and the export wrote the camera's
+last picture in its place, without an error (ticket 0031). H.264, HEVC and ProRes share a track
+and play and export right from between key frames (`CodecChangeTests`).
+
 **Viewer and export** draw a film with a look through one compositor (`LookCompositor.swift`):
 the decoded code values go into the LUT as they are, and the result is tagged Rec.709. A film
 without a log clip is built as before.
@@ -340,15 +346,21 @@ is the film's size, so the viewer shows the film in it too.
 
 ## Playback
 
-The viewer plays the composition of the film, rendered no larger than the picture area.
+The viewer plays the composition of the film, rendered no larger than the picture area. While the film plays, the picture keeps its size, and it takes the new one when playing stops: a
+player that gets another size while it plays stood for about 0.8 s (ticket 0031). The area changes
+when a bar under the viewer does, not only with the window.
 
 `check-real.sh playback` plays films of cuts, two clips on top of each other (a composition
 built only for the measurement, both clips decoded for every frame) and jumps while playing. It
 counts the frames the player hands out, and compares that with the changes of the picture on
 the screen. A frame is dropped when it never arrives, late when it arrives more than half a
 frame's duration after it was due. Start-up (from pressing play to the first moving frame) is
-counted apart. The report is written to `app/.build/playback-report.md`. The command exits 0
-when it could measure; dropped frames do not fail it.
+counted apart. The report is written to `app/.build/playback-report.md`. The command fails when
+a picture is dropped after the first second of a stretch and more than half a second after a
+cut, or when one stays on the screen for more than half a second while the film plays (also
+when that is because the pictures after it never came). A busy Mac can drop pictures and fail
+it; run it again at a lower load before reading anything into that. `check-real.sh mixed`
+judges its playback the same way.
 
 ### Measured on 29 December 2026
 

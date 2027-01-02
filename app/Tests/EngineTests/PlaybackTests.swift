@@ -115,6 +115,28 @@ struct PlaybackTests {
         #expect(abs(result.worstDelayMs - 70) < 0.001)
     }
 
+    @Test func aDroppedPictureAwayFromAStartOrACutAndOneThatStaysOverHalfASecondAreFaults() {
+        let rate = FrameRate(25, 1), cuts = [125, 250]
+        func faults(_ dropped: [Int], hold: Double = 60) -> [String] {
+            playbackFaults(dropped: dropped, from: 0, cuts: cuts, rate: rate, longestHoldMs: hold)
+        }
+
+        // The first second and half a second after a cut may lose a picture.
+        #expect(faults([]).isEmpty)
+        #expect(faults([1, 24, 125, 136, 251]).isEmpty)
+        #expect(faults([25]).count == 1)
+        #expect(faults([124]).count == 1)
+        #expect(faults([137]).count == 1)
+        // A picture may stand for half a second, not longer: on the screen, or because 12 in a
+        // row never came (13 frames of 40 ms).
+        #expect(faults([], hold: 500).isEmpty)
+        #expect(faults([], hold: 501).count == 1)
+        #expect(faults(Array(125..<136)).isEmpty)
+        #expect(faults(Array(125..<137)).count == 1)
+        // The stall that was seen: at a cut, and far too long.
+        #expect(faults(Array(250..<371), hold: 4900).count == 3)
+    }
+
     @MainActor @Test func theMeterSeesTheFramesOfAPlayingFilm() async throws {
         let folder = try TemporaryFolder()
         let url = folder.url.appendingPathComponent("a.mov")
@@ -137,6 +159,30 @@ struct PlaybackTests {
         let result = PlaybackTally(measured.arrivals, from: 1, through: 47, rate: film.rate)
         #expect(result.shown > 30, "\(result.shown) of \(result.expected)")
         #expect(measured.longestPollGapMs > 0)
+    }
+
+    /// A player that gets another picture size while it plays stops and prepares again, and the
+    /// picture stands for most of a second. The viewer's size changes whenever a bar under it does.
+    @MainActor @Test func aPlayingItemKeepsItsPictureSizeUntilThePlayerStops() async throws {
+        let folder = try TemporaryFolder()
+        let url = folder.url.appendingPathComponent("wide.mov")
+        try await TestClips.write(to: url, frames: 48, width: 640, height: 240, fps: 24)
+        let wide = try await openClip(url)
+        var film = Film(rate: wide.rate)
+        try film.apply(.setSize(FrameSize(width: 320, height: 180)))
+        try film.apply(.append(wide, start: 0, count: 48))
+        let composed = try await composition(for: film)
+        let item = composed.playerItem(fitting: CGSize(width: 160, height: 90))
+        let player = AVPlayer(playerItem: item)
+        player.isMuted = true
+        #expect(item.videoComposition?.renderScale == 0.5)
+
+        player.play()
+        composed.refit(item, of: player, to: CGSize(width: 240, height: 135))
+        #expect(item.videoComposition?.renderScale == 0.5, "the size changed while the player played")
+        player.pause()
+        composed.refit(item, of: player, to: CGSize(width: 240, height: 135))
+        #expect(item.videoComposition?.renderScale == 0.75)
     }
 
     @Test func twoOverlappingClipsAreBothInThePicture() async throws {

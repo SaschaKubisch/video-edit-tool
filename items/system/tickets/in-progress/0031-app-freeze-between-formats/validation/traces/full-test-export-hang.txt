@@ -1,0 +1,15 @@
+    435 Thread_332219540   DispatchQueue_100291: export  (serial)
+    + 435 start_wqthread  (in libsystem_pthread.dylib) + 8  [0x188e9ec10]
+    +   435 _pthread_wqthread  (in libsystem_pthread.dylib) + 292  [0x188e9fec0]
+    +     435 _dispatch_workloop_worker_thread  (in libdispatch.dylib) + 720  [0x188cfa734]
+    +       435 _dispatch_root_queue_drain_deferred_wlh  (in libdispatch.dylib) + 284  [0x188cfae34]
+    +         435 _dispatch_lane_invoke  (in libdispatch.dylib) + 392  [0x188cf0b2c]
+    +           435 _dispatch_lane_serial_drain  (in libdispatch.dylib) + 740  [0x188cf0030]
+    +             435 _dispatch_client_callout  (in libdispatch.dylib) + 16  [0x188d014b0]
+    +               435 _dispatch_call_block_and_release  (in libdispatch.dylib) + 32  [0x188ce7a28]
+    +                 435 thunk for @escaping @callee_guaranteed @Sendable () -> ()  (in EngineTests) + 48  [0x10995da18]  /<compiler-generated>:0
+    +                   435 closure #1 in closure #1 in closure #1 in Pump.run()  (in EngineTests) + 124  [0x10995cac8]  Export.swift:224
+    +                     435 Result<>.init(catching:)  (in EngineTests) + 268  [0x10995d818]  /<compiler-generated>:0
+    +                       435 partial apply for closure #1 in closure #1 in closure #1 in closure #1 in Pump.run()  (in EngineTests) + 32  [0x109965c58]  /<compiler-generated>:0
+    +                         435 closure #1 in closure #1 in closure #1 in closure #1 in Pump.run()  (in EngineTests) + 48  [0x10995cb3c]  Export.swift:226
+    +                           435 Pump.move()  (in EngineTests) + 928  [0x10995d03c]  Export.swift:291

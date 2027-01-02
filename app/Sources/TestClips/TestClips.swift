@@ -23,7 +23,7 @@ public enum TestClips {
     /// the width on each side, so that a test can see whether the sides were cropped.
     public static let edge = SIMD3(220, 220, 40)
 
-    /// ProRes 422 in a .mov, H.264 in a .mp4, Rec.709 tags. `sound` gives one loudness
+    /// ProRes 422 in a .mov, H.264 in a .mp4, or `codec`, with Rec.709 tags. `sound` gives one loudness
     /// (0 to 1) per channel: each channel holds a tone of 480 Hz at 48 kHz, linear PCM.
     /// With `moving`, a white bar also moves across, so that no two frames look alike.
     /// `track` gives the samples of one channel at 48 kHz instead of the tones.
@@ -41,7 +41,7 @@ public enum TestClips {
                              metadata: [String: String] = [:], tagged: Bool = true,
                              frameDuration: CMTime? = nil, times: [CMTime]? = nil, end: CMTime? = nil,
                              numbered: Bool = false, turn: CGAffineTransform? = nil, trackChannels: Int = 1,
-                             marked: Bool = false) async throws {
+                             marked: Bool = false, codec: AVVideoCodecType? = nil) async throws {
         let step = frameDuration ?? CMTime(value: 1, timescale: Int32(fps))
         let frames = times?.count ?? frames
         func time(_ frame: Int) -> CMTime {
@@ -52,7 +52,7 @@ public enum TestClips {
         let mp4 = url.pathExtension.lowercased() == "mp4"
         let writer = try AVAssetWriter(outputURL: url, fileType: mp4 ? .mp4 : .mov)
         var settings: [String: Any] = [
-            AVVideoCodecKey: mp4 ? AVVideoCodecType.h264 : AVVideoCodecType.proRes422,
+            AVVideoCodecKey: codec ?? (mp4 ? .h264 : .proRes422),
             AVVideoWidthKey: width,
             AVVideoHeightKey: height,
         ]
