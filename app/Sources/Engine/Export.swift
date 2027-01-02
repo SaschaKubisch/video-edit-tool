@@ -21,11 +21,12 @@ public func export(
     _ film: Film, to target: URL, protecting protected: [URL] = [], replace: Bool = false,
     partial: URL? = nil, progress: (@Sendable (Double) -> Void)? = nil,
     freeSpace: (URL) -> Int64 = { Engine.freeSpace(at: $0) }, looks: LookFiles = .installed,
-    meter: SoundMeter = .shared, measuring: (@Sendable (Double) -> Void)? = nil
+    meter: SoundMeter = .shared, measuring: (@Sendable (Double) -> Void)? = nil,
+    stallLimit: Double = exportStallLimit
 ) async throws {
     try await export(film, to: target, protecting: protected, replace: replace, partial: partial,
                      progress: progress, freeSpace: freeSpace, looks: looks, meter: meter, measuring: measuring,
-                     leavingOut: { _, _ in false })
+                     stallLimit: stallLimit, leavingOut: { _, _ in false })
 }
 
 /// Which samples of the picture to leave out, by frame and by whether it is the second read.

@@ -154,7 +154,8 @@ for name in 01-start 02-folder-error 03-empty-folder 04-reading 05-clips 06-open
     13-extension-missing 14-file-dropped 15-timeline 16-film-playhead 17-film-playing 18-other-rate \
     19-export-button 20-export-refused 21-export-ready 22-exporting 23-export-cancelled 24-export-done \
     25-export-replace 26-sound-matched 27-sound-failed 28-sound-none 29-sound-corrected \
-    30-sound-matched-again 37-sound-saved 38-recording-missing 39-sound-uncertain 40-sound-confirmed; do
+    30-sound-matched-again 37-sound-saved 38-recording-missing 39-sound-uncertain 40-sound-confirmed \
+    90-playing-on-by-itself 91-playback-stopped 92-export-no-progress; do
     [ -s "$shots/walkthrough-$name-1280x800.png" ] || { echo "smoke: FAILED, no screenshot $name"; exit 1; }
 done
 for shot in "$shots"/*.png; do sips -z 800 1280 "$shot" >/dev/null; done

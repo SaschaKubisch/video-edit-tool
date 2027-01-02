@@ -28,6 +28,8 @@ final class ExportModel: Identifiable {
     /// Another meter and a hold, for the smoke run's look at the measuring state.
     @ObservationIgnored var meter = SoundMeter.shared
     @ObservationIgnored var atMeasuring: (@Sendable (Double) -> Void)?
+    /// Shorter for the smoke run's look at an export that stands still.
+    @ObservationIgnored var stallLimit = exportStallLimit
 
     init(model: AppModel) {
         self.model = model
@@ -109,7 +111,7 @@ final class ExportModel: Identifiable {
         let partial = partialFile(for: target)
         self.partial = partial
         state = .running(0)
-        let atProgress = atProgress, atMeasuring = atMeasuring, meter = meter
+        let atProgress = atProgress, atMeasuring = atMeasuring, meter = meter, stallLimit = stallLimit
         let (states, report) = AsyncStream.makeStream(of: ExportState.self, bufferingPolicy: .bufferingNewest(1))
         task = Task {
             let showing = Task {
@@ -125,7 +127,7 @@ final class ExportModel: Identifiable {
                 }, meter: meter, measuring: {
                     report.yield(.measuring($0))
                     atMeasuring?($0)
-                })
+                }, stallLimit: stallLimit)
                 let bytes = try target.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
                 result = .done(target, seconds: (ContinuousClock.now - start) / .seconds(1), bytes: bytes)
             } catch is CancellationError {
