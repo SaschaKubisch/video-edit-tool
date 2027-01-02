@@ -183,5 +183,36 @@ struct ExportStallTests {
 
         #expect(watch.quiet < 2.9)
     }
+
+    /// A lid closed over a healthy export is not an export that stands.
+    @Test func theWatchingDoesNotCountSleep() {
+        #expect(ExportWatch.Instant.self == SuspendingClock.Instant.self)
+    }
+
+    /// The limit is counted on the watch's clock and on no other: while it stands, as it does
+    /// while the Mac sleeps, nothing is ended however long that takes.
+    @Test func theLimitIsCountedOnTheWatchsClock() async throws {
+        let start = ExportWatch().now()
+        let passed = OSAllocatedUnfairLock(initialState: Duration.zero)
+        let watch = ExportWatch(now: { start.advanced(by: passed.withLock { $0 }) })
+
+        let answer = try await watched(watch, limit: 1) {
+            try await Task.sleep(for: .seconds(3))
+            return 7
+        }
+        #expect(answer == 7)
+
+        let advancing = Task {
+            try await Task.sleep(for: .seconds(1))
+            passed.withLock { $0 = .seconds(2) }
+        }
+        do {
+            try await watched(watch, limit: 1) { try await Task.sleep(for: .seconds(30)) }
+            Issue.record("not ended")
+        } catch {
+            #expect(describe(error).contains("no progress"), "\(describe(error))")
+        }
+        try await advancing.value
+    }
 }
 }

@@ -10,16 +10,25 @@ private let grace = 5.0
 /// What the watching of one export knows: when something last moved, the readers to cancel,
 /// and what to do when the work does not come back.
 final class ExportWatch: @unchecked Sendable {
+    typealias Instant = SuspendingClock.Instant
+    /// The time all of the watching measures by. It stands still while the Mac sleeps, so
+    /// that a lid closed over a healthy export does not count as standing.
+    let now: @Sendable () -> Instant
     private struct Held { weak var reader: AVAssetReader? }
     private let lock = NSLock()
-    private var last = ContinuousClock.now
+    private var last: Instant
     private var readers: [Held] = []
     private var abandonments: [@Sendable () -> Void] = []
 
-    /// A picture or sound buffer was read or written.
-    func beat() { lock.withLock { last = .now } }
+    init(now: @escaping @Sendable () -> Instant = { SuspendingClock().now }) {
+        self.now = now
+        last = now()
+    }
 
-    var quiet: Double { lock.withLock { (ContinuousClock.now - last) / .seconds(1) } }
+    /// A picture or sound buffer was read or written.
+    func beat() { lock.withLock { last = now() } }
+
+    var quiet: Double { lock.withLock { (now() - last) / .seconds(1) } }
 
     func reading(_ reader: AVAssetReader) {
         lock.withLock {
@@ -84,7 +93,7 @@ func watched<Value: Sendable>(
 ) async throws -> Value {
     let answer = Answer<Value>()
     let stalled = OSAllocatedUnfairLock(initialState: false)
-    let told = OSAllocatedUnfairLock<ContinuousClock.Instant?>(initialState: nil)
+    let told = OSAllocatedUnfairLock<ExportWatch.Instant?>(initialState: nil)
     let failure = Failure("The export made no progress for \(Int(limit.rounded())) seconds and was stopped, "
         + "and no film was written. Start the export again.")
     let patience = min(grace, limit)
@@ -97,11 +106,11 @@ func watched<Value: Sendable>(
         }
     }
     let watching = Task.detached {
-        var broken: ContinuousClock.Instant?
+        var broken: ExportWatch.Instant?
         var cancelled = false
         while !answer.given {
-            try? await Task.sleep(for: .seconds(min(0.25, limit / 10)))
-            let now = ContinuousClock.now, stop = told.withLock { $0 }
+            try? await Task.sleep(for: .seconds(min(0.25, limit / 10)), clock: .suspending)
+            let now = watch.now(), stop = told.withLock { $0 }
             if broken == nil, stop == nil, watch.quiet > limit {
                 stalled.withLock { $0 = true }
                 broken = now
@@ -123,7 +132,7 @@ func watched<Value: Sendable>(
     return try await withTaskCancellationHandler {
         try await answer.value()
     } onCancel: {
-        told.withLock { $0 = $0 ?? .now }
+        told.withLock { $0 = $0 ?? watch.now() }
         task.cancel()
     }
 }
