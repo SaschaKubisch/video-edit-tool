@@ -9,6 +9,9 @@ import Foundation
 
 let soundRate = 48000
 let sliceSamples = soundRate / 10
+/// The short blocks of a slice, 5 ms each, from which the limiter's curve is worked out.
+let blockSamples = soundRate / 200
+let sliceBlocks = sliceSamples / blockSamples
 
 /// One slice of 100 ms of a source.
 public struct Slice: Equatable, Sendable {
@@ -16,6 +19,9 @@ public struct Slice: Equatable, Sendable {
     public let energy: Double
     /// Largest absolute value between the samples too (4 times oversampled), 1 is full scale.
     public let peak: Float
+    /// Of each short block of the slice: x its energy as above, y its peak. Eight bytes a
+    /// block, about 6 MB for an hour.
+    let blocks: [SIMD2<Float>]
 }
 
 private let gateFloor = -70.0
@@ -80,17 +86,34 @@ struct SliceMeter {
         1.0, -2.0, 1.0, -1.99004745483398, 0.99007225036621,
     ]
 
+    /// One filter stage. Not Apple's vector filter: its result depends on where the buffer
+    /// lies, and two measurements of one file then differ.
+    private struct Stage {
+        var first = 0.0, second = 0.0
+
+        mutating func next(_ value: Double, _ b0: Double, _ b1: Double, _ b2: Double, _ a1: Double, _ a2: Double) -> Double {
+            let result = b0 * value + first
+            first = b1 * value - a1 * result + second
+            second = b2 * value - a2 * result
+            return result
+        }
+    }
+
     private struct Channel {
-        var first = [Float](repeating: 0, count: 2), middle = [Float](repeating: 0, count: 2)
-        var last = [Float](repeating: 0, count: 2)
+        var shelf = Stage(), highPass = Stage()
         /// The samples the interpolator still needs.
         var history = [Float](repeating: 0, count: phaseTaps - 1)
     }
 
     private var channels = [Channel(), Channel()]
+    /// The K-weighted samples of the part being measured, left and right.
+    private var weighted: [[Double]] = [[], []]
     private var filled = 0
     private var sum = 0.0
     private var peak: Float = 0
+    /// Sums of squares and peaks until the slice is closed.
+    private var squares = [Double](repeating: 0, count: sliceBlocks)
+    private var blocks = [SIMD2<Float>](repeating: .zero, count: sliceBlocks)
     /// The peak of a sample belongs to the slice it is in; the interpolator is half its
     /// length behind, which at most moves a peak at an edge into the next slice too.
     private(set) var slices: [Slice] = []
@@ -102,6 +125,13 @@ struct SliceMeter {
             let count = min(left.count - at, sliceSamples - filled)
             for (index, samples) in [left, right].enumerated() {
                 measure(Array(samples[at..<at + count]), channel: index)
+            }
+            // The two sides' squares of one sample together, so that the order of the
+            // additions is the same however the sound was cut into buffers.
+            for offset in 0..<count {
+                let square = weighted[0][offset] * weighted[0][offset] + weighted[1][offset] * weighted[1][offset]
+                squares[(filled + offset) / blockSamples] += square
+                sum += square
             }
             filled += count
             at += count
@@ -115,42 +145,57 @@ struct SliceMeter {
     }
 
     private mutating func close() {
-        slices.append(Slice(energy: sum / Double(filled), peak: peak))
+        for index in blocks.indices {
+            let length = min(max(filled - index * blockSamples, 0), blockSamples)
+            if length > 0 { blocks[index].x = Float(squares[index] / Double(length)) }
+        }
+        slices.append(Slice(energy: sum / Double(filled), peak: peak, blocks: blocks))
         (filled, sum, peak) = (0, 0, 0)
+        blocks = [SIMD2<Float>](repeating: .zero, count: sliceBlocks)
+        squares = [Double](repeating: 0, count: sliceBlocks)
+    }
+
+    /// The parts of `count` samples from the slice's fill on that lie in one short block each.
+    private func parts(_ count: Int) -> [(block: Int, from: Int, length: Int)] {
+        var result: [(Int, Int, Int)] = [], at = 0
+        while at < count {
+            let place = filled + at
+            let length = min(count - at, blockSamples - place % blockSamples)
+            result.append((place / blockSamples, at, length))
+            at += length
+        }
+        return result
     }
 
     private mutating func measure(_ samples: [Float], channel: Int) {
         let count = samples.count
         var state = channels[channel]
-        // vDSP_biquad wants the two samples before the block at the front.
-        var input = state.first + samples
-        var middle = state.middle + [Float](repeating: 0, count: count)
-        var output = state.last + [Float](repeating: 0, count: count)
-        let weighting = Self.weighting.map(Float.init)
-        Array(weighting[0..<5]).withUnsafeBufferPointer {
-            vDSP_deq22(&input, 1, $0.baseAddress!, &middle, 1, vDSP_Length(count))
+        let w = Self.weighting
+        var values = [Double](repeating: 0, count: count)
+        for index in 0..<count {
+            let shelved = state.shelf.next(Double(samples[index]), w[0], w[1], w[2], w[3], w[4])
+            values[index] = state.highPass.next(shelved, w[5], w[6], w[7], w[8], w[9])
         }
-        Array(weighting[5..<10]).withUnsafeBufferPointer {
-            vDSP_deq22(&middle, 1, $0.baseAddress!, &output, 1, vDSP_Length(count))
-        }
-        var square: Float = 0
-        output.withUnsafeBufferPointer { vDSP_svesq($0.baseAddress! + 2, 1, &square, vDSP_Length(count)) }
-        sum += Double(square)
-        state.first = Array(input.suffix(2))
-        state.middle = Array(middle.suffix(2))
-        state.last = Array(output.suffix(2))
+        weighted[channel] = values
+        let parts = parts(count)
 
-        var largest: Float = 0
-        vDSP_maxmgv(samples, 1, &largest, vDSP_Length(count))
+        func largest(of values: [Float]) {
+            values.withUnsafeBufferPointer { all in
+                for part in parts {
+                    var found: Float = 0
+                    vDSP_maxmgv(all.baseAddress! + part.from, 1, &found, vDSP_Length(part.length))
+                    blocks[part.block].y = max(blocks[part.block].y, found)
+                    peak = max(peak, found)
+                }
+            }
+        }
+        largest(of: samples)
         let padded = state.history + samples
         var between = [Float](repeating: 0, count: count)
         for taps in phases {
             vDSP_conv(padded, 1, taps, 1, &between, 1, vDSP_Length(count), vDSP_Length(phaseTaps))
-            var found: Float = 0
-            vDSP_maxmgv(between, 1, &found, vDSP_Length(count))
-            largest = max(largest, found)
+            largest(of: between)
         }
-        peak = max(peak, largest)
         state.history = Array(padded.suffix(phaseTaps - 1))
         channels[channel] = state
     }

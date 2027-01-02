@@ -40,7 +40,7 @@ public enum TestClips {
                              edges: Bool = false, sound: [Double] = [], moving: Bool = false, track: [Float]? = nil,
                              metadata: [String: String] = [:], tagged: Bool = true,
                              frameDuration: CMTime? = nil, times: [CMTime]? = nil, end: CMTime? = nil,
-                             numbered: Bool = false, turn: CGAffineTransform? = nil,
+                             numbered: Bool = false, turn: CGAffineTransform? = nil, trackChannels: Int = 1,
                              marked: Bool = false) async throws {
         let step = frameDuration ?? CMTime(value: 1, timescale: Int32(fps))
         let frames = times?.count ?? frames
@@ -80,7 +80,7 @@ public enum TestClips {
         ])
         if let turn { input.transform = turn }
         writer.add(input)
-        let channels = track == nil ? sound.count : 1
+        let channels = track == nil ? sound.count : trackChannels
         let samples = channels == 0 ? nil : try soundInput(channels: channels)
         if let samples { writer.add(samples.0) }
         guard writer.startWriting() else { throw writer.error ?? Failed(what: "cannot write \(url.path)") }
@@ -88,7 +88,7 @@ public enum TestClips {
         // The sound goes in first, whole: the clips are a few seconds long.
         if let samples {
             let count = Int((length.seconds * 48000).rounded())
-            let buffer = try tone(sound, track: track, count: count, format: samples.1)
+            let buffer = try tone(sound, track: track, trackChannels: trackChannels, count: count, format: samples.1)
             guard samples.0.append(buffer) else { throw writer.error ?? Failed(what: "cannot append sound") }
             samples.0.markAsFinished()
         }
@@ -164,13 +164,15 @@ public enum TestClips {
         return (input, format)
     }
 
-    static func tone(_ sound: [Double], track: [Float]?, count: Int,
+    static func tone(_ sound: [Double], track: [Float]?, trackChannels: Int = 1, count: Int,
                              format: CMAudioFormatDescription) throws -> CMSampleBuffer {
         var values = [Int16]()
         values.reserveCapacity(count * max(sound.count, 1))
         for index in 0..<count {
             if let track {
+                // In the first channel; the others are silent, as on a camera file.
                 values.append(Int16(max(-1, min(1, index < track.count ? track[index] : 0)) * 32767))
+                values += repeatElement(0, count: trackChannels - 1)
                 continue
             }
             let wave = sin(Double(index) * 2 * .pi * 480 / 48000)

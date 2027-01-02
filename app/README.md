@@ -299,16 +299,21 @@ starting ones, so it sounds different from before.
   a cut does not click. A clip without sound is silence.
 - **Film fades.** In from the first sample, out to silence at the last.
 - **Loudness.** ITU-R BS.1770 (gated, integrated) and the true peak, oversampled four times,
-  both measured in the app. A scene's gain brings it to the target, at most the gain limit, and
-  low enough that its true peak stays 0.5 dB under the peak limit. A second, film-wide gain
-  brings the whole to the target as far as those limits allow. The whole is estimated from
-  the measured slices with the fades and ramps applied, before the encoder: AAC drops some highs,
-  and a file of full-band noise read 0.55 LU under the mix. A scene with no loudness
-  (silent, or under 0.4 s) gets the film-wide gain only.
-- **No limiter.** Only gain is used. A scene with sharp sounds, or a very quiet one, stays
-  under the target and its sound keeps its shape.
+  both measured in the app. As the Python tool does it: each scene's own gain brings it to the
+  target, at most the gain limit; then one gain for the whole film, without that cap, brings
+  the film to the target; a limiter takes the peaks. A scene with no loudness (silent, or
+  under 0.4 s) has no gain of its own. A film with no sound above -70 LUFS is left as it is.
+- **Limiter.** A gain over film time, one point every 5 ms with straight lines between them,
+  held 0.5 dB under the peak limit: down within the 5 ms before a peak, up again with a time
+  of 50 ms. It is worked out from measured blocks, not while the sound runs, so a sample's
+  gain depends on its place in the film alone: the viewer, also after a jump, and the export
+  multiply by the same numbers. The film's gain is corrected until the limited film is at the
+  target. The window says so when the target cannot be reached.
+- The loudness is worked out before the encoder: AAC drops some highs, and a file of
+  full-band noise reads about half a LU under it.
 - **Measuring** runs in the background, per source file in slices of 100 ms, and what was
-  measured is kept while the app runs: a later edit reads only what is new. The window says
+  measured is kept while the app runs (about 10 MB for an hour of sound): a later edit reads
+  only what is new. The window says
   while it measures; the viewer plays meanwhile with what is known, and an export waits.
 - The viewer and the export take their gains from one plan (`SoundPlan.swift`): the export
   mixes with it, the player runs it in a tap on the composition's sound tracks.

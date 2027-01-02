@@ -9,7 +9,7 @@
 # tool's environment (VE_PYTHON, else .venv of the checkout) and exits 2 without it.
 # loudness matches the folder's sound, exports a film of up to five clips (8 s each) with
 # the starting sound levels, and measures the file with ffmpeg against them: true peak at
-# most the limit, loudness at the target unless a limit holds scenes under it. It exits 2
+# most the limit, loudness within 0.5 LU of the target unless the film is silent. It exits 2
 # without ffmpeg.
 # VE_LOOK (none, arri) and VE_LUT (a .cube file) set the looks of playback and export; export
 # also runs with no look in every case.
@@ -97,18 +97,20 @@ if [ "$mode" = loudness ] && [ "$status" -eq 0 ]; then
     file=$(value file)
     set -- $(r128 -i "$file")
     echo "check-real: ffmpeg measures the file: $1 LUFS, true peak $2 dBTP (expected $(value expected) LUFS,"
-    echo "check-real: target $(value target) LUFS, limit $(value peak) dBTP, scenes held by a limit: $(value held))"
-    sed -n 's/^scene=//p' "$out/expected.txt" | while read -r from long wanted held; do
+    echo "check-real: target $(value target) LUFS, limit $(value peak) dBTP, scenes at the largest gain: $(value held))"
+    sed -n 's/^scene=//p' "$out/expected.txt" | while read -r from long wanted _; do
         set -- $(r128 -ss "$from" -t "$long" -i "$file")
-        echo "check-real: scene at $from s: ffmpeg $1 LUFS, $2 dBTP in the file (planned $wanted LUFS before fades)"
+        echo "check-real: scene at $from s: ffmpeg $1 LUFS, $2 dBTP in the file (its own gain and the film's give $wanted LUFS before fades and limiter)"
     done
     set -- $(r128 -i "$file")
     awk -v i="$1" -v p="$2" -v target="$(value target)" -v limit="$(value peak)" \
-        -v expected="$(value expected)" -v held="$(value held)" 'BEGIN {
+        -v expected="$(value expected)" 'BEGIN {
+        # Only a film the app found silent may miss the target: it is left as it is.
+        if (expected <= -200) { print "check-real: the film is silent, nothing to level"; exit 0 }
         bad = 0
+        if (i == "" || p == "") { print "check-real: FAILED, ffmpeg gave no measurement"; bad = 1 }
         if (p > limit) { print "check-real: FAILED, the true peak is over the limit"; bad = 1 }
-        if (i > target + 0.5) { print "check-real: FAILED, louder than the target"; bad = 1 }
-        if (held == 0 && i < target - 0.5) { print "check-real: FAILED, under the target with no scene held"; bad = 1 }
+        if (i - target > 0.5 || target - i > 0.5) { print "check-real: FAILED, not within 0.5 LU of the target"; bad = 1 }
         if (i - expected > 0.7 || expected - i > 0.7) { print "check-real: FAILED, not what the app expected"; bad = 1 }
         exit bad }' || status=1
 fi

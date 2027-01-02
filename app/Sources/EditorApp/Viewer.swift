@@ -23,6 +23,8 @@ final class Viewer {
     private(set) var measuring: Double?
     /// Why they could not be measured; the sound then plays as recorded.
     private(set) var levelsProblem: String?
+    /// Why the film does not reach its target loudness, once all is measured.
+    private(set) var levelsShort: String?
     /// The gains the player's item has now.
     @ObservationIgnored private(set) var mix: SoundMix?
     @ObservationIgnored private var levelling: Task<Void, Never>?
@@ -88,6 +90,7 @@ final class Viewer {
         levelling?.cancel()
         measuring = nil
         levelsProblem = nil
+        levelsShort = nil
         mix = nil
         player.pause()
         player.replaceCurrentItem(with: nil)
@@ -120,6 +123,7 @@ final class Viewer {
                 let mix = await SoundMeter.shared.mix(for: composed.sound)
                 if Task.isCancelled { return }
                 self.mix = mix
+                levelsShort = film == nil ? nil : mix.shortfall
                 let item = composed.playerItem(fitting: viewSize, mix: mix)
                 player.replaceCurrentItem(with: item)
                 while item.status == .unknown { try await Task.sleep(for: .milliseconds(10)) }
@@ -160,6 +164,7 @@ final class Viewer {
                 guard !Task.isCancelled, player.currentItem === item else { return }
                 composed.apply(mix, to: item)
                 self.mix = mix
+                levelsShort = film == nil ? nil : mix.shortfall
                 measuring = nil
             } catch {
                 guard !Task.isCancelled else { return }

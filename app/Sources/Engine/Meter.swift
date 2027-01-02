@@ -77,107 +77,124 @@ public actor SoundMeter {
         }
     }
 
-    /// The gains of the plan's scenes from what is known. A scene that is not measured keeps
-    /// its level, and the result says it is not complete.
+    /// The gains of the plan's scenes and the limiter's curve from what is known. A scene
+    /// that is not measured keeps its level, and the result says it is not complete.
+    ///
+    /// Each scene gets the gain that brings it to the target, at most the largest gain; then
+    /// one gain without that cap brings the film to the target, and the limiter takes what
+    /// goes over half a dB under the peak limit (the AAC encoder moves peaks a little).
     public func mix(for plan: SoundPlan) -> SoundMix {
         var mix = SoundMix.unity(plan.runs.count)
         let levels = plan.levels
         guard levels.levelled else { return mix }
-        // Half a dB under the limit: the AAC encoder moves peaks a little.
-        let limit = levels.peak - 0.5
-        mix.ceiling = Float(pow(10, limit / 20))
-
-        // What of each run is left in the film, by 100 ms of film time: for the film's loudness.
         let envelope = Envelope(plan: plan, mix: .unity(plan.runs.count))
-        let slot = Double(sliceSamples)
-        let slots = Int(plan.total) / sliceSamples
+        var film = FilmBlocks(total: Int(plan.total))
+        var scenes = [(loudness: Double?, peak: Double, gain: Double, held: Bool)](
+            repeating: (nil, -.infinity, 0, false), count: plan.runs.count)
+        var measured = Set<Int>()
 
-        struct Measured {
-            var inFilm: [(slot: Int, energy: Double)] = []
-            var peak: Float = 0
-            var own: Double?
-        }
-        var found = [Measured?](repeating: nil, count: plan.runs.count)
         for (index, run) in plan.runs.enumerated() {
             guard let (url, origin, range) = needed(run), let key = try? key(url) else {
                 if run.sound != nil && run.file(from: run.start, to: run.end) != nil { mix.complete = false }
                 continue
             }
-            var measured = Measured()
+            // The run's short blocks in a row; silence past the end of the file.
+            var blocks = [SIMD2<Float>](repeating: .zero, count: range.count * sliceBlocks)
             var energies: [Double] = []
+            var peak: Float = 0
             let core = run.file(from: run.from, to: run.to)
             var whole = true
-            for number in range {
+            for (place, number) in range.enumerated() {
                 guard let entry = known[key]?[number] else { whole = false; break }
                 guard let slice = entry else { continue }
-                measured.peak = max(measured.peak, slice.peak)
+                blocks.replaceSubrange(place * sliceBlocks..<(place + 1) * sliceBlocks, with: slice.blocks)
+                peak = max(peak, slice.peak)
                 // A slice belongs to the scene its middle lies in.
-                let middle = origin + (Double(number) + 0.5) / 10
-                if let core, core.contains(middle) { energies.append(slice.energy) }
-                // In the film it counts wherever it sounds, under a crossfade too.
-                let at = Double(run.from) + (origin + Double(number) / 10 - run.time(at: run.from)) * Double(soundRate)
-                let energy = slice.energy * envelope.kept(index, from: at, length: slot)
-                guard energy > 0 else { continue }
-                // Shared between the two slots it lies over.
-                let first = Int((at / slot).rounded(.down))
-                let over = at / slot - Double(first)
-                measured.inFilm.append((first, energy * (1 - over)))
-                measured.inFilm.append((first + 1, energy * over))
+                if let core, core.contains(origin + (Double(number) + 0.5) / 10) { energies.append(slice.energy) }
             }
             guard whole else {
                 mix.complete = false
                 continue
             }
-            measured.own = integratedLoudness(gatingBlocks(energies).map { ($0, 1) })
-            found[index] = measured
+            measured.insert(index)
+            // A scene without a loudness of its own, silent or under 400 ms, is not levelled.
+            let own = integratedLoudness(gatingBlocks(energies).map { ($0, 1) })
+            let gain = own.map { min(levels.target - $0, levels.maxGain) } ?? 0
+            scenes[index] = (own, 20 * log10(Double(peak)), gain,
+                             own.map { levels.target - $0 > levels.maxGain + 0.05 } ?? false)
+            add(run, index, blocks, origin: origin + Double(range.lowerBound) / 10,
+                gain: Float(pow(10, gain / 20)), envelope, to: &film)
         }
 
-        // The gain that holds a scene to the limits, whatever the film asks for.
-        let highest = found.map { measured -> Double in
-            guard let measured, measured.peak > 0 else { return levels.maxGain }
-            return min(levels.maxGain, limit - 20 * log10(Double(measured.peak)))
+        // Half a dB under the limit: the AAC encoder moves peaks a little.
+        let ceiling = Float(pow(10, (levels.peak - 0.5) / 20))
+        var gain = 0.0
+        if mix.complete {
+            let found = film.levelled(target: levels.target, ceiling: ceiling)
+            (gain, mix.limiter, mix.loudness) = (found.gain, found.curve, found.loudness)
+            mix.shortfall = shortfall(found.loudness, gain: found.gain, target: levels.target)
+        } else {
+            // Nothing goes over the ceiling meanwhile either.
+            mix.limiter = film.curve(gain: 1, ceiling: ceiling)
+            mix.loudness = film.loudness(gain: 1, curve: mix.limiter)
         }
-        func gains(film: Double) -> [Double] {
-            found.indices.map { index in
-                guard let measured = found[index] else { return 0 }
-                // A scene without a loudness of its own, silent or under 400 ms, is not levelled.
-                let scene = measured.own.map { levels.target - $0 } ?? 0
-                return min(scene + film, highest[index])
+        for index in measured {
+            scenes[index].gain += gain
+            mix.gains[index] = Float(pow(10, scenes[index].gain / 20))
+        }
+        mix.scenes = scenes
+        return mix
+    }
+
+    private func shortfall(_ loudness: Double?, gain: Double, target: Double) -> String? {
+        guard let loudness else {
+            return "The film has no sound above -70 LUFS over 0.4 s: it is left as it is."
+        }
+        guard abs(loudness - target) > 0.5 else { return nil }
+        let why = gain >= FilmBlocks.mostGain
+            ? "it is turned up by \(Int(FilmBlocks.mostGain)) dB, the most"
+            : "the limiter takes away what more gain would add"
+        return String(format: "The film reaches %.1f LUFS, not %.1f: ", loudness, target) + why + "."
+    }
+
+    /// Adds a run's blocks to the film's, each where it sounds, under a crossfade too.
+    private func add(_ run: SoundRun, _ index: Int, _ blocks: [SIMD2<Float>], origin: Double, gain: Float,
+                     _ envelope: Envelope, to film: inout FilmBlocks) {
+        let audible = run.audible
+        let low = max(audible.lowerBound, 0), high = min(audible.upperBound, Int64(film.total))
+        guard high > low else { return }
+        let length = Double(blockSamples)
+        for block in Int(low) / blockSamples...Int(high - 1) / blockSamples {
+            let from = max(Int64(block * blockSamples), low)
+            let to = min(Int64((block + 1) * blockSamples), high)
+            // The envelope without gains: its mean square and its largest over the part.
+            var square: Float = 1, top: Float = 1
+            if !envelope.steady(run, audible, from: Double(from), to: Double(to - 1)) {
+                let step = Double(to - 1 - from) / 4
+                let points = (0..<5).map { envelope.gain(index, audible, at: Double(from) + step * Double($0)) }
+                square = (points[0] * points[0] + 4 * points[2] * points[2] + points[4] * points[4]) / 6
+                top = points.max()!
             }
-        }
-        func filmLoudness(_ gains: [Double]) -> Double? {
-            var sum = [Double](repeating: 0, count: slots)
-            for (index, measured) in found.enumerated() {
-                let power = pow(10, gains[index] / 10)
-                for part in measured?.inFilm ?? [] where sum.indices.contains(part.slot) {
-                    sum[part.slot] += part.energy * power
+            // Where the part lies in the run's blocks, in samples.
+            let start = (run.time(at: from) - origin) * Double(soundRate), end = start + Double(to - from)
+            var energy: Float = 0, peak: Float = 0
+            let first = max(Int((start / length).rounded(.down)), 0)
+            let last = min(Int((end / length).rounded(.down)), blocks.count - 1)
+            if first <= last {
+                for number in first...last {
+                    let over = min(end, Double(number + 1) * length) - max(start, Double(number) * length)
+                    if over > 0 { energy += blocks[number].x * Float(over / length) }
                 }
             }
-            return integratedLoudness(gatingBlocks(sum).map { ($0, 1) })
-        }
-        // The film as a whole to the target too: one more gain, as far as each scene's limits
-        // let it through. The film's loudness comes from the measured slices, so nothing is
-        // read again.
-        var film = 0.0
-        if mix.complete {
-            for _ in 0..<40 {
-                guard let loudness = filmLoudness(gains(film: film)), abs(levels.target - loudness) > 0.01 else { break }
-                film = min(max(film + levels.target - loudness, -60), 60)
+            // A peak between the samples is found a little later than its samples.
+            let early = max(Int(((start - 2) / length).rounded(.down)), 0)
+            let late = min(Int(((end + 32) / length).rounded(.down)), blocks.count - 1)
+            if early <= late {
+                for number in early...late { peak = max(peak, blocks[number].y) }
             }
+            film.energy[block] += energy * square * gain * gain
+            film.peak[block] += peak * top * gain
         }
-        let chosen = gains(film: film)
-        for (index, gain) in chosen.enumerated() where found[index] != nil {
-            mix.gains[index] = Float(pow(10, gain / 20))
-            mix.peaks[index] = found[index]!.peak * mix.gains[index]
-        }
-        mix.scenes = found.indices.map { index in
-            let measured = found[index]
-            let wanted = (measured?.own.map { levels.target - $0 } ?? 0) + film
-            return (measured?.own, 20 * log10(Double(measured?.peak ?? 0)), chosen[index],
-                    measured != nil && chosen[index] < wanted - 0.05)
-        }
-        mix.loudness = filmLoudness(chosen)
-        return mix
     }
 
     /// Every slice of a file's first sound, for the check against another meter.

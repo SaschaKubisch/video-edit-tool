@@ -56,9 +56,13 @@ extension Smoke.Run {
             held += scene.held ? 1 : 0
             print(String(format: "smoke:        scene %d at %.2f to %.2f s: %.2f LUFS, %.2f dBTP, gain %+.2f dB%@",
                          number + 1, span.from, span.to, scene.loudness ?? -.infinity, scene.peak, scene.gain,
-                         scene.held ? ", held by a limit" : ""))
+                         scene.held ? ", held by the largest gain" : ""))
             expected += "scene=\(span.from) \(span.to - span.from) \((scene.loudness ?? -200) + scene.gain) \(scene.held ? 1 : 0)\n"
         }
+        if let shortfall = mix.shortfall { print("smoke:        \(shortfall)") }
+        print(String(format: "smoke:        the limiter takes up to %.1f dB",
+                     -20 * log10(Double(mix.limiter.min() ?? 1))))
+        // No loudness means a silent film, which is left as it is.
         expected += "expected=\(mix.loudness ?? -200)\nheld=\(held)\n"
         try Data(expected.utf8).write(to: out.appendingPathComponent("expected.txt"))
 

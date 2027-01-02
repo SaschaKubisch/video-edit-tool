@@ -47,6 +47,9 @@ struct LevelsBar: View {
                     cut
                 }
             }
+            if let short = model.viewer.levelsShort {
+                Text(short).foregroundStyle(Theme.secondary).fixedSize(horizontal: false, vertical: true)
+            }
             if let notice = model.levelsNotice ?? model.viewer.levelsProblem {
                 Text(notice).foregroundStyle(Theme.error).fixedSize(horizontal: false, vertical: true)
             }

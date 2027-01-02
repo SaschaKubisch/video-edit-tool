@@ -114,7 +114,8 @@ The first clip says "No cut before name"; a clip that goes on from the one befor
 second part of a split, says that it has no crossfade. A field takes its number on Return or
 when it is left; Return leaves the field, so that the timeline's keys work again. A value
 outside its range is refused with the range in the error colour under the rows, and the field
-shows the old value. The export sheet says "Measuring the sound levels" with its percent before
+shows the old value. A film that cannot reach its target loudness says so, and why, in the
+secondary colour under the row, also while the rows are closed. The export sheet says "Measuring the sound levels" with its percent before
 the first frame is written; Cancel Export stops there too.
 
 ## Colour

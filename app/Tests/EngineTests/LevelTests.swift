@@ -228,35 +228,41 @@ struct LevelTests {
     }
 
     /// At most 12 dB: a very quiet scene stays under the target, turned up and not reshaped.
+    /// The largest gain holds a scene's own gain only: beside a loud one a very quiet scene
+    /// stays quieter. The gain of the film is not held by it.
     @Test func aQuietSceneIsNotTurnedUpMoreThanTheLimit() async throws {
         let folder = try TemporaryFolder()
-        let wave = sine(997, 0.01, seconds: 4)
-        let quiet = try await sounding(folder, "quiet.mov", wave)
+        let quiet = try await sounding(folder, "quiet.mov", sine(997, 0.01, seconds: 4))
+        let loud = try await sounding(folder, "loud.mov", sine(997, 0.2, seconds: 4))
         var levels = even
-        levels.maxGain = 12
+        (levels.maxGain, levels.crossfade) = (12, 0)
 
-        let sound = try await mixedSound(film([quiet], levels: levels))
+        let both = try await mixedSound(film([loud, quiet], levels: levels))
 
-        let gain = Float(pow(10.0, 12.0 / 20))
-        // The clip stores 16 bit.
-        let off = zip(sound.left, wave).map { abs($0 - $1 * gain) }.max()!
-        #expect(off < 0.0002, "12 dB and nothing else: \(off)")
-        // A tone of 0.01 is about -40 LUFS; 12 dB more is -28, far under the target.
-        #expect(abs(try #require(loudness(sound.left[...], sound.right[...])) + 28) < 0.3)
+        // The tones are about -14 and -40 LUFS: 26 dB apart, less the 12 dB of the quiet one.
+        let first = try #require(loudness(both.left[0..<4 * rate48], both.right[0..<4 * rate48]))
+        let second = try #require(loudness(both.left[(9 * rate48 / 2)...], both.right[(9 * rate48 / 2)...]))
+        #expect(abs((first - second) - 14) < 0.5, "\(first), \(second)")
+
+        let alone = try await mixedSound(film([quiet], levels: levels))
+        #expect(abs(try #require(loudness(alone.left[...], alone.right[...])) + 14) < 0.1)
     }
 
-    /// Peaks are held by turning the scene down, not by a limiter.
-    @Test func thePeakLimitHoldsAScenWithSharpSoundsBelowTheTarget() async throws {
+    /// Sharp sounds do not hold a scene under the target: the limiter takes their peaks, and
+    /// leaves what lies between them in its shape.
+    @Test func sharpSoundsAreLimitedAndTheSceneReachesTheTarget() async throws {
         let folder = try TemporaryFolder(), out = try TemporaryFolder()
         let wave = TestRecordings.claps(at: [0.5, 1.5, 2.5, 3.5], seconds: 4, loudness: 0.9, noise: 0.02)
         let claps = try await sounding(folder, "claps.mov", wave)
         let sound = try await mixedSound(film([claps], levels: even))
 
-        let gain = sound.left.map(abs).max()! / wave.map(abs).max()!
-        let off = zip(sound.left, wave).map { abs($0 - $1 * gain) }.max()!
-        #expect(off < 0.001, "one gain over the whole scene: \(off)")
+        // Well after a clap one gain lies over the noise.
+        let quiet = rate48..<(rate48 + rate48 / 4)
+        let gain = quiet.map { abs(sound.left[$0]) }.max()! / quiet.map { abs(wave[$0]) }.max()!
+        let off = quiet.map { abs(sound.left[$0] - wave[$0] * gain) }.max()!
+        #expect(off < 0.001, "one gain between the claps: \(off)")
         #expect(peak(sound.left, sound.right) <= -1.4, "\(peak(sound.left, sound.right))")
-        #expect(try #require(loudness(sound.left[...], sound.right[...])) < -14.5)
+        #expect(abs(try #require(loudness(sound.left[...], sound.right[...])) + 14) <= 0.1)
 
         let target = out.url.appendingPathComponent("film.mp4")
         try await export(film([claps], levels: even), to: target, meter: SoundMeter())

@@ -159,35 +159,37 @@ public struct SoundPlan: Equatable, Sendable {
     }
 }
 
-/// The gain of each scene, as far as it is known.
+/// The gain of each scene and the limiter's curve, as far as they are known.
 public struct SoundMix: Equatable, Sendable {
-    /// Linear, one per run.
+    /// Linear, one per run: the scene's own gain and the film's.
     var gains: [Float]
-    /// The highest peak of each run after its gain, 0 where it is not known.
-    var peaks: [Float]
-    /// What two overlapping scenes may reach together, 0 when the film is not levelled.
-    var ceiling: Float
+    /// The limiter's gains at every 5 ms of the film, from its start. Empty when nothing
+    /// needs it.
+    public internal(set) var limiter: [Float] = []
     /// Every scene was measured.
     public var complete: Bool
     /// What was found per run, for the checks: its own loudness, its true peak in dB before
-    /// any gain, and whether a limit keeps it under what the levelling asks.
+    /// any gain, the gain it gets, and whether the largest gain kept its own gain down.
     public var scenes: [(loudness: Double?, peak: Double, gain: Double, held: Bool)] = []
-    /// The integrated loudness the film then has, as far as the scenes' blocks tell.
+    /// The integrated loudness the film then has, as far as the measured blocks tell.
     public var loudness: Double?
+    /// Why the film does not reach its target, when it does not.
+    public var shortfall: String?
 
-    /// The largest difference between the gains of two mixes of one plan, in dB.
+    /// The largest difference between two mixes of one plan, in dB: of the scenes' gains
+    /// and of the limiter's points.
     public func apart(from other: SoundMix) -> Double {
-        guard gains.count == other.gains.count else { return .infinity }
-        return zip(gains, other.gains).map { abs(20 * log10(Double($0 / $1))) }.max() ?? 0
+        guard gains.count == other.gains.count, limiter.count == other.limiter.count else { return .infinity }
+        return (Array(zip(gains, other.gains)) + Array(zip(limiter, other.limiter)))
+            .map { abs(20 * log10(Double($0 / $1))) }.max() ?? 0
     }
 
     public static func == (a: SoundMix, b: SoundMix) -> Bool {
-        a.gains == b.gains && a.peaks == b.peaks && a.ceiling == b.ceiling && a.complete == b.complete
+        a.gains == b.gains && a.limiter == b.limiter && a.complete == b.complete
     }
 
     static func unity(_ count: Int) -> SoundMix {
-        SoundMix(gains: Array(repeating: 1, count: count), peaks: Array(repeating: 0, count: count),
-                 ceiling: 0, complete: true)
+        SoundMix(gains: Array(repeating: 1, count: count), complete: true)
     }
 }
 
@@ -213,25 +215,24 @@ struct Envelope: Sendable {
                 for at in low..<high { result[at] = gain(index, audible, at: first + step * Double(at)) }
             }
         }
+        limit(&result, first: first, step: step)
         return result
     }
 
-    /// The part of a stretch's energy that the film keeps of one run, before its gain: the
-    /// mean square of the film's fades, the cut's ramps and the edges of the file's sound.
-    func kept(_ index: Int, from: Double, length: Double) -> Double {
-        let run = plan.runs[index]
-        let audible = run.audible
-        let points = 16
-        return (0..<points).reduce(0.0) { sum, point in
-            let sample = from + length * (Double(point) + 0.5) / Double(points)
-            guard sample >= Double(audible.lowerBound), sample < Double(audible.upperBound) else { return sum }
-            let gain = Double(gain(index, audible, at: sample))
-            return sum + gain * gain
-        } / Double(points)
+    /// Multiplies by the limiter's curve: a function of the film sample alone.
+    private func limit(_ gains: inout [Float], first: Double, step: Double) {
+        let points = mix.limiter
+        guard points.count > 1 else { return }
+        for index in gains.indices {
+            let at = max(0, (first + step * Double(index)) / Double(blockSamples))
+            let block = min(Int(at), points.count - 2)
+            let part = Float(min(at - Double(block), 1))
+            gains[index] *= points[block] + (points[block + 1] - points[block]) * part
+        }
     }
 
     /// No ramp touches the stretch.
-    private func steady(_ run: SoundRun, _ audible: Range<Int64>, from: Double, to: Double) -> Bool {
+    func steady(_ run: SoundRun, _ audible: Range<Int64>, from: Double, to: Double) -> Bool {
         let click = Double(clickFree)
         if let entry = run.entry, from < Double(entry.to) { return false }
         if let exit = run.exit, to >= Double(exit.from) { return false }
@@ -240,28 +241,21 @@ struct Envelope: Sendable {
         return from >= Double(plan.fadeIn) && Double(plan.total - 1) - to >= Double(plan.fadeOut)
     }
 
-    private func gain(_ index: Int, _ audible: Range<Int64>, at sample: Double) -> Float {
+    /// One run's gain at a film sample: its gain, the film's fades, the cut's ramps and the
+    /// edges of the file's sound. Without the limiter.
+    func gain(_ index: Int, _ audible: Range<Int64>, at sample: Double) -> Float {
         let run = plan.runs[index]
         var gain = Double(mix.gains[index]) * plan.filmFade(at: sample)
         func place(_ ramp: Ramp) -> Double {
             min(max((sample + 0.5 - Double(ramp.from)) / Double(max(ramp.to - ramp.from, 1)), 0), 1)
         }
-        /// Two sounds at once may not pass the ceiling: where equal power would, both are
-        /// turned down together. No limiter, so nothing is reshaped.
-        func held(_ own: Double, _ other: Double, _ neighbour: Int) -> Double {
-            guard mix.ceiling > 0 else { return own }
-            let reached = own * Double(mix.peaks[index]) + other * Double(mix.peaks[neighbour])
-            return own / max(1, reached / Double(mix.ceiling))
-        }
         if let ramp = run.entry, sample < Double(ramp.to) {
             if sample < Double(ramp.from) { return 0 }
-            let x = place(ramp) * .pi / 2
-            gain *= run.entryOverlaps ? held(sin(x), cos(x), index - 1) : sin(x)
+            gain *= sin(place(ramp) * .pi / 2)
         }
         if let ramp = run.exit, sample >= Double(ramp.from) {
             if sample >= Double(ramp.to) { return 0 }
-            let x = place(ramp) * .pi / 2
-            gain *= run.exitOverlaps ? held(cos(x), sin(x), index + 1) : cos(x)
+            gain *= cos(place(ramp) * .pi / 2)
         }
         // A file's sound that begins or ends inside the run does so without a click.
         if audible.lowerBound > run.start {
