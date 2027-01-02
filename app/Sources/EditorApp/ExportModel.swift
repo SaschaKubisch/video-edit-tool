@@ -19,6 +19,18 @@ final class ExportModel: Identifiable {
     var name: String
     var folder: URL
     private(set) var state = ExportState.ready
+    /// Counted up where the folders may have changed and the fields have not: a folder that
+    /// was chosen, the end of an export, and Export itself.
+    private var round = 0
+    /// What the rule said, and to which question.
+    @ObservationIgnored private var answered: (question: Question, reason: String?)?
+
+    private struct Question: Equatable {
+        let target: URL
+        let film: Film
+        let protected: [URL]
+        let round: Int
+    }
     @ObservationIgnored private var task: Task<Void, Never>?
     /// The unfinished file of the running export, removed when the app quits during it.
     @ObservationIgnored private var partial: URL?
@@ -30,6 +42,8 @@ final class ExportModel: Identifiable {
     @ObservationIgnored var atMeasuring: (@Sendable (Double) -> Void)?
     /// Shorter for the smoke run's look at an export that stands still.
     @ObservationIgnored var stallLimit = exportStallLimit
+    /// The engine's rule for a target, which lists every folder above it. The tests count it.
+    @ObservationIgnored var rule: (URL, Film, [URL]) -> String? = { refusal(for: $0, of: $1, protecting: $2) }
 
     init(model: AppModel) {
         self.model = model
@@ -70,7 +84,12 @@ final class ExportModel: Identifiable {
         guard let film else { return "The film has no clips." }
         if !model.missing.isEmpty { return "Find the missing clips before exporting." }
         if !model.lostRecordings.isEmpty { return "Find the missing recordings before exporting." }
-        return refusal(for: target, of: film, protecting: protected)
+        // The rule lists every folder above the target, too slow for each redraw. It is asked
+        // when the question is new, before anything is answered, so that no answer to an
+        // earlier question enables the button.
+        let question = Question(target: target, film: film, protected: protected, round: round)
+        if answered?.question != question { answered = (question, rule(target, film, protected)) }
+        return answered?.reason
     }
 
     /// Said before an export: clips nobody has said anything about go out as recorded.
@@ -99,6 +118,7 @@ final class ExportModel: Identifiable {
         if panel.runModal() == .OK, let url = panel.url {
             folder = url
             state = .ready
+            round += 1
         }
     }
 
@@ -106,7 +126,13 @@ final class ExportModel: Identifiable {
     func changed() { if !running { state = .ready } }
 
     func start() {
-        guard !running, refused == nil, let film else { return }
+        guard !running else { return }
+        // Nothing is written on a stored answer: the folders are looked at now (invariant I1).
+        round += 1
+        guard refused == nil, let film else {
+            state = .ready
+            return
+        }
         let target = target, replace = replaces, protected = protected
         let partial = partialFile(for: target)
         self.partial = partial
@@ -139,6 +165,7 @@ final class ExportModel: Identifiable {
             await showing.value
             self.partial = nil
             state = result
+            round += 1
         }
     }
 

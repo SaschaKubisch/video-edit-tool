@@ -349,6 +349,10 @@ never ended. Time during which the Mac sleeps does not count. The readers are ca
 while one reads; a test shows that a standing read does come back. Should it not, the export
 still ends for the window, and the thread that stands is left behind until the app quits.
 
+The sheet asks whether the chosen folder may be written to once for each change of the name, folder,
+size, film or open folder and after each export, not on each redraw: the rule lists every folder above
+the target. Export asks again at the moment of writing, and so does the engine.
+
 The Export button is in the toolbar once the timeline has a clip. The size chosen in the sheet
 is the film's size, so the viewer shows the film in it too.
 

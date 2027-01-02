@@ -14,6 +14,6 @@ let package = Package(
         // Generated clips for the tests and the smoke run. The app does not use them.
         .target(name: "TestClips"),
         .executableTarget(name: "make-clips", dependencies: ["TestClips"]),
-        .testTarget(name: "EngineTests", dependencies: ["Engine", "FilmDocuments", "TestClips"]),
+        .testTarget(name: "EngineTests", dependencies: ["Engine", "FilmDocuments", "TestClips", "EditorApp"]),
     ]
 )
