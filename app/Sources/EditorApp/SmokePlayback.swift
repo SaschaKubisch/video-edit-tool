@@ -24,6 +24,17 @@ extension Smoke.Run {
         return values.map { String(format: "%.1f", $0) }.joined(separator: " ")
     }
 
+    /// Whether the screen is locked and how long nobody has used the Mac, as macOS says. A
+    /// locked or unused screen can be drawn differently, so a run says which it had.
+    private var presence: String {
+        let session = CGSessionCopyCurrentDictionary() as? [String: Any]
+        let locked = session?["CGSSessionScreenIsLocked"] as? Bool ?? false
+        let idle = CGEventType(rawValue: ~0).map {
+            CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: $0)
+        }
+        return "screen \(locked ? "locked" : "not locked"), Mac idle \(idle.map { "\(Int($0)) s" } ?? "unknown")"
+    }
+
     mutating func playback(folder: URL) async throws {
         let environment = ProcessInfo.processInfo.environment
         let seconds = environment["VE_SECONDS"].flatMap(Double.init) ?? 30
@@ -103,7 +114,7 @@ extension Smoke.Run {
             # Playback measurement
 
             \(Date().formatted(.iso8601)), \(framesPerSecond(rate)), window \(Int(window?.frame.width ?? 0))x\(Int(window?.frame.height ?? 0)) points, \
-            picture area \(viewer) pixels, screen \(screen?.maximumFramesPerSecond ?? 0) Hz, film 3840x2160, look \(environment["VE_LOOK"] ?? "gen5"), sound muted.
+            picture area \(viewer) pixels, screen \(screen?.maximumFramesPerSecond ?? 0) Hz, film 3840x2160, look \(environment["VE_LOOK"] ?? "gen5"), sound muted, at the end \(presence).
 
             | what | clips | start-up | frames due | dropped | late | at start / cuts / elsewhere | worst delay | pictures on screen | longest on screen | held too long | load average |
             |---|---|---|---|---|---|---|---|---|---|---|---|
@@ -189,20 +200,33 @@ extension Smoke.Run {
         let holds = zip(screen.dropFirst(), screen).map { $0 - $1 }
         result.screenPictures = screen.count
         result.longestHoldMs = (holds.max() ?? 0) * 1000
+        // Where the longest picture stood, by the time the screen showed it.
+        var stood = "nowhere"
+        if let longest = holds.indices.max(by: { holds[$0] < holds[$1] }) {
+            let at = Double(first) / rate.perSecond + screen[longest] - started
+            let place = PlaybackPlace(of: Int(at * rate.perSecond), from: from, cuts: cuts, rate: rate)
+            stood = String(format: "at film %.2f s (%@)", at, String(describing: place))
+        }
         // A frame stays one frame's duration, rounded to the screen's refreshes.
         let allowed = 1 / rate.perSecond + 1.25 / Double(max(window.screen?.maximumFramesPerSecond ?? 60, 1))
         result.longHolds = holds.filter { $0 > allowed }.count
         for frame in Set(result.tally.dropped + result.tally.late) {
-            if frame < from + Int(rate.perSecond) { result.atStart += 1 }
-            else if cuts.contains(where: { frame >= $0 && frame < $0 + Int(rate.perSecond) / 2 }) { result.atCuts += 1 }
-            else { result.elsewhere += 1 }
+            switch PlaybackPlace(of: frame, from: from, cuts: cuts, rate: rate) {
+            case .start: result.atStart += 1
+            case .cut: result.atCuts += 1
+            case .elsewhere: result.elsewhere += 1
+            }
         }
         print("smoke:        \(what): started after \(Int(result.startMs)) ms, \(result.tally.shown) of \(result.tally.expected) frames, "
             + "\(result.tally.dropped.count) dropped, \(result.tally.late.count) late, worst \(Int(result.tally.worstDelayMs)) ms; "
-            + "screen \(screen.count) pictures, longest \(Int(result.longestHoldMs)) ms, \(result.longHolds) held too long; "
-            + "longest poll gap \(Int(seen.longestPollGapMs)) ms, load \(load)")
+            + "screen \(screen.count) pictures, longest \(Int(result.longestHoldMs)) ms \(stood), \(result.longHolds) held too long; "
+            + "longest poll gap \(Int(seen.longestPollGapMs)) ms, load \(load), \(presence)")
         print("smoke:        dropped \(ranges(result.tally.dropped)) late \(ranges(result.tally.late)) cuts \(cuts)")
         check(result.tally.shown > 0 && screen.count > 0, "\(what): frames arrived and the screen changed")
+        let faults = playbackFaults(dropped: result.tally.dropped, from: from, cuts: cuts, rate: rate,
+                                    longestHoldMs: result.longestHoldMs)
+        check(faults.isEmpty, "\(what): no picture is missing or stands still"
+            + (faults.isEmpty ? "" : ": " + faults.joined(separator: ", ")))
         return result
     }
 
@@ -217,6 +241,7 @@ extension Smoke.Run {
         let second = Int(rate.perSecond.rounded())
         var waits: [Double] = []
         var due = 0, dropped = 0, late = 0
+        var faults: [String] = []
         var worst = 0.0
         viewer.togglePlay()
         try await Task.sleep(for: .seconds(1))
@@ -239,8 +264,12 @@ extension Smoke.Run {
             dropped += tally.dropped.count
             late += tally.late.count
             worst = max(worst, tally.worstDelayMs)
+            faults += playbackFaults(dropped: tally.dropped, from: first, cuts: film.placements.dropFirst().map(\.start),
+                                     rate: rate).map { "after the jump to frame \(target) \($0)" }
         }
         viewer.player.pause()
+        check(faults.isEmpty, "jumps \(clips): no picture is missing or stands still"
+            + (faults.isEmpty ? "" : ": " + faults.joined(separator: ", ")))
         waits.sort()
         let median = Int(waits[waits.count / 2]), longest = Int(waits.last!)
         print("smoke:        jumps \(clips): picture after \(waits.map { Int($0) }) ms; in the second after: \(due) due, \(dropped) dropped, \(late) late")

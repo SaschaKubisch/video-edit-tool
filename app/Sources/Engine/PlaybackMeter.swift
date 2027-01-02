@@ -35,6 +35,45 @@ public struct PlaybackTally: Sendable {
     }
 }
 
+/// Where a frame that was dropped or late fell: in the first second of playing, in the half
+/// second after a cut, or elsewhere.
+public enum PlaybackPlace: Sendable {
+    case start, cut, elsewhere
+
+    public init(of frame: Int, from: Int, cuts: [Int], rate: FrameRate) {
+        if frame < from + Int(rate.perSecond) { self = .start }
+        else if cuts.contains(where: { frame >= $0 && frame < $0 + Int(rate.perSecond) / 2 }) { self = .cut }
+        else { self = .elsewhere }
+    }
+}
+
+/// The longest a picture may stay on the screen while the film plays, in seconds.
+public let longestPlaybackHold = 0.5
+
+/// What is wrong with a stretch of playing, one sentence each; empty when it played well:
+/// a picture dropped away from a start or a cut, or one that stayed longer than
+/// `longestPlaybackHold`, as the screen shows it or because the next ones never came.
+public func playbackFaults(
+    dropped: [Int], from: Int, cuts: [Int], rate: FrameRate, longestHoldMs: Double = 0
+) -> [String] {
+    var faults: [String] = []
+    let away = dropped.filter { PlaybackPlace(of: $0, from: from, cuts: cuts, rate: rate) == .elsewhere }
+    if !away.isEmpty { faults.append("\(away.count) pictures dropped away from a start or a cut") }
+    var run = 0, longest = 0, last = Int.min
+    for frame in dropped.sorted() {
+        run = frame - 1 == last ? run + 1 : 1
+        (longest, last) = (max(longest, run), frame)
+    }
+    // The picture before the missing ones stays for theirs too.
+    if longest > 0, Double(longest + 1) / rate.perSecond > longestPlaybackHold {
+        faults.append("\(longest) pictures in a row never came")
+    }
+    if longestHoldMs > longestPlaybackHold * 1000 {
+        faults.append("a picture stayed on the screen for \(Int(longestHoldMs)) ms")
+    }
+    return faults
+}
+
 /// Watches the pictures of a playing item: asks every 2 ms, beside the main thread, whether
 /// there is a new one. The longest gap between two asks shows whether the watching itself
 /// stalled, in which case a missing frame may be its fault.

@@ -115,6 +115,28 @@ struct PlaybackTests {
         #expect(abs(result.worstDelayMs - 70) < 0.001)
     }
 
+    @Test func aDroppedPictureAwayFromAStartOrACutAndOneThatStaysOverHalfASecondAreFaults() {
+        let rate = FrameRate(25, 1), cuts = [125, 250]
+        func faults(_ dropped: [Int], hold: Double = 60) -> [String] {
+            playbackFaults(dropped: dropped, from: 0, cuts: cuts, rate: rate, longestHoldMs: hold)
+        }
+
+        // The first second and half a second after a cut may lose a picture.
+        #expect(faults([]).isEmpty)
+        #expect(faults([1, 24, 125, 136, 251]).isEmpty)
+        #expect(faults([25]).count == 1)
+        #expect(faults([124]).count == 1)
+        #expect(faults([137]).count == 1)
+        // A picture may stand for half a second, not longer: on the screen, or because 12 in a
+        // row never came (13 frames of 40 ms).
+        #expect(faults([], hold: 500).isEmpty)
+        #expect(faults([], hold: 501).count == 1)
+        #expect(faults(Array(125..<136)).isEmpty)
+        #expect(faults(Array(125..<137)).count == 1)
+        // The stall that was seen: at a cut, and far too long.
+        #expect(faults(Array(250..<371), hold: 4900).count == 3)
+    }
+
     @MainActor @Test func theMeterSeesTheFramesOfAPlayingFilm() async throws {
         let folder = try TemporaryFolder()
         let url = folder.url.appendingPathComponent("a.mov")
