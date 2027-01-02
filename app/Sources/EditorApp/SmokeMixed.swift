@@ -34,6 +34,9 @@ extension Smoke.Run {
         check(model.film?.rate == FrameRate(25, 1) && model.film?.segments.map(\.count) == [50, 75]
               && model.timelineNotice == nil,
               "mixed: 2 s of camera and 3 s of screen at 25 fps, \(model.film?.segments.map(\.count) ?? [])")
+        // The tones are checked at the level they were recorded at. Switched off before any undo:
+        // an edit between an undo and a redo takes the redo steps away.
+        model.setLevels { $0 = .off }
 
         // The playhead in the middle of the recording, and a click on its clip.
         model.movePlayhead(to: 75)
@@ -135,8 +138,7 @@ extension Smoke.Run {
     }
 
     private mutating func exported(_ name: String, to out: URL, shot shotName: String?) async throws -> URL {
-        // The tones are checked at the level they were recorded at.
-        if model.film?.levels != .off { model.setLevels { $0 = .off } }
+        check(model.film?.levels == .off, "mixed: the sound levels are off for the export")
         let export = ExportModel(model: model)
         model.exporting = export
         try await wait("the export sheet") { window?.attachedSheet != nil }
