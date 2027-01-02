@@ -141,8 +141,9 @@ private func write(_ composed: FilmComposition, of film: Film, to url: URL,
 
     var audio: AVAssetWriterInput?
     var sound: Stereo?
-    if let track = try await composed.composition.loadTracks(withMediaType: .audio).first {
-        sound = Stereo(of: track, in: composed.composition, pieces: pieces)
+    let soundTracks = try await composed.composition.loadTracks(withMediaType: .audio)
+    if !soundTracks.isEmpty {
+        sound = Stereo(of: soundTracks, in: composed.composition, pieces: pieces)
         let input = AVAssetWriterInput(mediaType: .audio, outputSettings: [
             AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: 48000, AVNumberOfChannelsKey: 2,
             AVEncoderBitRateKey: exportSoundBitRate,
@@ -314,8 +315,6 @@ private func unchanged(_ track: AVAssetTrack, of film: Film, _ pieces: [CMTimeRa
     return result
 }
 
-private let sampleRate: CMTimeScale = 48000
-
 /// The composition's sound as one unbroken stretch of stereo from the start of the film to
 /// its end: where no clip has sound, silence.
 ///
@@ -324,7 +323,7 @@ private let sampleRate: CMTimeScale = 48000
 /// one channel alone goes to both sides. Apple's mixer gives up on a camera file with 16
 /// channels, and adding up keeps the level when only some channels carry sound.
 private struct Stereo {
-    private let track: AVAssetTrack
+    private let tracks: [AVAssetTrack]
     private let asset: AVAsset
     private let pieces: [CMTimeRange]
     private let format: CMAudioFormatDescription?
@@ -337,8 +336,9 @@ private struct Stereo {
     /// Samples read that begin after `at`: silence goes before them.
     private var waiting: (start: Int64, samples: [Float])?
 
-    init(of track: AVAssetTrack, in asset: AVAsset, pieces: [CMTimeRange]) {
-        self.track = track
+    /// Each piece has its sound on one of the `tracks`, the one of its number of channels.
+    init(of tracks: [AVAssetTrack], in asset: AVAsset, pieces: [CMTimeRange]) {
+        self.tracks = tracks
         self.asset = asset
         self.pieces = pieces
         var stream = AudioStreamBasicDescription(
@@ -389,13 +389,21 @@ private struct Stereo {
 
     private mutating func open(_ piece: CMTimeRange) throws {
         end = sample(piece.end)
+        // The track with most of the piece: a neighbour's sound may reach in by a rounded tick.
+        // A piece without sound is on none, and any track then gives its silence.
+        func held(_ track: AVAssetTrack) -> Double {
+            ((track as? AVCompositionTrack)?.segments ?? []).filter { !$0.isEmpty }.reduce(0) {
+                $0 + CMTimeRangeGetIntersection($1.timeMapping.target, otherRange: piece).duration.seconds
+            }
+        }
+        let track = tracks.max { held($0) < held($1) }!
         let reader = try AVAssetReader(asset: asset)
         let output = AVAssetReaderTrackOutput(track: track, outputSettings: [
             AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: Int(sampleRate),
             AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true,
             AVLinearPCMIsNonInterleaved: false, AVLinearPCMIsBigEndianKey: false,
         ])
-        reader.timeRange = piece
+        reader.timeRange = CMTimeRange(start: nearestSample(piece.start), end: nearestSample(piece.end))
         reader.add(output)
         guard reader.startReading() else { throw reader.error ?? Failure("The sound cannot be read.") }
         reading = (reader, output)

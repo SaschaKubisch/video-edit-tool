@@ -38,8 +38,12 @@ extension Smoke.Run {
         model.selection = model.entries.first { $0.name == "b.mov" }?.url
         try await wait("b.mov in the viewer") { viewer.state == .ready }
         model.addToTimeline()
-        check(model.film?.frameCount == 168 && model.timelineNotice == "b.mov has another frame rate than the film.",
-              "timeline: a clip of another frame rate is refused: \(model.timelineNotice ?? "no notice")")
+        // 90 frames at 30 fps are 3 s, which are 72 frames of a 24 fps film.
+        check(model.film?.frameCount == 240 && model.timelineNotice == nil && model.film?.rate == FrameRate(24, 1),
+              "timeline: a clip of 30 fps joins the 24 fps film at its own speed, "
+                  + "\(model.film?.frameCount ?? 0) frames \(model.timelineNotice ?? "")")
         try await shot("walkthrough-18-other-rate")
+        model.undo()
+        check(model.film?.frameCount == 168, "timeline: undo takes it off again")
     }
 }

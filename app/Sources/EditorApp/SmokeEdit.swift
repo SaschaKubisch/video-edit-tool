@@ -17,7 +17,7 @@ extension Smoke.Run {
     /// come to the front: such a key or drag changes the film the run compares. The window is
     /// given only the run's own events, and the log says when another one was set aside.
     /// Keys typed into a text field get past this.
-    private func ignoreOthers() {
+    func ignoreOthers() {
         NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp, .leftMouseDragged,
                                                     .rightMouseDown, .rightMouseUp, .keyDown, .scrollWheel]) { event in
             let time = event.timestamp
@@ -37,7 +37,7 @@ extension Smoke.Run {
 
     private var ids: [SegmentID] { model.film?.segments.map(\.id) ?? [] }
 
-    private func pause(_ milliseconds: Int = 250) async throws {
+    func pause(_ milliseconds: Int = 250) async throws {
         try await Task.sleep(for: .milliseconds(milliseconds))
     }
 
@@ -69,7 +69,7 @@ extension Smoke.Run {
         try await pause(30)
     }
 
-    private func click(_ point: CGPoint) async throws {
+    func click(_ point: CGPoint) async throws {
         try await front()
         try await mouse(.leftMouseDown, point)
         try await mouse(.leftMouseUp, point)
@@ -112,7 +112,7 @@ extension Smoke.Run {
 
     /// A shortcut as the keyboard makes it: where a sign lies depends on its layout. The
     /// event goes to the menu, as from a key.
-    private func shortcut(_ signs: Set<String>, _ flags: CGEventFlags) async throws {
+    func shortcut(_ signs: Set<String>, _ flags: CGEventFlags) async throws {
         try await front()
         let events = (CGKeyCode(0)..<60).lazy.compactMap { code -> NSEvent? in
             guard let key = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: true) else { return nil }

@@ -17,11 +17,12 @@ extension Film {
     }
 
     /// The film with the whole clip at its end. Without a film, a new one in the clip's
-    /// frame rate: the first clip on the timeline sets the rate.
+    /// frame rate: the first clip on the timeline sets the rate. A clip of another rate
+    /// keeps its speed; of it, what fills whole film frames is taken.
     public static func adding(_ clip: Clip, to film: Film?) throws -> Film {
         var film = film ?? Film(rate: clip.rate)
         if film.segments.isEmpty { try film.apply(.setRate(clip.rate)) }
-        try film.apply(.append(clip, start: 0, count: clip.frameCount))
+        try film.apply(.append(clip, start: 0, count: clip.frames(at: film.rate)))
         return film
     }
 }
@@ -64,7 +65,7 @@ extension Film {
             let start = min(max(segment.start + moved, 0), segment.start + segment.count - 1)
             return (start, segment.start + segment.count - start)
         case .end:
-            return (segment.start, min(max(segment.count + moved, 1), segment.clip.frameCount - segment.start))
+            return (segment.start, min(max(segment.count + moved, 1), segment.clip.frames(at: rate) - segment.start))
         }
     }
 
@@ -79,7 +80,9 @@ extension Film {
     public func frame(following old: Film, at frame: Int) -> Int {
         let last = max(frameCount - 1, 0)
         guard let was = old.placement(at: frame) else { return min(max(frame, 0), last) }
-        let source = was.segment.start + (frame - was.start)
+        var source = was.segment.start + (frame - was.start)
+        // An emptied film may have been filled again at another rate.
+        if old.rate != rate { source = rate.frame(at: old.rate.time(ofFrame: source)) }
         let showing = placements.filter {
             $0.segment.clip.url == was.segment.clip.url
                 && source >= $0.segment.start && source < $0.segment.start + $0.segment.count

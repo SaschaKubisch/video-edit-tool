@@ -138,7 +138,7 @@ extension Smoke.Run {
     /// middle of each piece against the camera frame, cut and placed by the settled rule. A
     /// piece that gets the film's look is held against the camera frame graded here, and has
     /// to differ from the untouched one, so that a missing look is noticed.
-    private mutating func checkExport(_ file: URL, film: Film, seconds: Double, bytes: Int) async throws {
+    mutating func checkExport(_ file: URL, film: Film, seconds: Double, bytes: Int) async throws {
         let asset = AVURLAsset(url: file, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
         guard let video = try await asset.loadTracks(withMediaType: .video).first else {
             return check(false, "export: the file has video")
@@ -166,16 +166,18 @@ extension Smoke.Run {
         var graded = 0
         for segment in film.segments {
             let source = AVAssetImageGenerator(asset: AVURLAsset(url: segment.clip.url))
+            source.appliesPreferredTrackTransform = true
             source.requestedTimeToleranceBefore = .zero
             source.requestedTimeToleranceAfter = .zero
             let middle = segment.count / 2
-            let camera = try await source.image(at: segment.clip.rate.time(ofFrame: segment.start + middle)).image
+            let camera = try await source.image(at: film.rate.time(ofFrame: segment.start + middle)).image
             let written = try await exported.image(at: film.rate.time(ofFrame: at + middle)).image
-            // The rule, restated: 4096 x 2160 fills a 16:9 film, anything else is whole.
+            // The rule, restated: 4096 x 2160 fills a 16:9 film, anything else is whole, and
+            // nothing is enlarged.
             let frame = CGSize(width: film.size.width, height: film.size.height)
             let full = segment.clip.width == 4096 && segment.clip.height == 2160 && film.size.width == 3840
             let scale = full ? max(frame.width / 4096, frame.height / 2160)
-                : min(frame.width / CGFloat(segment.clip.width), frame.height / CGFloat(segment.clip.height))
+                : min(1, frame.width / CGFloat(segment.clip.width), frame.height / CGFloat(segment.clip.height))
             let placed = CGSize(width: CGFloat(segment.clip.width) * scale, height: CGFloat(segment.clip.height) * scale)
             let a = points(camera, placed: CGRect(x: (frame.width - placed.width) / 2, y: (frame.height - placed.height) / 2,
                                                    width: placed.width, height: placed.height), in: frame)
@@ -261,7 +263,7 @@ extension Smoke.Run {
     }
 
     /// The image placed into a frame, on black, scaled to 192 points across: four bytes a point.
-    private func points(_ image: CGImage, placed: CGRect, in frame: CGSize) -> [UInt8] {
+    func points(_ image: CGImage, placed: CGRect, in frame: CGSize) -> [UInt8] {
         let width = 192, height = Int((192 * frame.height / frame.width).rounded())
         let scale = CGFloat(width) / frame.width
         var bytes = [UInt8](repeating: 0, count: width * height * 4)

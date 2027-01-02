@@ -1,0 +1,847 @@
+{
+ "ticket": "0027-app-screen-recordings",
+ "title": "Screen recordings in the same film",
+ "spec": "context/swift-app.md",
+ "branch": "feat/0027-app-screen-recordings",
+ "started": "2027-01-01T14:03:46Z",
+ "ended": "2027-01-01T23:52:29Z",
+ "ended_by": "the screen of the Mac is locked: smoke.sh edit and mixed are left to the coordinator",
+ "verdict": {
+  "builder": "not_ready",
+  "reasons": [
+   "smoke.sh mixed and edit have not run since 0025 was merged: they need an unlocked screen",
+   "IMG_7493 is shown on its side, as its own file says; the stored picture is the upright one"
+  ],
+  "judge": null
+ },
+ "summary": "Camera clips, phone clips and screen recordings go into one film at their own speed, each shown the way its file says. The tests and the real-clip runs pass on the last commit. The two window runs that click need an unlocked screen.",
+ "steps": [
+  {
+   "n": 1,
+   "summary": "Baseline on 97cca3c: 161 tests in 21 suites passed"
+  },
+  {
+   "n": 2,
+   "summary": "25, 29.97, 60 fps and varying rates in one film, exact frames"
+  },
+  {
+   "n": 3,
+   "summary": "As It Is, Fit, Fill per clip; one sizing rule in Framing.swift"
+  },
+  {
+   "n": 4,
+   "summary": "smoke.sh mixed passed on 2cfe411; not since the merge"
+  },
+  {
+   "n": 5,
+   "summary": "README and DESIGN.md updated; checks run on the merged commit"
+  }
+ ],
+ "tests": [
+  {
+   "kind": "unit",
+   "name": "aClipIsShownTheWayItsFileSays (seven transforms, with and without a look)",
+   "proves": "invariant I2",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "eachPiecesSoundIsAtTheNearestSampleOfItsPlace (29.97 and 25)",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "aRateBelowOnePictureAnHourIsNotTaken",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "eachClipsSoundKeepsItsChannelsBesideClipsOfOtherCounts",
+   "proves": "invariant I2",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "aPhonesUnevenStepsAreItsRateOnAverage",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "aRateWithALargeTimescaleCountsItsFramesExactly",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "aFilmFileAtItsBoundsIsReadOrRefusedAndDoesNotCrash",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "aFilmTakesClipsOfOtherRatesAtTheRateOfItsFirst",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "aLongClipKeepsEveryFrameNumberWhole",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "everyFilmFrameShowsThePictureAndSoundOfItsTime",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "aLongClipOfAnotherRateDoesNotDrift",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "thePartsOfASplitClipShowTheSameFramesAsBefore",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "editsOfAClipOfAnotherRateStayExactAndUndo",
+   "proves": "invariant I3",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "aMixedFilmIsSavedAndReadWithTheSameFrames",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "aFilmSavedBeforeOpensWithTheSameFrames",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "aRecordingOfTheSoundStaysAtItsOffsetInAFilmOfAnotherRate",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "aVaryingFrameRateIsSeenAndShownAtItsTimes",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "aMixedFilmPlaysAcrossTheCutWithThePicturesOfItsTimes",
+   "proves": "invariant I2",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "withNothingChosenNothingIsEnlarged",
+   "proves": "step 3",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "eachSettingIsTheSameInViewerAndExport",
+   "proves": "invariant I2",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "mixedSizesAndRatesExportTheViewersFrames",
+   "proves": "invariant I2",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "aSettingIsAStepToUndoAndBothPartsOfASplitKeepIt",
+   "proves": "step 3",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "aScreenRecordingKeepsItsColoursItsSoundAndGetsNoLook",
+   "proves": "step 3",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "end to end",
+   "name": "smoke.sh mixed (on 2cfe411): viewer and export show the same frame",
+   "proves": "invariant I2",
+   "result": "pass",
+   "evidence": "invariant-I2-mixed-one-composition-1280x800.png"
+  },
+  {
+   "kind": "end to end",
+   "name": "smoke.sh mixed (on 2cfe411): picture settings, undo, export, pictures and sound",
+   "proves": "step 4",
+   "result": "pass",
+   "evidence": "walkthrough-74-mixed-exported-1280x800.png"
+  }
+ ],
+ "not_tested": [
+  {
+   "what": "smoke.sh mixed and edit",
+   "reason": "screen locked; the coordinator runs them after it is unlocked"
+  },
+  {
+   "what": "Screenshots of the window as it is now",
+   "reason": "those shown are from 2cfe411, before 0025 and the rotation; there is none of a rotated clip"
+  },
+  {
+   "what": "IMG_7493 and IMG_7494 looked at",
+   "reason": "read in frames of an export, deleted afterwards as no picture of them goes into git; not in the window"
+  },
+  {
+   "what": "Picture against source for IMG_7493, Monk Meditation and the screen recording",
+   "reason": "every frame is nearest its own picture; none is clearly apart from neighbours"
+  },
+  {
+   "what": "Manual rotation of a clip whose file is wrong",
+   "reason": "not asked for; the app has no such control"
+  },
+  {
+   "what": "A quarter-turned clip in a film saved before",
+   "reason": "by the code it is listed as having another picture size; not tried"
+  },
+  {
+   "what": "Four .braw files of Recordings_261212",
+   "reason": "AVFoundation hands out no video track for them (C078 to C081); the 177 that load carry no turn"
+  },
+  {
+   "what": "Real screen recordings, the user's sample included",
+   "reason": "none named; generated 3440x1440 only"
+  },
+  {
+   "what": "HUMAN CHECK: small text of a real recording",
+   "reason": "only generated 14 px text was read"
+  },
+  {
+   "what": "A varying frame rate written by macOS",
+   "reason": "only files generated by AVAssetWriter"
+  },
+  {
+   "what": "Display P3 or HDR recordings",
+   "reason": "only Rec.709 clips were used"
+  },
+  {
+   "what": "Real mouse, trackpad and the 1000 x 640 window",
+   "reason": "events posted inside the app, at 1280 x 800"
+  }
+ ],
+ "commands": [
+  {
+   "command": "swift test --package-path app",
+   "exit_code": 0,
+   "commit": "97cca3c",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/smoke.sh switching",
+   "exit_code": 0,
+   "commit": "1b68adf",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/smoke.sh mixed",
+   "exit_code": 1,
+   "commit": "b7ba30c",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/smoke.sh edit",
+   "exit_code": 1,
+   "commit": "b7ba30c",
+   "whole_suite": false
+  },
+  {
+   "command": ".venv/bin/python -m unittest discover -s tests",
+   "exit_code": 0,
+   "commit": "e785274",
+   "whole_suite": false
+  },
+  {
+   "command": "swift test --package-path app --filter MixedClipTests",
+   "exit_code": 0,
+   "commit": "e785274",
+   "whole_suite": false
+  },
+  {
+   "command": "swift test --package-path app",
+   "exit_code": 0,
+   "commit": "e785274",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/smoke.sh",
+   "exit_code": 0,
+   "commit": "e785274",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/smoke.sh relink",
+   "exit_code": 0,
+   "commit": "e785274",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/smoke.sh colour",
+   "exit_code": 0,
+   "commit": "e785274",
+   "whole_suite": false
+  },
+  {
+   "command": "BRAW_CLIPS=Recordings_261219 MIXED_CLIPS=Recordings_261212 app/scripts/check-real.sh mixed",
+   "exit_code": 0,
+   "commit": "e785274",
+   "whole_suite": false
+  },
+  {
+   "command": "BRAW_CLIPS=Recordings_261003 MIXED_CLIPS=Recordings_261212 app/scripts/check-real.sh mixed",
+   "exit_code": 0,
+   "commit": "e785274",
+   "whole_suite": false
+  },
+  {
+   "command": "BRAW_CLIPS=Recordings_261219 VE_LOOK=gen5 app/scripts/check-real.sh export",
+   "exit_code": 0,
+   "commit": "e785274",
+   "whole_suite": false
+  },
+  {
+   "command": "BRAW_CLIPS=Recordings_261219 app/scripts/check-real.sh playback",
+   "exit_code": 0,
+   "commit": "e785274",
+   "whole_suite": false
+  }
+ ],
+ "screenshots": [
+  {
+   "file": "walkthrough-70-mixed-as-is",
+   "claim": "Recording on the timeline at its own size, black all round",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-71-mixed-fit",
+   "claim": "Fit: full width, black above and below",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-72-mixed-fill",
+   "claim": "Fill: frame covered, sides cut",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-73-mixed-undone",
+   "claim": "Two undos: at its own size again",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-74-mixed-exported",
+   "claim": "The mixed film is exported",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-75-mixed-exported-text",
+   "claim": "Exported frame at full pixels: 14 px text readable",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-18-other-rate",
+   "claim": "A 30 fps clip joins a 24 fps film",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "invariant-I2-mixed-one-composition",
+   "claim": "Viewer frame and exported frame agree",
+   "sizes": [
+    "1280x800"
+   ]
+  }
+ ],
+ "journeys": [
+  {
+   "role": "owner",
+   "steps": [
+    {
+     "n": 1,
+     "caption": "Recording on the timeline at its own size, black all round",
+     "screenshot": "walkthrough-70-mixed-as-is",
+     "before": null
+    },
+    {
+     "n": 2,
+     "caption": "Fit: full width, black above and below",
+     "screenshot": "walkthrough-71-mixed-fit",
+     "before": null
+    },
+    {
+     "n": 3,
+     "caption": "Fill: frame covered, sides cut",
+     "screenshot": "walkthrough-72-mixed-fill",
+     "before": null
+    },
+    {
+     "n": 4,
+     "caption": "Two undos: at its own size again",
+     "screenshot": "walkthrough-73-mixed-undone",
+     "before": null
+    },
+    {
+     "n": 5,
+     "caption": "The mixed film is exported",
+     "screenshot": "walkthrough-74-mixed-exported",
+     "before": null
+    },
+    {
+     "n": 6,
+     "caption": "Exported frame at full pixels: 14 px text readable",
+     "screenshot": "walkthrough-75-mixed-exported-text",
+     "before": null
+    }
+   ]
+  }
+ ],
+ "changes": [
+  {
+   "file": "app/DESIGN.md",
+   "module": "docs",
+   "added": 11,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "text"
+  },
+  {
+   "file": "app/README.md",
+   "module": "docs",
+   "added": 53,
+   "removed": 6,
+   "risk": "low",
+   "risk_reason": "text"
+  },
+  {
+   "file": "app/Sources/EditorApp/AppModel+Edit.swift",
+   "module": "EditorApp",
+   "added": 14,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "window and smoke runs"
+  },
+  {
+   "file": "app/Sources/EditorApp/ClipList.swift",
+   "module": "EditorApp",
+   "added": 6,
+   "removed": 1,
+   "risk": "low",
+   "risk_reason": "window and smoke runs"
+  },
+  {
+   "file": "app/Sources/EditorApp/PictureViews.swift",
+   "module": "EditorApp",
+   "added": 51,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "window and smoke runs"
+  },
+  {
+   "file": "app/Sources/EditorApp/Smoke.swift",
+   "module": "EditorApp",
+   "added": 8,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "window and smoke runs"
+  },
+  {
+   "file": "app/Sources/EditorApp/SmokeEdit.swift",
+   "module": "EditorApp",
+   "added": 4,
+   "removed": 4,
+   "risk": "low",
+   "risk_reason": "window and smoke runs"
+  },
+  {
+   "file": "app/Sources/EditorApp/SmokeExport.swift",
+   "module": "EditorApp",
+   "added": 7,
+   "removed": 5,
+   "risk": "low",
+   "risk_reason": "window and smoke runs"
+  },
+  {
+   "file": "app/Sources/EditorApp/SmokeMixed.swift",
+   "module": "EditorApp",
+   "added": 296,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "window and smoke runs"
+  },
+  {
+   "file": "app/Sources/EditorApp/SmokeMixedReal.swift",
+   "module": "EditorApp",
+   "added": 322,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "window and smoke runs"
+  },
+  {
+   "file": "app/Sources/EditorApp/SmokePlayback.swift",
+   "module": "EditorApp",
+   "added": 2,
+   "removed": 2,
+   "risk": "low",
+   "risk_reason": "window and smoke runs"
+  },
+  {
+   "file": "app/Sources/EditorApp/SmokeTimeline.swift",
+   "module": "EditorApp",
+   "added": 6,
+   "removed": 2,
+   "risk": "low",
+   "risk_reason": "window and smoke runs"
+  },
+  {
+   "file": "app/Sources/EditorApp/ViewerPane.swift",
+   "module": "EditorApp",
+   "added": 3,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "window and smoke runs"
+  },
+  {
+   "file": "app/Sources/Engine/Clip.swift",
+   "module": "Engine",
+   "added": 52,
+   "removed": 5,
+   "risk": "medium",
+   "risk_reason": "shared engine code every film goes through"
+  },
+  {
+   "file": "app/Sources/Engine/Composition.swift",
+   "module": "Engine",
+   "added": 70,
+   "removed": 30,
+   "risk": "medium",
+   "risk_reason": "shared engine code every film goes through"
+  },
+  {
+   "file": "app/Sources/Engine/Export.swift",
+   "module": "Engine",
+   "added": 16,
+   "removed": 8,
+   "risk": "medium",
+   "risk_reason": "shared engine code every film goes through"
+  },
+  {
+   "file": "app/Sources/Engine/Film.swift",
+   "module": "Engine",
+   "added": 25,
+   "removed": 14,
+   "risk": "medium",
+   "risk_reason": "shared engine code every film goes through"
+  },
+  {
+   "file": "app/Sources/Engine/FilmFile.swift",
+   "module": "Engine",
+   "added": 26,
+   "removed": 5,
+   "risk": "medium",
+   "risk_reason": "shared engine code every film goes through"
+  },
+  {
+   "file": "app/Sources/Engine/Frames.swift",
+   "module": "Engine",
+   "added": 33,
+   "removed": 8,
+   "risk": "medium",
+   "risk_reason": "shared engine code every film goes through"
+  },
+  {
+   "file": "app/Sources/Engine/Framing.swift",
+   "module": "Engine",
+   "added": 42,
+   "removed": 0,
+   "risk": "medium",
+   "risk_reason": "shared engine code every film goes through"
+  },
+  {
+   "file": "app/Sources/Engine/LookCompositor.swift",
+   "module": "Engine",
+   "added": 14,
+   "removed": 2,
+   "risk": "medium",
+   "risk_reason": "shared engine code every film goes through"
+  },
+  {
+   "file": "app/Sources/Engine/Relink.swift",
+   "module": "Engine",
+   "added": 8,
+   "removed": 2,
+   "risk": "medium",
+   "risk_reason": "shared engine code every film goes through"
+  },
+  {
+   "file": "app/Sources/Engine/Timeline.swift",
+   "module": "Engine",
+   "added": 7,
+   "removed": 4,
+   "risk": "medium",
+   "risk_reason": "shared engine code every film goes through"
+  },
+  {
+   "file": "app/Sources/Engine/Upright.swift",
+   "module": "Engine",
+   "added": 23,
+   "removed": 0,
+   "risk": "medium",
+   "risk_reason": "shared engine code every film goes through"
+  },
+  {
+   "file": "app/Sources/TestClips/Screens.swift",
+   "module": "TestClips",
+   "added": 148,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "generated clips"
+  },
+  {
+   "file": "app/Sources/TestClips/TestClips.swift",
+   "module": "TestClips",
+   "added": 44,
+   "removed": 6,
+   "risk": "low",
+   "risk_reason": "generated clips"
+  },
+  {
+   "file": "app/Sources/make-clips/MixedClips.swift",
+   "module": "make-clips",
+   "added": 15,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "generated clips"
+  },
+  {
+   "file": "app/Sources/make-clips/main.swift",
+   "module": "make-clips",
+   "added": 13,
+   "removed": 1,
+   "risk": "low",
+   "risk_reason": "generated clips"
+  },
+  {
+   "file": "app/Tests/EngineTests/CompositionTests.swift",
+   "module": "Tests",
+   "added": 2,
+   "removed": 1,
+   "risk": "low",
+   "risk_reason": "tests"
+  },
+  {
+   "file": "app/Tests/EngineTests/DocumentTests.swift",
+   "module": "Tests",
+   "added": 2,
+   "removed": 2,
+   "risk": "low",
+   "risk_reason": "tests"
+  },
+  {
+   "file": "app/Tests/EngineTests/MixedClipTests.swift",
+   "module": "Tests",
+   "added": 685,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "tests"
+  },
+  {
+   "file": "app/Tests/EngineTests/PlaybackTests.swift",
+   "module": "Tests",
+   "added": 3,
+   "removed": 1,
+   "risk": "low",
+   "risk_reason": "tests"
+  },
+  {
+   "file": "app/Tests/EngineTests/RotationTests.swift",
+   "module": "Tests",
+   "added": 150,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "tests"
+  },
+  {
+   "file": "app/Tests/EngineTests/SameFrameTests.swift",
+   "module": "Tests",
+   "added": 29,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "tests"
+  },
+  {
+   "file": "app/Tests/EngineTests/SoundPlaceTests.swift",
+   "module": "Tests",
+   "added": 65,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "tests"
+  },
+  {
+   "file": "app/scripts/check-real.sh",
+   "module": "scripts",
+   "added": 28,
+   "removed": 6,
+   "risk": "low",
+   "risk_reason": "smoke script"
+  },
+  {
+   "file": "app/scripts/smoke.sh",
+   "module": "scripts",
+   "added": 21,
+   "removed": 1,
+   "risk": "low",
+   "risk_reason": "smoke script"
+  }
+ ],
+ "problems": [
+  {
+   "problem": "Export lacked frames where a source picture repeats",
+   "cause": "AVFoundation hands out no picture without a change",
+   "fix": "A ramp on out-of-step clips draws every frame",
+   "commit": "a52055c"
+  },
+  {
+   "problem": "Bars came out green beside a ramped recording",
+   "cause": "An opacity ramp blends over an unfilled background",
+   "fix": "The ramp is on the transform instead",
+   "commit": "a52055c"
+  },
+  {
+   "problem": "First full run: two tests failed",
+   "cause": "They listed the old properties and expected the old refusal",
+   "fix": "Lists name framing and variable; the assert expects joining",
+   "commit": "a52055c"
+  },
+  {
+   "problem": "smoke.sh mixed failed twice of five runs, load 41 and 50",
+   "cause": "It read the window before a click or undo had arrived",
+   "fix": "It waits for the effect; four later runs passed",
+   "commit": "2cfe411"
+  },
+  {
+   "problem": "smoke.sh states failed once at load 54",
+   "cause": "Not established; a 5 s wait for an added clip ran out",
+   "fix": "Ticket 0030 found the cause; its fix is merged",
+   "commit": "407462b"
+  },
+  {
+   "problem": "A damaged film file or a fine timescale crashed the app",
+   "cause": "Frames times two rates overflowed 64 bits",
+   "fix": "Product kept in 128 bits, count capped",
+   "commit": "e85a761"
+  },
+  {
+   "problem": "Phone clips were read as 31.58 fps with extra frames",
+   "cause": "The shortest of uneven steps named the rate",
+   "fix": "The average step gives the rate",
+   "commit": "d0e7d3c"
+  },
+  {
+   "problem": "Mono after stereo was heard on the left only",
+   "cause": "One composition sound track took the first clip's channels",
+   "fix": "One track for each channel count",
+   "commit": "34fdd5c"
+  },
+  {
+   "problem": "Phone clips were shown upside down or on their side",
+   "cause": "The track transform was not read",
+   "fix": "Upright size and a turn before the framing",
+   "commit": "4af2560"
+  },
+  {
+   "problem": "Sound at 29.97 lay one sample off",
+   "cause": "Pieces begin between two samples; 3 of 8 pieces of a generated film were off in the export, and the check rounded on its own",
+   "fix": "Placed on the nearest sample; the check calculates the place beforehand",
+   "commit": "d73cd9e"
+  },
+  {
+   "problem": "A huge frame duration overflowed",
+   "cause": "No lower bound on the rate",
+   "fix": "Below one picture an hour it is not taken",
+   "commit": "6d718c2"
+  },
+  {
+   "problem": "The real-clip check took too long",
+   "cause": "Its search over every sound position copied arrays; stopped by hand after 16 min",
+   "fix": "Vector routines",
+   "commit": "e785274"
+  },
+  {
+   "problem": "check-real.sh mixed 25 once timed out on the looked export (600 s), load 105 to 130",
+   "cause": "Not established; other test runs loaded the Mac",
+   "fix": "None; the same commit exported in 10.0 s at load 28 on the second run",
+   "commit": "e785274"
+  }
+ ],
+ "videos": [],
+ "traces": [],
+ "coverage": null,
+ "pdf": null,
+ "rounds": [],
+ "diagrams": [
+  {
+   "title": "Modules and dependencies",
+   "text": "flowchart LR\n  App[EditorApp: picture row, smoke mixed] --> Film[Engine: film edits]\n  App --> Framing[Engine: sizing rule]\n  Comp[Engine: composition] --> Framing\n  Comp --> Film\n  Film --> Clip[Engine: clip and its pace]\n  File[Engine: film file] --> Film\n  Viewer --> Comp\n  Export --> Comp\n  classDef changed fill:#fff3bf,stroke:#b38600\n  class App,Film,Framing,Comp,Clip,File changed\n  subgraph Legend\n    L[changed]:::changed\n  end"
+  },
+  {
+   "title": "A film frame of a clip of another rate",
+   "text": "sequenceDiagram\n  participant F as Film\n  participant C as Composition\n  participant A as AVFoundation\n  C->>F: segment start and count in film frames\n  C->>A: that stretch of time of the clip\n  A->>C: at film frame f, the source picture on screen at that time"
+  }
+ ]
+}

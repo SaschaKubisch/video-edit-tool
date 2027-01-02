@@ -72,9 +72,9 @@ extension FilmFileTests {
             let clip = Clip(url: URL(fileURLWithPath: "/a.mov"), frameCount: 1, rate: FrameRate(25, 1), width: 2,
                             height: 2, hasAudio: false)
             #expect(Mirror(reflecting: Segment(id: 1, clip: clip, start: 0, count: 1)).children.compactMap(\.label).sorted()
-                == ["clip", "count", "id", "start"])
+                == ["clip", "count", "framing", "id", "start"])
             #expect(Mirror(reflecting: clip).children.compactMap(\.label).sorted()
-                == ["bytes", "frameCount", "hasAudio", "height", "rate", "url", "width"])
+                == ["bytes", "frameCount", "hasAudio", "height", "rate", "url", "variable", "width"])
         }
 
         @Test func aDuplicateIsANewUnsavedDocumentWithTheSameFilm() async throws {

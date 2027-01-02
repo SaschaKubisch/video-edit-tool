@@ -13,13 +13,15 @@ final class LookInstruction: NSObject, AVVideoCompositionInstructionProtocol, @u
     let passthroughTrackID = kCMPersistentTrackID_Invalid
     let track: CMPersistentTrackID
     let transform: CGAffineTransform
+    let turned: Bool
     let cubes: [(size: Int, data: Data)]
 
     init(_ timeRange: CMTimeRange, track: CMPersistentTrackID, transform: CGAffineTransform,
-         cubes: [(size: Int, data: Data)]) {
+         turned: Bool, cubes: [(size: Int, data: Data)]) {
         self.timeRange = timeRange
         self.track = track
         self.transform = transform
+        self.turned = turned
         self.cubes = cubes
         requiredSourceTrackIDs = [NSNumber(value: track)]
     }
@@ -72,7 +74,17 @@ final class LookCompositor: NSObject, AVVideoCompositing, @unchecked Sendable {
                 // which is the same counted from the top or from the bottom.
                 let frame = request.renderContext.videoComposition.renderSize
                 let width = CVPixelBufferGetWidth(target), height = CVPixelBufferGetHeight(target)
-                let placed = image.transformed(by: instruction.transform.concatenating(
+                // The transform counts from the top, Core Image from the bottom. Scaling and
+                // centring is the same either way; a turn is not, and is taken there and back.
+                var transform = instruction.transform
+                if instruction.turned {
+                    func flip(_ height: CGFloat) -> CGAffineTransform {
+                        CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: height)
+                    }
+                    transform = flip(CGFloat(CVPixelBufferGetHeight(source))).concatenating(transform)
+                        .concatenating(flip(frame.height))
+                }
+                let placed = image.transformed(by: transform.concatenating(
                     CGAffineTransform(scaleX: CGFloat(width) / frame.width, y: CGFloat(height) / frame.height)))
                 let bounds = CGRect(x: 0, y: 0, width: width, height: height)
                 // The bars are black and do not go through the LUT.

@@ -86,6 +86,17 @@ sure is named, not played: the words "uncertain: camera sound" stand in place of
 typed offset is marked "typed", a recording picked by hand "chosen by hand", which has no
 certainty.
 
+## Picture
+
+With the film in the viewer, one row under it, above the colour bar: "Picture" with the three
+segments As It Is, Fit and Fill, and beside them in the secondary colour what that does to the
+clip: "screen.mov: at its own size, black all round". It is about the selected clip of the
+timeline, else the clip on screen. It is not there while the viewer shows a clip of the list,
+which is always shown in its own size. A clip of a varying frame rate says so on a further line
+of its row in the clip list.
+
+A clip is shown the way its file says, upright, and the clip list names the upright size.
+
 ## Colour
 
 | Place | Holds |

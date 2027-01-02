@@ -89,6 +89,10 @@ public enum FilmFile {
         let width: Int
         let height: Int
         let sound: Bool
+        /// Missing when the clip has the film's rate.
+        let rate: Rate?
+        /// Missing for a clip of one frame rate.
+        let variable: Bool?
     }
 
     private struct Piece: Codable {
@@ -98,6 +102,8 @@ public enum FilmFile {
         let clip: Int
         let start: Int
         let count: Int
+        /// A `Framing`, missing while the picture is as it is.
+        let framing: String?
     }
 
     /// `loose` and `looseColour` are what was set before the first clip, saved with a film
@@ -110,7 +116,8 @@ public enum FilmFile {
                 clips.append(segment.clip)
                 return clips.count - 1
             }()
-            return Piece(id: segment.id, clip: index, start: segment.start, count: segment.count)
+            return Piece(id: segment.id, clip: index, start: segment.start, count: segment.count,
+                         framing: segment.framing == .asIs ? nil : segment.framing.rawValue)
         }
         let size = film?.size ?? .new
         let highest = film?.segments.map(\.id).max() ?? 0
@@ -119,7 +126,9 @@ public enum FilmFile {
             rate: film.map { Rate(frames: $0.rate.frames, seconds: $0.rate.seconds) },
             clips: clips.map {
                 Source(path: $0.url.path, bytes: $0.bytes, frames: $0.frameCount, width: $0.width,
-                       height: $0.height, sound: $0.hasAudio)
+                       height: $0.height, sound: $0.hasAudio,
+                       rate: $0.rate == film?.rate ? nil : Rate(frames: $0.rate.frames, seconds: $0.rate.seconds),
+                       variable: $0.variable ? true : nil)
             },
             segments: segments, sounds: entries(film?.sounds ?? loose),
             nextSegment: film.flatMap { $0.nextSegment == highest + 1 ? nil : $0.nextSegment },
@@ -173,7 +182,7 @@ public enum FilmFile {
             guard content.segments.isEmpty else { throw Failure("The film file is damaged and cannot be read.") }
             return (nil, sounds, colour)
         }
-        guard rate.frames > 0, rate.seconds > 0 else { throw Failure("The film file names no frame rate.") }
+        guard rate.frames > 0, rate.seconds > 0, rate.frames <= 10_000_000, rate.seconds <= 10_000_000 else { throw Failure("The film file names no frame rate.") }
         var film = Film(rate: FrameRate(rate.frames, rate.seconds))
         try film.apply(.setSize(FrameSize(width: content.size.width, height: content.size.height)))
         for piece in content.segments {
@@ -181,9 +190,21 @@ public enum FilmFile {
                 throw Failure("The film file is damaged and cannot be read.")
             }
             let source = content.clips[piece.clip]
-            let clip = Clip(url: URL(fileURLWithPath: source.path), frameCount: source.frames, rate: film.rate,
-                            width: source.width, height: source.height, hasAudio: source.sound, bytes: source.bytes)
+            let own = source.rate.map { FrameRate($0.frames, $0.seconds) } ?? film.rate
+            // The bounds keep the sums with frame numbers inside a whole number.
+            guard own.frames > 0, own.seconds > 0, own.frames <= 10_000_000, own.seconds <= 10_000_000,
+                  source.frames > 0, source.frames <= 100_000_000
+            else { throw Failure("The film file is damaged and cannot be read.") }
+            let clip = Clip(url: URL(fileURLWithPath: source.path), frameCount: source.frames, rate: own,
+                            width: source.width, height: source.height, hasAudio: source.sound, bytes: source.bytes,
+                            variable: source.variable ?? false)
             try film.apply(.append(clip, start: piece.start, count: piece.count))
+            if let name = piece.framing {
+                guard let framing = Framing(rawValue: name), let added = film.segments.last else {
+                    throw Failure("The film file names a picture setting this version of the app does not know.")
+                }
+                try film.apply(.framing(added.id, framing))
+            }
         }
         let ids = content.segments.compactMap(\.id)
         // All or none: a file with some was not written by this app.

@@ -5,8 +5,20 @@ import TestClips
 // makes the empty folder FOLDER/empty. `make-clips FOLDER playback` also writes clips of two
 // frame sizes into FOLDER/playback, to try the playback measurement without real footage.
 let playback = CommandLine.arguments.count == 3 && CommandLine.arguments[2] == "playback"
+// `make-clips FOLDER mixed` writes only the clips of `smoke.sh mixed`, into FOLDER/mixed.
+if CommandLine.arguments.count == 3, CommandLine.arguments[2] == "mixed" {
+    let folder = URL(fileURLWithPath: CommandLine.arguments[1]).appendingPathComponent("mixed")
+    try await writeMixedClips(to: folder)
+    exit(0)
+}
+// `make-clips FOLDER screen` writes 15 s of a screen recording, for check-real.sh mixed.
+if CommandLine.arguments.count == 3, CommandLine.arguments[2] == "screen" {
+    let file = URL(fileURLWithPath: CommandLine.arguments[1]).appendingPathComponent("screen.mov")
+    try await TestClips.writeScreen(to: file, frames: 900, loudness: 0.12)
+    exit(0)
+}
 guard CommandLine.arguments.count == 2 || playback else {
-    print("usage: make-clips FOLDER [playback]")
+    print("usage: make-clips FOLDER [playback|mixed|screen]")
     exit(2)
 }
 let root = URL(fileURLWithPath: CommandLine.arguments[1])

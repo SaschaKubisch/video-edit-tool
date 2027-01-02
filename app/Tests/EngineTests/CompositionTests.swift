@@ -69,7 +69,8 @@ struct CompositionTests {
         let folder = try TemporaryFolder()
         let a = try await clip(folder, "a.mov", width: 320, height: 180)
         var film = Film(rate: FrameRate(30, 1))
-        #expect(throws: (any Error).self) { try film.apply(.append(a, start: 0, count: 10)) }  // another rate
+        // 24 frames at 24 fps are 30 film frames at 30: one more is past the end.
+        #expect(throws: (any Error).self) { try film.apply(.append(a, start: 0, count: 31)) }
         film = Film(rate: a.rate)
         #expect(throws: (any Error).self) { try film.apply(.append(a, start: 20, count: 10)) }  // past the end
         #expect(throws: (any Error).self) { try film.apply(.append(a, start: 0, count: 0)) }

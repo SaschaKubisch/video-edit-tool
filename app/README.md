@@ -11,6 +11,7 @@ app/scripts/build-app.sh                     # builds app/.build/VideoEdit.app, 
 app/scripts/smoke.sh                         # the window on generated clips, with screenshots
 app/scripts/smoke.sh relink                  # save a film, move its clips, find them again
 app/scripts/smoke.sh edit                    # edit the timeline by mouse and keys
+app/scripts/smoke.sh mixed                   # a camera clip and a screen recording in one film
 app/scripts/smoke.sh colour                  # looks per clip and the unknown-colour question
 app/scripts/smoke.sh switching               # 500 changes from clip to clip on generated clips
 BRAW_CLIPS=FOLDER app/scripts/check-real.sh open       # open and play real clips
@@ -18,6 +19,7 @@ BRAW_CLIPS=FOLDER app/scripts/check-real.sh playback   # measure playback on rea
 BRAW_CLIPS=FOLDER app/scripts/check-real.sh export     # export a few seconds of real clips
 BRAW_CLIPS=FOLDER app/scripts/check-real.sh match      # match the sound of real clips
 BRAW_CLIPS=FOLDER app/scripts/check-real.sh colour     # compare colours with the Python tool
+BRAW_CLIPS=A MIXED_CLIPS=B app/scripts/check-real.sh mixed  # camera and phone clips on one film
 ```
 
 `smoke.sh edit` sends mouse and keys, so it needs an unlocked screen and the front: it waits
@@ -40,8 +42,8 @@ called damaged; the reason's second line holds the system's error codes.
 ## The timeline
 
 "Add to Timeline" (or E) puts the whole chosen clip at the end of the film. The first clip sets
-the film's frame rate; a clip of another rate is refused. A new film is 3840 x 2160. Click or
-drag on the ruler to move the playhead.
+the film's frame rate; a clip of another size or rate joins it (see the next section). A new
+film is 3840 x 2160. Click or drag on the ruler to move the playhead.
 
 The film has no gaps: its clips follow each other. Editing is by hand:
 
@@ -63,11 +65,54 @@ nothing until the mouse lets go, and is one step. After an edit the viewer stays
 it showed; where that picture was cut away, on the nearest frame of its clip, and where the clip
 is gone, where what followed begins. A film that was playing plays on.
 
+## Clips of other sizes and frame rates
+
+A screen recording and camera clips go into one film. The film keeps the frame rate it began
+with, also when that clip is moved or deleted; only a film that was emptied takes another.
+
+**Speed.** A clip of another rate keeps its speed. Each film frame shows the source picture that
+is on screen at its time: 60 fps in a 25 fps film leaves pictures out, 25 in 60 repeats them.
+Of a clip, as many whole film frames are taken as it fills; a rest shorter than one film frame
+is left. Where a segment says `start` and `count`, these are frames at the film's rate, for
+every clip. So all positions, cuts and snapping are whole numbers, and the parts of a split
+show the same pictures as the clip did before.
+
+**A phone's clips.** They are 30 a second in steps that are a little uneven (19, 20 and 21 six
+hundredths of a second). Their rate is taken from the average over the file, not from the
+shortest step, and each film frame is fitted to the picture of its time.
+
+**Rotation.** A clip is shown the way its file says (the video track's transform; a phone writes
+it instead of turning its pixels). Its width and height are those of the upright picture: a
+clip filmed upright is 2160 x 3840, and with nothing chosen it stands in a 16:9 film with
+black beside it. A mirrored or slanted transform, which no camera here writes, is applied as
+it is. A film saved before this with a quarter-turned clip records the size as stored: the app
+then lists the clip as having another picture size and does not take it.
+
+**Size.** The rule is written once, in `Framing.swift`. With nothing chosen nothing is enlarged:
+a larger picture is reduced until all of it is seen, a smaller one keeps its own size with black
+around it (3440 x 1440 in 3840 x 2160 has black on all four sides). A 4096 x 2160 clip in a 16:9
+film fills the frame with its sides cut, as before. Under the viewer, with the film in it,
+"Picture" chooses for the selected clip of the timeline, else the one on screen: As It Is, Fit
+(all of it, enlarged to the frame) or Fill (the frame covered, sides or top and bottom cut). It
+is one step to undo, is saved, and both parts of a split keep it. Before this, a clip smaller
+than the film was enlarged to fit; a film saved then opens with such clips at their own size.
+
+**Sound and colour.** A screen recording plays its own sound unless a recording is paired with
+it or chosen for it. It is not camera log, so it gets no look. At 29.97 a film frame begins
+between two samples (every 1601.6 at 48 kHz); each piece's sound is placed at the nearest
+sample, so at most half a sample from its place.
+
+**Varying frame rate.** macOS screen recordings often have one. The app reads the time of each
+picture from the file's index (not for `.braw`). Where the pictures do not follow one step, the
+clip list says "Variable frame rate"; the film shows each picture from its own time on. The
+rate shown for such a clip is the pace of its quick stretches, at most 60, and a film that
+begins with it takes that rate.
+
 ### Edit operations
 
 Every change of the film is a case of `FilmEdit` (`Film.swift`): `append`, `trim` (the stretch of
 the clip a segment shows), `split` (before a film frame), `move` (before another segment or to
-the end), `delete`, `setSize`, `setRate` (only for a film without clips), the sound edits,
+the end), `delete`, `framing`, `setSize`, `setRate` (only for a film without clips), the sound edits,
 `relink` and `restore` (undo and redo). A segment is named by an id that is saved with the film.
 The first part of a split keeps it; an id is not given out again after a delete (an undone step
 gives its id back). An edit that does not fit, such as a clip with no frame or one beyond its
@@ -76,7 +121,7 @@ material, is refused with a sentence and changes nothing. Times are whole frames
 ### Undo
 
 Each action of the user is one step on the document's undo manager: Add Clip, Trim, Split Clip,
-Move Clip, Delete Clip, Change Size, Choose Recording, Set Offset, Confirm Recording, Use the
+Move Clip, Delete Clip, Set Picture, Change Size, Choose Recording, Set Offset, Confirm Recording, Use the
 Match. Opening another film or going back to a saved version empties the steps.
 
 What matching found and where moved files are is no step. Undo and redo change what the user
@@ -96,6 +141,7 @@ it or quit; until then macOS keeps its copy in `~/Library/Autosave Information`.
 holds one film: opening another takes its place.
 
 - The file (JSON) holds what was chosen: the size, the frame rate, the segments with their
+  picture setting and, for a clip of another or a varying rate, that rate; with their
   ids (a film saved before they had ids opens with them numbered in order) and, of each
   clip, its path, length, picture size, file size and whether it has sound. Of the sound it
   holds, per clip, the recording's path and size in bytes, what matching found (the offset, or
@@ -227,8 +273,9 @@ without a log clip is built as before.
 
 - H.264 at about 45 Mbit/s and stereo AAC at 256 kbit/s in an MP4, at the film's size
   (3840 x 2160, or 4096 x 2160) and frame rate.
-- A 4096 x 2160 clip fills a 3840 x 2160 film: the full height is kept and the sides are cut
-  equally. Every other clip of another shape is shown whole, with black bars.
+- Each clip goes into the frame as its picture setting says (above), as in the viewer.
+- Clips with other numbers of channels, as a mono screen recording beside a stereo clip, each
+  keep their own: the composition has one sound track for each number.
 - Camera sound of any channel count becomes stereo: the odd channels (1, 3, ...) go left,
   the even ones right, added up and held within full scale. One channel goes to both sides.
 - The film is written under a temporary name and renamed when it is complete. A cancelled or

@@ -31,7 +31,11 @@ public func misfit(_ file: Clip, for recorded: Clip) -> String? {
     if file.name.compare(recorded.name, options: .caseInsensitive) != .orderedSame {
         return "has another name"
     }
-    if file.frameCount != recorded.frameCount || file.rate != recorded.rate {
+    // A film saved before the app knew varying frame rates counted such a file otherwise.
+    // Its length in seconds and in bytes still tells the file.
+    let countedOtherwise = file.variable && !recorded.variable && file.bytes == recorded.bytes
+        && abs(file.seconds - recorded.seconds) < 0.1
+    if !countedOtherwise, file.frameCount != recorded.frameCount || file.rate != recorded.rate {
         return "has another length: \(file.rate.timecode(ofFrame: file.frameCount)), "
             + "the film's clip has \(recorded.rate.timecode(ofFrame: recorded.frameCount))"
     }
@@ -93,6 +97,8 @@ func relinked(_ segments: [Segment], _ missing: URL, to file: Clip) throws -> [S
     return try segments.map { segment in
         guard segment.clip.url == missing else { return segment }
         if let reason = misfit(file, for: segment.clip) { throw Failure("\(file.name) \(reason).") }
-        return Segment(id: segment.id, clip: file, start: segment.start, count: segment.count)
+        var moved = segment
+        moved.clip = file
+        return moved
     }
 }
