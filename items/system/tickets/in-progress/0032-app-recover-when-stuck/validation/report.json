@@ -1,0 +1,562 @@
+{
+ "ticket": "0032-app-recover-when-stuck",
+ "title": "Playback and export recover or say so",
+ "spec": "context/swift-app.md",
+ "branch": "feat/0032-app-recover-when-stuck",
+ "started": "2027-01-02T20:23:00+07:00",
+ "ended": "2027-01-02T22:35:00+07:00",
+ "ended_by": "every completion condition exits 0 on 8c61dac, playback and mixed on the second run",
+ "verdict": {
+  "builder": "not_ready",
+  "reasons": [
+   "playback and mixed each failed once on 8c61dac, then passed",
+   "The cause of the playback stops is not known",
+   "Media keys no longer reach the player view; nobody pressed one"
+  ],
+  "judge": null
+ },
+ "summary": "A film that stands goes on by itself or the window says so. An export with no progress for 60 s ends with a message and no file. The cause of the stops is not known.",
+ "steps": [
+  {
+   "n": 1,
+   "summary": "Rate changes with reasons, waits and stalls are logged"
+  },
+  {
+   "n": 2,
+   "summary": "Under load: player said playing, no pictures for 8.6 s"
+  },
+  {
+   "n": 3,
+   "summary": "StallWatch decides, PlaybackKeeper goes on or gives up"
+  },
+  {
+   "n": 4,
+   "summary": "User pauses, end, seeks and preparing start no recovery"
+  },
+  {
+   "n": 5,
+   "summary": "A stuck export ends in the set time, no partial file"
+  },
+  {
+   "n": 6,
+   "summary": "A slow export that moves is finished"
+  },
+  {
+   "n": 7,
+   "summary": "All commands exit 0; two needed a second run"
+  }
+ ],
+ "tests": [
+  {
+   "kind": "end to end",
+   "name": "aPauseAWaitAndAStallCanBeToldApart",
+   "proves": "step 1",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "unit",
+   "name": "aFilmThatStandsIsSetGoingAgain",
+   "proves": "step 3",
+   "result": "pass",
+   "evidence": null,
+   "bug_fix": true,
+   "proved_failing": true
+  },
+  {
+   "kind": "unit",
+   "name": "aFilmThatCannotGoOnIsGivenUp",
+   "proves": "step 3",
+   "result": "pass",
+   "evidence": null,
+   "bug_fix": true,
+   "proved_failing": true
+  },
+  {
+   "kind": "unit",
+   "name": "onePictureAfterATryIsNotGettingOn",
+   "proves": "step 3",
+   "result": "pass",
+   "evidence": null,
+   "bug_fix": true,
+   "proved_failing": true
+  },
+  {
+   "kind": "end to end",
+   "name": "aPauseTheUserDidNotAskForIsFollowedByPlayingOn",
+   "proves": "step 3",
+   "result": "pass",
+   "evidence": null,
+   "bug_fix": true,
+   "proved_failing": true
+  },
+  {
+   "kind": "end to end",
+   "name": "aPauseByTheUserStaysAPause",
+   "proves": "step 4",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": true
+  },
+  {
+   "kind": "end to end",
+   "name": "aPauseByAKeyInThePlayerViewStaysAPause",
+   "proves": "step 4",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": true
+  },
+  {
+   "kind": "end to end",
+   "name": "theEndOfTheFilmStartsNoRecovery",
+   "proves": "step 4",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": true
+  },
+  {
+   "kind": "unit",
+   "name": "aSeekStartsNoRecoveryAndCountsAnew",
+   "proves": "step 4",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": true
+  },
+  {
+   "kind": "end to end",
+   "name": "aPlayerThatIsBeingPreparedStartsNoRecovery",
+   "proves": "step 4",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": true
+  },
+  {
+   "kind": "end to end",
+   "name": "cancellingFromAnotherThreadBringsAStandingReadBack",
+   "proves": "step 5",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "end to end",
+   "name": "anExportWhoseReaderStandsStillEndsAndLeavesNoFile",
+   "proves": "step 5",
+   "result": "pass",
+   "evidence": null,
+   "bug_fix": true,
+   "proved_failing": true
+  },
+  {
+   "kind": "end to end",
+   "name": "anExportThatCannotBeBroughtBackEndsForItsCaller",
+   "proves": "step 5",
+   "result": "pass",
+   "evidence": null,
+   "bug_fix": true,
+   "proved_failing": true
+  },
+  {
+   "kind": "end to end",
+   "name": "aCancelledExportThatStandsStillEndsAsCancelled",
+   "proves": "step 5",
+   "result": "pass",
+   "evidence": null,
+   "bug_fix": true,
+   "proved_failing": true
+  },
+  {
+   "kind": "end to end",
+   "name": "aSlowExportThatMovesIsFinished",
+   "proves": "step 6",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": true
+  },
+  {
+   "kind": "end to end",
+   "name": "aSlowSecondReadIsProgressToo",
+   "proves": "step 6",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": true
+  },
+  {
+   "kind": "end to end",
+   "name": "measuringTheSoundIsProgress",
+   "proves": "step 6",
+   "result": "pass",
+   "evidence": null,
+   "proved_failing": true
+  },
+  {
+   "kind": "end to end",
+   "name": "SameFrameTests",
+   "proves": "invariant I2",
+   "result": "pass",
+   "evidence": null
+  },
+  {
+   "kind": "end to end",
+   "name": "OriginalsTests, in the full run",
+   "proves": "invariant I1",
+   "result": "pass",
+   "evidence": null
+  }
+ ],
+ "not_tested": [
+  {
+   "what": "smoke.sh edit, mixed, levels",
+   "reason": "left to the caller: they need an idle, unlocked Mac"
+  },
+  {
+   "what": "A media key or headset button",
+   "reason": "not pressed; the player view no longer registers for them"
+  },
+  {
+   "what": "Real key presses in the app window",
+   "reason": "AVKit keys were probed outside the app; nobody typed"
+  },
+  {
+   "what": "A recovery from a real stop on real clips ending well every time",
+   "reason": "seen once, with 77 frames lost before it"
+  },
+  {
+   "what": "A film whose clock runs on real clips: the cause",
+   "reason": "not known; stops could not be made at will"
+  },
+  {
+   "what": "An export that hung as on 2 January",
+   "reason": "could not be made; a compositor that never answers stood in"
+  },
+  {
+   "what": "A finishWriting longer than 60 s on a very long film",
+   "reason": "it reports no progress; not tried"
+  },
+  {
+   "what": "The first mixed run that stood for 1800 s",
+   "reason": "in the check itself, not sampled; cause not known"
+  }
+ ],
+ "commands": [
+  {
+   "command": "swift build --build-tests --package-path app",
+   "exit_code": 0,
+   "commit": "e4e2b89",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/check-real.sh playback",
+   "exit_code": 0,
+   "commit": "3d438d7",
+   "whole_suite": false,
+   "env": "BRAW_CLIPS=/Volumes/Untitled/Recordings_261207"
+  },
+  {
+   "command": "app/scripts/check-real.sh playback (with 80 yes processes for 115 s)",
+   "exit_code": 1,
+   "commit": "3d438d7",
+   "whole_suite": false,
+   "env": "BRAW_CLIPS=/Volumes/Untitled/Recordings_261207"
+  },
+  {
+   "command": "app/scripts/smoke.sh (first form of the new states)",
+   "exit_code": 1,
+   "commit": "a5dc14f",
+   "whole_suite": false
+  },
+  {
+   "command": "swift test --package-path app --filter SameFrameTests",
+   "exit_code": 0,
+   "commit": "8c61dac",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/smoke.sh",
+   "exit_code": 0,
+   "commit": "8c61dac",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/check-real.sh playback",
+   "exit_code": 1,
+   "commit": "8c61dac",
+   "whole_suite": false,
+   "env": "BRAW_CLIPS=/Volumes/Untitled/Recordings_261207"
+  },
+  {
+   "command": "app/scripts/check-real.sh export",
+   "exit_code": 0,
+   "commit": "8c61dac",
+   "whole_suite": false,
+   "env": "BRAW_CLIPS=/Volumes/Untitled/Recordings_261207"
+  },
+  {
+   "command": "app/scripts/check-real.sh mixed",
+   "exit_code": 1,
+   "commit": "8c61dac",
+   "whole_suite": false,
+   "env": "BRAW_CLIPS=/Volumes/Untitled/Recordings_261219 MIXED_CLIPS=/Volumes/Untitled/Recordings_261212"
+  },
+  {
+   "command": "swift test --package-path app",
+   "exit_code": 0,
+   "commit": "8c61dac",
+   "whole_suite": false
+  },
+  {
+   "command": ".venv/bin/python -m unittest discover -s tests",
+   "exit_code": 0,
+   "commit": "8c61dac",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/check-real.sh playback",
+   "exit_code": 0,
+   "commit": "8c61dac",
+   "whole_suite": false,
+   "env": "BRAW_CLIPS=/Volumes/Untitled/Recordings_261207"
+  },
+  {
+   "command": "app/scripts/check-real.sh mixed",
+   "exit_code": 0,
+   "commit": "8c61dac",
+   "whole_suite": false,
+   "env": "BRAW_CLIPS=/Volumes/Untitled/Recordings_261219 MIXED_CLIPS=/Volumes/Untitled/Recordings_261212"
+  }
+ ],
+ "screenshots": [
+  {
+   "file": "walkthrough-90-playing-on-by-itself",
+   "claim": "The film plays after a pause nobody asked for",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-91-playback-stopped",
+   "claim": "The sentence under a film that cannot go on",
+   "sizes": [
+    "1280x800"
+   ]
+  },
+  {
+   "file": "walkthrough-92-export-no-progress",
+   "claim": "The export sheet after no progress, 3 s in this run",
+   "sizes": [
+    "1280x800"
+   ]
+  }
+ ],
+ "journeys": [
+  {
+   "role": "owner",
+   "steps": [
+    {
+     "n": 1,
+     "caption": "The film goes on after a pause nobody asked for",
+     "screenshot": "walkthrough-90-playing-on-by-itself",
+     "before": null
+    },
+    {
+     "n": 2,
+     "caption": "A film that cannot go on stops and says so",
+     "screenshot": "walkthrough-91-playback-stopped",
+     "before": null
+    },
+    {
+     "n": 3,
+     "caption": "A stuck export ends and can be started again",
+     "screenshot": "walkthrough-92-export-no-progress",
+     "before": null
+    }
+   ]
+  }
+ ],
+ "changes": [
+  {
+   "file": "app/README.md",
+   "module": "docs",
+   "added": 20,
+   "removed": 1,
+   "risk": "low",
+   "risk_reason": "no shipped code imports it"
+  },
+  {
+   "file": "app/Sources/EditorApp/ExportModel.swift",
+   "module": "app",
+   "added": 4,
+   "removed": 2,
+   "risk": "medium",
+   "risk_reason": "playback or export goes through it"
+  },
+  {
+   "file": "app/Sources/EditorApp/Smoke.swift",
+   "module": "window check",
+   "added": 1,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "no shipped code imports it"
+  },
+  {
+   "file": "app/Sources/EditorApp/SmokePlayback.swift",
+   "module": "window check",
+   "added": 13,
+   "removed": 8,
+   "risk": "low",
+   "risk_reason": "no shipped code imports it"
+  },
+  {
+   "file": "app/Sources/EditorApp/SmokeStuck.swift",
+   "module": "window check",
+   "added": 56,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "no shipped code imports it"
+  },
+  {
+   "file": "app/Sources/EditorApp/Viewer.swift",
+   "module": "app",
+   "added": 50,
+   "removed": 9,
+   "risk": "medium",
+   "risk_reason": "playback or export goes through it"
+  },
+  {
+   "file": "app/Sources/EditorApp/ViewerPane.swift",
+   "module": "app",
+   "added": 27,
+   "removed": 0,
+   "risk": "medium",
+   "risk_reason": "playback or export goes through it"
+  },
+  {
+   "file": "app/Sources/Engine/Export.swift",
+   "module": "engine",
+   "added": 90,
+   "removed": 24,
+   "risk": "medium",
+   "risk_reason": "every export goes through it"
+  },
+  {
+   "file": "app/Sources/Engine/ExportWatch.swift",
+   "module": "engine",
+   "added": 129,
+   "removed": 0,
+   "risk": "medium",
+   "risk_reason": "every export goes through it"
+  },
+  {
+   "file": "app/Sources/Engine/FilmSound.swift",
+   "module": "engine",
+   "added": 8,
+   "removed": 3,
+   "risk": "medium",
+   "risk_reason": "playback or export goes through it"
+  },
+  {
+   "file": "app/Sources/Engine/Meter.swift",
+   "module": "engine",
+   "added": 12,
+   "removed": 4,
+   "risk": "medium",
+   "risk_reason": "playback or export goes through it"
+  },
+  {
+   "file": "app/Sources/Engine/PlaybackKeeper.swift",
+   "module": "engine",
+   "added": 115,
+   "removed": 0,
+   "risk": "medium",
+   "risk_reason": "playback or export goes through it"
+  },
+  {
+   "file": "app/Sources/Engine/PlayerRecord.swift",
+   "module": "engine",
+   "added": 48,
+   "removed": 0,
+   "risk": "medium",
+   "risk_reason": "playback or export goes through it"
+  },
+  {
+   "file": "app/Sources/Engine/StallWatch.swift",
+   "module": "engine",
+   "added": 89,
+   "removed": 0,
+   "risk": "medium",
+   "risk_reason": "playback or export goes through it"
+  },
+  {
+   "file": "app/Tests/EngineTests/ExportStallTests.swift",
+   "module": "tests",
+   "added": 187,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "no shipped code imports it"
+  },
+  {
+   "file": "app/Tests/EngineTests/PlaybackKeeperTests.swift",
+   "module": "tests",
+   "added": 116,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "no shipped code imports it"
+  },
+  {
+   "file": "app/Tests/EngineTests/PlayerRecordTests.swift",
+   "module": "tests",
+   "added": 43,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "no shipped code imports it"
+  },
+  {
+   "file": "app/Tests/EngineTests/StallWatchTests.swift",
+   "module": "tests",
+   "added": 144,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "no shipped code imports it"
+  },
+  {
+   "file": "app/scripts/smoke.sh",
+   "module": "window check",
+   "added": 2,
+   "removed": 1,
+   "risk": "low",
+   "risk_reason": "no shipped code imports it"
+  }
+ ],
+ "problems": [
+  {
+   "problem": "A paused or standing film stayed so",
+   "cause": "Nothing watched whether pictures came",
+   "fix": "StallWatch and PlaybackKeeper",
+   "commit": "ed0045e"
+  },
+  {
+   "problem": "Keys in the player view pause behind the app",
+   "cause": "AVPlayerView handles space, J, K, L and arrows",
+   "fix": "Key presses there are adopted as the user's wish",
+   "commit": "2f31cf2"
+  },
+  {
+   "problem": "An export could wait for ever without a word",
+   "cause": "copyNextSampleBuffer stood; nothing watched it",
+   "fix": "A watchdog beside the export thread",
+   "commit": "b1fc66d"
+  },
+  {
+   "problem": "A long film could take over 60 s just to open",
+   "cause": "Opening clips counted as no progress",
+   "fix": "Each opened clip is progress",
+   "commit": "a5dc14f"
+  }
+ ],
+ "rounds": [],
+ "diagrams": [
+  {
+   "title": "Modules and dependencies",
+   "text": "flowchart LR\n Viewer:::changed --> Keeper[PlaybackKeeper]:::changed --> Watch[StallWatch]:::changed\n Viewer --> Record[PlayerRecord]:::changed\n Sheet[ExportModel]:::changed --> Export:::changed --> Guard[ExportWatch]:::changed\n Export --> Meter[SoundMeter]:::changed\n Export --> Mixer[SoundMixer]:::changed\n Viewer --> Composition\n Export --> Composition\n classDef changed fill:#fff3bf,stroke:#b38600\n subgraph Legend\n  L[changed or new]:::changed\n end"
+  }
+ ]
+}

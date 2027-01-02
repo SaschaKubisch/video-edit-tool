@@ -1,0 +1,100 @@
+== f-same
+start 2027-01-02 21:14:43 free 11GB load 63.28 56.38 59.12 commit 8c61dac dirty 0 :: swift test --package-path app --filter SameFrameTests
+exit 0 2027-01-02 21:16:01 load 62.43 58.40 59.68
+✔ Test run with 5 tests in 2 suites passed after 33.773 seconds.
+
+== f-smoke
+start 2027-01-02 21:16:01 free 11GB load 62.43 58.40 59.68 commit 8c61dac dirty 0 :: app/scripts/smoke.sh
+exit 0 2027-01-02 21:19:36 load 62.08 60.88 60.57
+player: recovery 1: the film stood at 0.28 s (paused); going on from there
+player: recovery 2: the film stood at 0.00 s (paused); going on from there
+player: recovery 3: the film stood at 0.02 s (paused); going on from there
+player: recovery 4: the film stood at 0.04 s (paused); going on from there
+player: gave up: the film stood at 0.04 s (paused) and did not go on
+smoke: OK, screenshots in /private/tmp/claude-501/s/877334287393/scratchpad/t32/final-shots
+
+== f-playback
+start 2027-01-02 21:19:36 free 11GB load 62.08 60.88 60.57 commit 8c61dac dirty 0 :: app/scripts/check-real.sh playback
+exit 1 2027-01-02 21:23:17 load 60.09 60.39 60.35
+smoke:        plain cuts 1080x1920: levels measured, the limiter takes up to 5.5 dB over 6001 points
+smoke:        plain cuts 1080x1920: started after 501 ms, 749 of 749 frames, 0 dropped, 0 late, worst 3 ms; screen 748 pictures, longest 52 ms at film 7.25 s (elsewhere), 0 held too long; longest poll gap 6 ms, recovered 0 times, load 56.6 59.8 60.2, screen not locked, Mac idle 0 s
+smoke:        dropped [] late [] cuts [125, 250, 375, 500, 625]
+smoke:        dropped [] late [] cuts []
+smoke:        plain cuts 4096x2160: levels measured, the limiter takes up to 29.9 dB over 6001 points
+smoke:        plain cuts 4096x2160: started after 836 ms, 749 of 749 frames, 0 dropped, 0 late, worst 3 ms; screen 748 pictures, longest 55 ms at film 29.63 s (elsewhere), 0 held too long; longest poll gap 4 ms, recovered 0 times, load 56.1 58.7 59.7, screen not locked, Mac idle 0 s
+smoke:        dropped [] late [] cuts [125, 250, 375, 500, 625]
+smoke:        dropped [] late [] cuts []
+smoke:        plain cuts both sizes in turn: levels measured, the limiter takes up to 4.9 dB over 6001 points
+player: recovery 1: the film stood at 19.14 s (no new picture); going on from there
+smoke:        plain cuts both sizes in turn: started after 542 ms, 672 of 749 frames, 77 dropped, 0 late, worst 19 ms; screen 670 pictures, longest 3282 ms at film 16.01 s (elsewhere), 2 held too long; longest poll gap 4 ms, recovered 1 times, load 66.1 61.5 60.7, screen not locked, Mac idle 0 s
+smoke:        dropped [401-477] late [] cuts [125, 250, 375, 500, 625]
+smoke: FAILED plain cuts both sizes in turn: no picture is missing or stands still: 77 pictures dropped away from a start or a cut, 77 pictures in a row never came, a picture stayed on the screen for 3282 ms
+smoke:        dropped [] late [] cuts []
+| plain cuts | 1080x1920 | 501 ms | 749 | 0 | 0 | 0 / 0 / 0 | 3 ms | 748 | 52 ms | 0 | 56.6 59.8 60.2 | 0 |
+| plain cuts | 4096x2160 | 836 ms | 749 | 0 | 0 | 0 / 0 / 0 | 3 ms | 748 | 55 ms | 0 | 56.1 58.7 59.7 | 0 |
+| plain cuts | both sizes in turn | 542 ms | 749 | 77 | 0 | 0 / 0 / 77 | 19 ms | 670 | 3282 ms | 2 | 66.1 61.5 60.7 | 1 |
+smoke: FAILED: plain cuts both sizes in turn: no picture is missing or stands still: 77 pictures dropped away from a start or a cut, 77 pictures in a row never came, a picture stayed on the screen for 3282 ms
+check-real: the listing of the folders is unchanged
+check-real: FAILED (exit 1)
+
+== f-playback2
+start 2027-01-02 22:16:25 free 11GB load 27.56 33.75 44.37 commit 8c61dac dirty 0 :: app/scripts/check-real.sh playback
+exit 0 2027-01-02 22:19:56 load 34.78 33.62 41.93
+smoke:        plain cuts 1080x1920: levels measured, the limiter takes up to 5.5 dB over 6001 points
+smoke:        plain cuts 1080x1920: started after 500 ms, 749 of 749 frames, 0 dropped, 0 late, worst 3 ms; screen 748 pictures, longest 67 ms at film 5.74 s (elsewhere), 149 held too long; longest poll gap 5 ms, recovered 0 times, load 28.1 33.1 43.7, screen locked, Mac idle 2398 s
+smoke:        dropped [] late [] cuts [125, 250, 375, 500, 625]
+smoke:        dropped [] late [] cuts []
+smoke:        plain cuts 4096x2160: levels measured, the limiter takes up to 29.9 dB over 6001 points
+smoke:        plain cuts 4096x2160: started after 817 ms, 749 of 749 frames, 0 dropped, 0 late, worst 3 ms; screen 748 pictures, longest 68 ms at film 3.34 s (elsewhere), 149 held too long; longest poll gap 4 ms, recovered 0 times, load 32.2 33.2 42.9, screen locked, Mac idle 2464 s
+smoke:        dropped [] late [] cuts [125, 250, 375, 500, 625]
+smoke:        dropped [] late [] cuts []
+smoke:        plain cuts both sizes in turn: levels measured, the limiter takes up to 4.9 dB over 6001 points
+smoke:        plain cuts both sizes in turn: started after 568 ms, 749 of 749 frames, 0 dropped, 0 late, worst 3 ms; screen 748 pictures, longest 68 ms at film 16.45 s (elsewhere), 150 held too long; longest poll gap 4 ms, recovered 0 times, load 31.1 33.0 42.1, screen locked, Mac idle 2534 s
+smoke:        dropped [] late [] cuts [125, 250, 375, 500, 625]
+smoke:        dropped [] late [] cuts []
+| plain cuts | 1080x1920 | 500 ms | 749 | 0 | 0 | 0 / 0 / 0 | 3 ms | 748 | 67 ms | 149 | 28.1 33.1 43.7 | 0 |
+| plain cuts | 4096x2160 | 817 ms | 749 | 0 | 0 | 0 / 0 / 0 | 3 ms | 748 | 68 ms | 149 | 32.2 33.2 42.9 | 0 |
+| plain cuts | both sizes in turn | 568 ms | 749 | 0 | 0 | 0 / 0 / 0 | 3 ms | 748 | 68 ms | 150 | 31.1 33.0 42.1 | 0 |
+check-real: the listing of the folders is unchanged
+check-real: OK
+
+== f-export
+start 2027-01-02 21:23:17 free 11GB load 60.09 60.39 60.35 commit 8c61dac dirty 0 :: app/scripts/check-real.sh export
+exit 0 2027-01-02 21:24:47 load 73.17 63.23 61.35
+check-real: the listing of the folders is unchanged
+check-real: OK
+
+== f-mixed
+start 2027-01-02 21:24:47 free 11GB load 73.17 63.23 61.35 commit 8c61dac dirty 0 :: app/scripts/check-real.sh mixed
+exit 1 2027-01-02 21:55:48 load 83.90 87.17 74.03
+smoke: FAILED, no result after 1800 s
+check-real: the listing of the folders is unchanged
+check-real: FAILED (exit 1)
+
+== f-mixed2
+start 2027-01-02 22:19:56 free 11GB load 34.78 33.62 41.93 commit 8c61dac dirty 0 :: app/scripts/check-real.sh mixed
+exit 0 2027-01-02 22:31:24 load 30.78 30.39 35.00
+smoke:        plain cuts, pass 1 mixed: levels measured, the limiter takes up to -0.0 dB over 0 points
+smoke:        plain cuts, pass 1 mixed: started after 841 ms, 749 of 749 frames, 0 dropped, 0 late, worst 3 ms; screen 749 pictures, longest 68 ms at film 9.79 s (elsewhere), 149 held too long; longest poll gap 3 ms, recovered 0 times, load 30.8 30.0 35.2, screen locked, Mac idle 3199 s
+smoke:        dropped [] late [] cuts [125, 250, 375, 500, 625]
+smoke:        plain cuts, pass 2 mixed: levels measured, the limiter takes up to -0.0 dB over 0 points
+smoke:        plain cuts, pass 2 mixed: started after 714 ms, 749 of 749 frames, 0 dropped, 0 late, worst 3 ms; screen 748 pictures, longest 70 ms at film 21.54 s (elsewhere), 148 held too long; longest poll gap 5 ms, recovered 0 times, load 33.5 30.9 35.3, screen locked, Mac idle 3232 s
+smoke:        dropped [] late [] cuts [125, 250, 375, 500, 625]
+| plain cuts, pass 1 | mixed | 841 ms | 749 | 0 | 0 | 0 / 0 / 0 | 3 ms | 749 | 68 ms | 149 | 30.8 30.0 35.2 | 0 |
+| plain cuts, pass 2 | mixed | 714 ms | 749 | 0 | 0 | 0 / 0 / 0 | 3 ms | 748 | 70 ms | 148 | 33.5 30.9 35.3 | 0 |
+check-real: the listing of the folders is unchanged
+check-real: OK
+
+== f-full
+start 2027-01-02 21:55:48 free 11GB load 83.90 87.17 74.03 commit 8c61dac dirty 0 :: swift test --package-path app
+exit 0 2027-01-02 22:05:09 load 29.75 46.02 58.95
+player: recovery 1: the film stood at 1.00 s (paused); going on from there
+player: recovery 1: the film stood at 1.00 s (paused); going on from there
+✔ Test run with 250 tests in 33 suites passed after 555.627 seconds.
+
+== f-python
+start 2027-01-02 22:05:09 free 11GB load 29.75 46.02 58.95 commit 8c61dac dirty 0 :: .venv/bin/python -m unittest discover -s tests
+exit 0 2027-01-02 22:15:56 load 30.68 34.90 45.14
+Ran 1847 tests in 642.951s
+OK (skipped=69)
+

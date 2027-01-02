@@ -1,0 +1,40 @@
+Measurements of ticket 0032, 2 January 2027. Apple M4, 10 cores. Others loaded the Mac the
+whole time (load 27 to 170). Final runs: final-runs.txt.
+
+## What the player view of AVKit does by itself (a probe outside the app, AVPlayerView, controlsStyle .none)
+space: rate 0.0, then 1.0. K: rate 0.0. L: 1.0. J: -1.0. Left arrow: 0.0. Clicks and scrolling: no change.
+Every one with reason AVPlayerRateDidChangeReasonSetRateCalled, the reason the app's own calls give too.
+The keys did not pass through keyDown of an AVPlayerView subclass. updatesNowPlayingInfoCenter was true.
+The three paused players seen in ticket 0031 fit a key reaching the view. That is not shown.
+
+## Playback under load before the recovery (commit 3d438d7, check-real.sh playback)
+Load 30 to 105, others only: every stretch complete, no stall, no rate change of its own.
+With 80 "yes" processes of this session for 115 s (load up to 199), plain cuts 4096x2160:
+535 of 749 frames, 214 dropped [103-316], one picture stood 8601 ms. The player's lines for that stretch:
+waiting (evaluating), rate 1.0, playing, and nothing more until the end of the film. No stall
+notification, no rate change. The clock ran to the end and the pictures came again. Cause not known.
+
+## Cancelling a reader from another thread
+A compositor that never answers makes copyNextSampleBuffer stand. cancelReading from another thread
+brought it back with status cancelled (test cancellingFromAnotherThreadBringsAStandingReadBack, passed in
+every run). AVAssetReader.h says cancelReading should not be called concurrently with copyNextSampleBuffer.
+This says nothing about a read that stands for the reason seen on 2 January, which could not be made.
+
+## Red and mutation runs
+Step 1 red: 3 issues (no line for a wait, a pause, a stall).
+Step 3 red: StallWatchTests 11 issues with a watch that does nothing; the keeper test failed without recovery.
+One new test, aShortHoldIsLeftAlone, was wrong as first written (2 s and 4 s holds without pictures between
+them are one 6 s hold). Its sequence was corrected before it was committed.
+Step 4 red: the end of the film and preparing failed. Mutation, pauses not recorded: both pause tests failed.
+Step 5 red: the three stall tests did not end within 40 s.
+Mutation, no progress recorded: both slow exports were ended, and the measuring test failed.
+
+## Final runs that failed, and their reruns on the same commit
+check-real.sh playback, first: both sizes in turn, frames 401 to 477 missing, one picture 3282 ms; the
+film was set going once (no new picture) and pictures came again. Screen not locked, Mac idle 0 s (in use),
+load 60 to 66. Rerun: 749 of 749 everywhere, no recovery, screen locked, load 28 to 35.
+check-real.sh mixed, first: no result after 1800 s, load 61 to 87. The app's first export (no look) was
+done; the check stood while comparing it, after the phone clips and before the screen recording's line.
+Not sampled, cause not known. Rerun: OK in 11 minutes, load 31 to 35.
+
+Sample clip not opening (-11828/-12847): seen once, in ExportTests during step 5; passed on the next run.
