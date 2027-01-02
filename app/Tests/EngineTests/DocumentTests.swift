@@ -68,7 +68,7 @@ extension FilmFileTests {
         /// A property added to the film must be added to the file, or saving loses it.
         @Test func everyStoredPropertyOfAFilmIsOneTheFileKnows() {
             #expect(Mirror(reflecting: Film(rate: FrameRate(25, 1))).children.compactMap(\.label).sorted()
-                == ["nextSegment", "rate", "segments", "size", "sounds"])
+                == ["colour", "nextSegment", "rate", "segments", "size", "sounds"])
             let clip = Clip(url: URL(fileURLWithPath: "/a.mov"), frameCount: 1, rate: FrameRate(25, 1), width: 2,
                             height: 2, hasAudio: false)
             #expect(Mirror(reflecting: Segment(id: 1, clip: clip, start: 0, count: 1)).children.compactMap(\.label).sorted()

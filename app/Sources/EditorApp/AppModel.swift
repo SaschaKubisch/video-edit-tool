@@ -28,7 +28,7 @@ final class AppModel {
         didSet {
             guard selection != oldValue else { return }
             if viewer.film != nil { keptPlayhead = viewer.frame }
-            viewer.show(selected?.clip, sounds: sounds)
+            viewer.show(selected?.clip, sounds: sounds, colour: colour)
         }
     }
     /// The film on the timeline, nil until the first clip is added.
@@ -71,6 +71,14 @@ final class AppModel {
     @ObservationIgnored var matchingTask: Task<Void, Never>?
 
     func setLooseSounds(_ book: SoundBook) { looseSounds = book }
+
+    // Colour (AppModel+Colour.swift), held like the sound before the film's first clip.
+    private(set) var looseColour = FilmColour()
+    /// What the files of clips outside the open folder say.
+    var gammas: [URL: Gamma] = [:]
+    var colourNotice: String?
+
+    func setLooseColour(_ colour: FilmColour) { looseColour = colour }
 
     /// What matching found and found files are no step to undo; what is set by hand is one.
     func editSound(_ edit: SoundEdit) throws {
@@ -132,6 +140,8 @@ final class AppModel {
         matching = .none
         soundNotice = nil
         looseSounds = film == nil ? document?.looseSounds ?? SoundBook() : SoundBook()
+        looseColour = film == nil ? document?.looseColour ?? FilmColour() : FilmColour()
+        colourNotice = nil
         self.film = film
         readUndoTitles()
         lostRecordings = film.map(missingRecordings(of:)) ?? []
@@ -144,6 +154,7 @@ final class AppModel {
         // Steps and facts go to the document first (FilmUndo.swift); this is for the film
         // of the export check.
         if !loading { document?.film = film }
+        readGammas()
     }
 
     /// The same clip in another place, by the engine's edit operation (invariant I3).
@@ -167,6 +178,8 @@ final class AppModel {
                 if state.film == nil {
                     try changed.apply(.sounds(state.loose))
                     state.loose = SoundBook()
+                    try changed.apply(.colours(state.looseColour))
+                    state.looseColour = FilmColour()
                 }
                 state.film = changed
             }

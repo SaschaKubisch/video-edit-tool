@@ -26,6 +26,21 @@ public enum FilmFile {
         let sounds: [ClipEntry]?
         /// Missing when it is one more than the highest id of a segment.
         let nextSegment: Int?
+        /// Missing while nothing about colour was chosen.
+        let colour: Colour?
+    }
+
+    private struct Colour: Codable {
+        /// A `BaseLook`, missing for the usual one.
+        let base: String?
+        let lut: String?
+        let clips: [ColourEntry]?
+    }
+
+    private struct ColourEntry: Codable {
+        let clip: String
+        /// A `ClipColour`.
+        let use: String
     }
 
     private struct ClipEntry: Codable {
@@ -85,8 +100,10 @@ public enum FilmFile {
         let count: Int
     }
 
-    /// `loose` is the sound set before the first clip, saved with a film that has no clips.
-    public static func data(for film: Film?, loose: SoundBook = SoundBook()) throws -> Data {
+    /// `loose` and `looseColour` are what was set before the first clip, saved with a film
+    /// that has no clips.
+    public static func data(for film: Film?, loose: SoundBook = SoundBook(),
+                            looseColour: FilmColour = FilmColour()) throws -> Data {
         var clips: [Clip] = []
         let segments = (film?.segments ?? []).map { segment in
             let index = clips.firstIndex(of: segment.clip) ?? {
@@ -105,7 +122,8 @@ public enum FilmFile {
                        height: $0.height, sound: $0.hasAudio)
             },
             segments: segments, sounds: entries(film?.sounds ?? loose),
-            nextSegment: film.flatMap { $0.nextSegment == highest + 1 ? nil : $0.nextSegment })
+            nextSegment: film.flatMap { $0.nextSegment == highest + 1 ? nil : $0.nextSegment },
+            colour: stored(film?.colour ?? looseColour))
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         return try encoder.encode(content)
@@ -122,7 +140,13 @@ public enum FilmFile {
         try content(of: data).loose
     }
 
-    static func content(of data: Data) throws -> (film: Film?, loose: SoundBook) {
+    /// The colour choices a film without clips was saved with.
+    public static func looseColour(from data: Data) throws -> FilmColour {
+        let read = try content(of: data)
+        return read.film == nil ? read.colour : FilmColour()
+    }
+
+    static func content(of data: Data) throws -> (film: Film?, loose: SoundBook, colour: FilmColour) {
         let decoder = JSONDecoder()
         guard let header = try? decoder.decode(Header.self, from: data), header.format == format,
               header.version >= 1
@@ -144,9 +168,10 @@ public enum FilmFile {
         }
 
         let sounds = try book(content.sounds ?? [])
+        let colour = try chosen(content.colour)
         guard let rate = content.rate else {
             guard content.segments.isEmpty else { throw Failure("The film file is damaged and cannot be read.") }
-            return (nil, sounds)
+            return (nil, sounds, colour)
         }
         guard rate.frames > 0, rate.seconds > 0 else { throw Failure("The film file names no frame rate.") }
         var film = Film(rate: FrameRate(rate.frames, rate.seconds))
@@ -164,7 +189,34 @@ public enum FilmFile {
         // All or none: a file with some was not written by this app.
         if !ids.isEmpty || content.nextSegment != nil { try film.number(ids, next: content.nextSegment) }
         try film.apply(.sounds(sounds))
-        return (film, SoundBook())
+        try film.apply(.colours(colour))
+        return (film, SoundBook(), colour)
+    }
+
+    private static func stored(_ colour: FilmColour) -> Colour? {
+        guard colour != FilmColour() else { return nil }
+        let clips = colour.chosen.sorted { $0.key.path < $1.key.path }
+            .map { ColourEntry(clip: $0.key.path, use: $0.value.rawValue) }
+        return Colour(base: colour.base == .gen5 ? nil : colour.base.rawValue, lut: colour.creative?.path,
+                      clips: clips.isEmpty ? nil : clips)
+    }
+
+    private static func chosen(_ stored: Colour?) throws -> FilmColour {
+        var colour = FilmColour()
+        if let name = stored?.base {
+            guard let base = BaseLook(rawValue: name) else {
+                throw Failure("The film file names a look this version of the app does not know.")
+            }
+            try colour.apply(.base(base))
+        }
+        if let path = stored?.lut { try colour.apply(.creative(URL(fileURLWithPath: path))) }
+        for entry in stored?.clips ?? [] {
+            guard let use = ClipColour(rawValue: entry.use) else {
+                throw Failure("The film file is damaged and cannot be read.")
+            }
+            try colour.apply(.clip(URL(fileURLWithPath: entry.clip), use))
+        }
+        return colour
     }
 
     private static func entries(_ book: SoundBook) -> [ClipEntry]? {

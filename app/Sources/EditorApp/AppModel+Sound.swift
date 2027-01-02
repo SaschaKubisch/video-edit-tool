@@ -107,7 +107,7 @@ extension AppModel {
             else { return }
             viewer.show(film: film, at: viewer.frame)
         } else if let clip = selected?.clip, viewer.state != .empty, viewer.sound != sounds.used(for: clip.url) {
-            viewer.show(clip, sounds: sounds, at: viewer.frame)
+            viewer.show(clip, sounds: sounds, colour: colour, at: viewer.frame)
         }
     }
 }

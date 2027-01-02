@@ -1,0 +1,156 @@
+start Sat Jan  2 01:59:56 +07 2027 load { 42.86 52.43 58.69 } free 15G
+smoke:        set aside an event from outside the run, type 10, 0.256616 s from the run's nearest
+smoke:        set aside an event from outside the run, type 10, 0.265466 s from the run's nearest
+smoke:        set aside an event from outside the run, type 10, 0.259927 s from the run's nearest
+smoke: ok     add: three clips [1, 2, 3], 288 frames, Undo Add Clip
+smoke:        set aside an event from outside the run, type 6, 0.001047 s from the run's nearest
+smoke: ok     a click on the second clip selects it and shows the film
+smoke:        set aside an event from outside the run, type 6, 0.001041 s from the run's nearest
+smoke: ok     ruler: a click puts the playhead on frame 60, wanted 60
+smoke:        set aside an event from outside the run, type 10, 0.250599 s from the run's nearest
+smoke: ok     N turns snapping off
+smoke:        set aside an event from outside the run, type 6, 0.001046 s from the run's nearest
+smoke: ok     drag the end, snapping off: the window's film is the engine's ["1:0+61", "2:0+48", "3:0+120"]
+smoke: ok     drag the end, snapping off: one step named Undo Trim
+smoke: ok     drag the end, snapping off: the viewer plays the film, 229 frames, on frame 60
+smoke:        set aside an event from outside the run, type 10, 0.254162 s from the run's nearest
+smoke: ok     Command Z takes the trim back
+smoke:        set aside an event from outside the run, type 10, 0.266825 s from the run's nearest
+smoke: ok     N turns snapping on
+smoke:        set aside an event from outside the run, type 6, 0.001036 s from the run's nearest
+smoke: ok     ruler: a click puts the playhead on frame 60, wanted 60
+smoke:        set aside an event from outside the run, type 6, 0.001039 s from the run's nearest
+smoke: ok     while dragging: the clip snaps to the playhead at 60, nothing is rebuilt
+smoke: ok     drag the end, snapping on: the window's film is the engine's ["1:0+60", "2:0+48", "3:0+120"]
+smoke: ok     drag the end, snapping on: one step named Undo Trim
+smoke: ok     drag the end, snapping on: the viewer plays the film, 228 frames, on frame 168
+smoke:        set aside an event from outside the run, type 6, 0.001042 s from the run's nearest
+smoke: ok     ruler: a click puts the playhead on frame 200, wanted 200
+smoke:        set aside an event from outside the run, type 6, 0.001036 s from the run's nearest
+smoke: ok     drag the start: the window's film is the engine's ["1:0+60", "2:12+36", "3:0+120"]
+smoke: ok     drag the start: one step named Undo Trim
+smoke: ok     drag the start: the viewer plays the film, 216 frames, on frame 188
+smoke: ok     drag the start: the playhead stays on its picture, frame 188
+smoke: ok     drag the start: the picture is frame 92 of a.mov (SIMD3<Int>(198, 64, 128), wanted SIMD3<Int>(198, 64, 128))
+smoke:        set aside an event from outside the run, type 6, 0.001045 s from the run's nearest
+smoke: ok     while moving: the clip will go before the first
+smoke: ok     drag a clip: the window's film is the engine's ["3:0+120", "1:0+60", "2:12+36"]
+smoke: ok     drag a clip: one step named Undo Move Clip
+smoke: ok     drag a clip: the viewer plays the film, 216 frames, on frame 92
+smoke: ok     drag a clip: the order is [3, 1, 2]
+smoke: ok     drag a clip: the picture is frame 92 of a.mov (SIMD3<Int>(198, 64, 128), wanted SIMD3<Int>(198, 64, 128))
+smoke:        set aside an event from outside the run, type 6, 0.001038 s from the run's nearest
+smoke:        set aside an event from outside the run, type 10, 0.266164 s from the run's nearest
+smoke: ok     Option Command right: the window's film is the engine's ["1:0+60", "3:0+120", "2:12+36"]
+smoke: ok     Option Command right: one step named Undo Move Clip
+smoke: ok     Option Command right: the viewer plays the film, 216 frames, on frame 152
+smoke:        set aside an event from outside the run, type 10, 0.266860 s from the run's nearest
+smoke: ok     Option Command left: the window's film is the engine's ["3:0+120", "1:0+60", "2:12+36"]
+smoke: ok     Option Command left: one step named Undo Move Clip
+smoke: ok     Option Command left: the viewer plays the film, 216 frames, on frame 92
+smoke:        set aside an event from outside the run, type 6, 0.001037 s from the run's nearest
+smoke: ok     ruler: a click puts the playhead on frame 50, wanted 50
+smoke:        set aside an event from outside the run, type 10, 0.251351 s from the run's nearest
+smoke: ok     S splits: the window's film is the engine's ["3:0+50", "4:50+70", "1:0+60", "2:12+36"]
+smoke: ok     S splits: one step named Undo Split Clip
+smoke: ok     S splits: the viewer plays the film, 216 frames, on frame 50
+smoke: ok     split: the playhead stays on frame 50
+smoke: ok     split: the picture is frame 50 of a.mov (SIMD3<Int>(31, 64, 128), wanted SIMD3<Int>(30, 64, 128))
+smoke:        set aside an event from outside the run, type 10, 0.258483 s from the run's nearest
+smoke: ok     S at the start of a clip is refused: Move the playhead inside a clip to split it.
+smoke:        set aside an event from outside the run, type 6, 0.001038 s from the run's nearest
+smoke:        set aside an event from outside the run, type 6, 0.001041 s from the run's nearest
+smoke: ok     ruler: a click puts the playhead on frame 10, wanted 10
+smoke:        set aside an event from outside the run, type 10, 0.255926 s from the run's nearest
+smoke: ok     I: the window's film is the engine's ["3:10+40", "4:50+70", "1:0+60", "2:12+36"]
+smoke: ok     I: one step named Undo Trim
+smoke: ok     I: the viewer plays the film, 206 frames, on frame 0
+smoke:        set aside an event from outside the run, type 6, 0.001043 s from the run's nearest
+smoke: ok     ruler: a click puts the playhead on frame 30, wanted 30
+smoke:        set aside an event from outside the run, type 10, 0.251308 s from the run's nearest
+smoke: ok     O: the window's film is the engine's ["3:10+30", "4:50+70", "1:0+60", "2:12+36"]
+smoke: ok     O: one step named Undo Trim
+smoke: ok     O: the viewer plays the film, 196 frames, on frame 140
+smoke:        set aside an event from outside the run, type 6, 0.001042 s from the run's nearest
+smoke: ok     the second clip is selected
+smoke:        set aside an event from outside the run, type 10, 0.550457 s from the run's nearest
+smoke: ok     Delete: the window's film is the engine's ["3:10+30", "1:0+60", "2:12+36"]
+smoke: ok     Delete: one step named Undo Delete Clip
+smoke: ok     Delete: the viewer plays the film, 126 frames, on frame 70
+smoke: ok     delete: nothing is selected
+smoke:        set aside an event from outside the run, type 10, 0.253904 s from the run's nearest
+smoke: ok     undo 1: Undo Trim is next
+smoke:        set aside an event from outside the run, type 10, 0.265804 s from the run's nearest
+smoke: ok     undo 2: Undo Trim is next
+smoke:        set aside an event from outside the run, type 10, 0.261258 s from the run's nearest
+smoke: ok     undo 3: Undo Split Clip is next
+smoke:        set aside an event from outside the run, type 10, 0.259444 s from the run's nearest
+smoke: ok     undo 4: Undo Move Clip is next
+smoke:        set aside an event from outside the run, type 10, 0.258658 s from the run's nearest
+smoke: ok     undo 5: Undo Move Clip is next
+smoke:        set aside an event from outside the run, type 10, 0.257673 s from the run's nearest
+smoke: ok     undo 6: Undo Move Clip is next
+smoke:        set aside an event from outside the run, type 10, 0.250400 s from the run's nearest
+smoke: ok     undo 7: Undo Trim is next
+smoke:        set aside an event from outside the run, type 10, 0.265145 s from the run's nearest
+smoke: ok     undo 8: Undo Trim is next
+smoke:        set aside an event from outside the run, type 10, 0.253825 s from the run's nearest
+smoke: ok     undo 9: Undo Add Clip is next
+smoke: ok     all edits undone: Redo Trim
+smoke: ok     Edit menu: ["Undo Add Clip", "Redo Trim", ""]
+smoke: ok     redo 1: the film is as after that step
+smoke: ok     redo 2: the film is as after that step
+smoke: ok     redo 3: the film is as after that step
+smoke: ok     redo 4: the film is as after that step
+smoke: ok     redo 5: the film is as after that step
+smoke: ok     redo 6: the film is as after that step
+smoke: ok     redo 7: the film is as after that step
+smoke: ok     redo 8: the film is as after that step
+smoke: ok     redo 9: the film is as after that step
+smoke: ok     all redone
+smoke:        set aside an event from outside the run, type 10, 0.250239 s from the run's nearest
+smoke:        set aside an event from outside the run, type 10, 0.259474 s from the run's nearest
+smoke: ok     two clips more: ids [3, 1, 2, 5, 6]
+smoke: ok     a new film has nothing to undo
+smoke: ok     saved and opened: the same film, ids [3, 1, 2, 5, 6]
+smoke: ok     Command + zooms to 12.0 points a frame
+smoke: ok     zoomed: the timeline is 4392 wide and scrolls
+smoke: ok     zoomed: the playhead is scrolled into view
+smoke:        set aside an event from outside the run, type 6, 0.001041 s from the run's nearest
+smoke: ok     drag while zoomed: the window's film is the engine's ["3:10+30", "1:0+60", "2:12+36", "5:0+120", "6:8+112"]
+smoke: ok     drag while zoomed: one step named Undo Trim
+smoke: ok     drag while zoomed: the viewer plays the film, 358 frames, on frame 35
+smoke:        set aside an event from outside the run, type 10, 0.256221 s from the run's nearest
+smoke: ok     undone to what is saved: no unsaved mark
+smoke: ok     Command 0 shows the whole film
+smoke:        set aside an event from outside the run, type 6, 0.001047 s from the run's nearest
+smoke: ok     ruler: a click puts the playhead on frame 2, wanted 2
+smoke:        set aside an event from outside the run, type 10, 0.260226 s from the run's nearest
+smoke:        set aside an event from outside the run, type 10, 0.255064 s from the run's nearest
+smoke: ok     split while playing: it plays on, from frame 15 to 19
+smoke:        set aside an event from outside the run, type 10, 0.254965 s from the run's nearest
+smoke:        set aside an event from outside the run, type 10, 0.253395 s from the run's nearest
+smoke: FAILED in the offset field the keys type: "ssisosnses s", the film is untouched
+smoke: ok     Set Offset is a step: Undo Set Offset
+smoke:        set aside an event from outside the run, type 10, 0.266300 s from the run's nearest
+smoke: ok     undone: the sound is as matched, the clips as before
+smoke:        set aside an event from outside the run, type 6, 0.001030 s from the run's nearest
+smoke:        set aside an event from outside the run, type 10, 0.553735 s from the run's nearest
+smoke:        set aside an event from outside the run, type 6, 0.001031 s from the run's nearest
+smoke:        set aside an event from outside the run, type 10, 0.545122 s from the run's nearest
+smoke:        set aside an event from outside the run, type 6, 0.001038 s from the run's nearest
+smoke:        set aside an event from outside the run, type 10, 0.536385 s from the run's nearest
+smoke:        set aside an event from outside the run, type 6, 0.001047 s from the run's nearest
+smoke:        set aside an event from outside the run, type 10, 0.544377 s from the run's nearest
+smoke:        set aside an event from outside the run, type 6, 0.001033 s from the run's nearest
+smoke:        set aside an event from outside the run, type 10, 0.543982 s from the run's nearest
+smoke: ok     every clip deleted: an empty timeline
+smoke:        set aside an event from outside the run, type 10, 0.253017 s from the run's nearest
+smoke:        set aside an event from outside the run, type 10, 0.253910 s from the run's nearest
+smoke:        set aside an event from outside the run, type 10, 0.262086 s from the run's nearest
+smoke:        set aside an event from outside the run, type 10, 0.254983 s from the run's nearest
+smoke:        set aside an event from outside the run, type 10, 0.265568 s from the run's nearest
+smoke: ok     and back with Command Z, in the viewer too: [3, 1, 2, 5, 6]
+smoke: FAILED: in the offset field the keys type: "ssisosnses s", the film is untouched
+smoke: FAILED (exit 1)
+exit 1 Sat Jan  2 02:02:29 +07 2027

@@ -4,7 +4,7 @@
 
 The owner turns a folder of recordings into a film. In this slice the window answers three
 questions: which clips are in the folder, which of them cannot be opened and why, and what a
-chosen clip looks like. Colour comes later and has no controls here.
+chosen clip looks like.
 
 ## Device
 
@@ -85,6 +85,19 @@ The certainty is the share of the clip's pieces that agree on the offset. A reco
 sure is named, not played: the words "uncertain: camera sound" stand in place of a percentage. A
 typed offset is marked "typed", a recording picked by hand "chosen by hand", which has no
 certainty.
+
+## Colour
+
+| Place | Holds |
+|---|---|
+| Under the viewer | what the clip's file says, or what the user said; then the menus "This Clip", "Film Look: name" and "LUT: name or None" |
+| Unknown clip | the question on the warning background with the buttons "Camera Log" and "Not Log" |
+| Clip row | only when there is something to say: "Colour unknown: is it camera log?" in the accent colour, or "Camera log, set by you" and "Not log, set by you" |
+| A LUT that cannot be used | the viewer shows its name and why, no picture; a file refused on choosing says so under the menus |
+| Export sheet | the unknown clips that go out as recorded, on the warning background |
+
+The bar is about the chosen clip of the list, else the chosen segment, else the clip under the
+playhead.
 
 ## Colours, type, spacing
 

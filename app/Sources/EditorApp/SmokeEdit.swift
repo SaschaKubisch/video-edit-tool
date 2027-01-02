@@ -7,8 +7,33 @@ import TestClips
 /// The editing part of the smoke run, on its own: `smoke.sh edit`. The mouse and the keys are
 /// events sent to the window, so each operation takes the way it takes for a person. After
 /// each one the film is compared with the same edit of the engine.
+/// The times of the events the run sent, by which they are told from a person's.
+@MainActor private var sent: Set<TimeInterval> = []
+
 extension Smoke.Run {
     // MARK: - Mouse and keys
+
+    /// Whoever is at work on the Mac moves the mouse and types into the window that has just
+    /// come to the front: such a key or drag changes the film the run compares. The window is
+    /// given only the run's own events, and the log says when another one was set aside.
+    /// Keys typed into a text field get past this.
+    private func ignoreOthers() {
+        NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp, .leftMouseDragged,
+                                                    .rightMouseDown, .rightMouseUp, .keyDown, .scrollWheel]) { event in
+            let time = event.timestamp
+            let away = MainActor.assumeIsolated { sent.map { Swift.abs($0 - time) }.min() ?? .infinity }
+            // A little apart is allowed, in case a time comes back rounded.
+            if away < 0.0005 { return event }
+            print("smoke:        set aside an event from outside the run, type \(event.type.rawValue), "
+                + "\(String(format: "%.6f", away)) s from the run's nearest")
+            return nil
+        }
+    }
+
+    private func post(_ event: NSEvent) {
+        sent.insert(event.timestamp)
+        NSApp.postEvent(event, atStart: false)
+    }
 
     private var ids: [SegmentID] { model.film?.segments.map(\.id) ?? [] }
 
@@ -16,12 +41,17 @@ extension Smoke.Run {
         try await Task.sleep(for: .milliseconds(milliseconds))
     }
 
-    /// The run asks for the front but does not depend on it: a locked screen, or someone
-    /// at work on the Mac, keeps another app there.
+    /// Nothing is sent before the app is active and the window, or its sheet, takes the keys:
+    /// behind another app a drag or a shortcut of the menu can be lost. A screen that is locked,
+    /// or someone at work on the Mac who keeps the front, ends the run with that reason.
     private func front() async throws {
-        guard let window, !(NSApp.isActive && window.isKeyWindow) else { return }
-        NSApp.activate(ignoringOtherApps: true)
-        window.makeKeyAndOrderFront(nil)
+        guard let window else { return }
+        try await wait("the window to be in front") {
+            if NSApp.isActive && (window.isKeyWindow || window.attachedSheet?.isKeyWindow == true) { return true }
+            NSApp.activate(ignoringOtherApps: true)
+            (window.attachedSheet ?? window).makeKeyAndOrderFront(nil)
+            return false
+        }
     }
 
     /// Where a SwiftUI point of the window is for AppKit's events.
@@ -35,7 +65,7 @@ extension Smoke.Run {
             with: type, location: inWindow(point), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
             windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1,
             pressure: type == .leftMouseUp ? 0 : 1) else { throw Failure("no mouse event") }
-        NSApp.postEvent(event, atStart: false)
+        post(event)
         try await pause(30)
     }
 
@@ -76,7 +106,7 @@ extension Smoke.Run {
             made = CGEvent(keyboardEventSource: nil, virtualKey: 51, keyDown: true).flatMap { NSEvent(cgEvent: $0) }
         }
         guard let event = made else { throw Failure("no key event") }
-        NSApp.postEvent(event, atStart: false)
+        post(event)
         try await pause()
     }
 
@@ -204,6 +234,7 @@ extension Smoke.Run {
             recentBefore.reversed().forEach(NSDocumentController.shared.noteNewRecentDocumentURL)
         }
         setvbuf(stdout, nil, _IOLBF, 0)
+        ignoreOthers()
         window?.isRestorable = false
         let clips = work.appendingPathComponent("clips"), sound = work.appendingPathComponent("sound")
         let film = work.appendingPathComponent("out/cut.videoedit")

@@ -97,6 +97,43 @@ struct SameFrameTests {
         #expect(difference(whole[13 * 48 + 5], TestClips.colour(0)) <= 8, "left, 5 in \(whole[13 * 48 + 5])")
     }
 
+    /// With looks the viewer and the export draw through one compositor: the same frames, and
+    /// the colours are those of the LUTs, on the log clip only. The bars stay black.
+    @Test func withLooksAnExportedFrameIsTheViewersFrame() async throws {
+        let clips = try TemporaryFolder(), out = try TemporaryFolder()
+        // A base look that turns the colours round, and a creative LUT that inverts them.
+        let base = try cubeFile(in: clips, "base.cube") { SIMD3($0.y, $0.z, $0.x) }
+        let creative = try cubeFile(in: clips, "creative.cube") { SIMD3(repeating: 1) - $0 }
+        let looks = LookFiles(gen5: base, arriRec709: base)
+        let log = try await generated(clips, "log.mov", width: 512, height: 215, edges: true)
+        let plain = try await generated(clips, "plain.mov", width: 512, height: 270, edges: true)
+        var film = Film(rate: log.rate, size: FrameSize(width: 480, height: 270))
+        try film.apply(.append(log, start: 3, count: 4))
+        try film.apply(.append(plain, start: 10, count: 4))
+        try film.apply(.colour(.clip(log.url, .log)))
+        try film.apply(.colour(.creative(creative)))
+        let target = out.url.appendingPathComponent("film.mp4")
+
+        try await export(film, to: target, looks: looks)
+
+        let composed = try await composition(for: film, looks: looks)
+        let viewer = generator(composed.composition, composed.videoComposition)
+        let exported = generator(AVURLAsset(url: target), nil)
+        for (frame, source, graded) in [(0, 3, true), (3, 6, true), (4, 10, false), (7, 13, false)] {
+            let a = grid(try await viewer.image(at: film.rate.time(ofFrame: frame)).image)
+            let b = grid(try await exported.image(at: film.rate.time(ofFrame: frame)).image)
+            let recorded = TestClips.colour(source)
+            // Turned round, then inverted; the plain clip is as recorded.
+            let expected = graded
+                ? SIMD3(255 - recorded.y, 255 - recorded.z, 255 - recorded.x) : recorded
+            #expect(difference(a[13 * 48 + 24], expected) <= 4, "viewer \(frame): \(a[13 * 48 + 24]) not \(expected)")
+            #expect(difference(b[13 * 48 + 24], expected) <= 4, "export \(frame): \(b[13 * 48 + 24]) not \(expected)")
+            let off = a.indices.filter { !atBorder(a, $0) && difference(a[$0], b[$0]) > 8 }
+            #expect(off.isEmpty, "frame \(frame): \(off.count) points differ")
+            if graded { #expect(difference(a[24], SIMD3(0, 0, 0)) <= 2, "bar \(a[24])") }
+        }
+    }
+
     @Test func onlyTheSettledShapeFillsTheFrame() {
         let new = FrameSize(width: 3840, height: 2160)
         #expect(fills(width: 4096, height: 2160, in: new))

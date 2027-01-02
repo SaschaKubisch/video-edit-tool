@@ -35,6 +35,7 @@ struct ClipList: View {
             List(model.entries, selection: $model.selection) { entry in
                 VStack(alignment: .leading, spacing: 0) {
                     ClipRow(entry: entry)
+                    ColourLine(model: model, entry: entry)
                     SoundLine(model: model, entry: entry)
                 }
                 .tag(entry.url)

@@ -13,6 +13,7 @@ struct ViewerPane: View {
             if viewer.state == .ready {
                 Transport(viewer: viewer, add: add)
             }
+            if let clip = model.colourSubject { ColourBar(model: model, clip: clip) }
             if let clip = model.selected?.clip { SoundBar(model: model, clip: clip).id(clip.url) }
         }
         .background(Theme.viewer)

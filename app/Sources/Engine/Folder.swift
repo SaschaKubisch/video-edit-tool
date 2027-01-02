@@ -11,8 +11,11 @@ public struct ClipEntry: Identifiable, Equatable, Sendable {
     public let content: Content
     /// The system's message and codes behind a reason, for those who want them.
     public let detail: String?
+    /// What the file says about its colours; nil for a file that does not open.
+    public let gamma: Gamma?
 
-    public init(url: URL, content: Content, detail: String? = nil) {
+    public init(url: URL, content: Content, detail: String? = nil, gamma: Gamma? = nil) {
+        self.gamma = gamma
         self.url = url
         self.content = content
         self.detail = detail
@@ -44,12 +47,14 @@ public func clipFiles(in folder: URL) throws -> [URL] {
 /// extension was turned on has failed once and then worked.
 public func readClip(_ url: URL, open: ClipOpener = openClip) async -> ClipEntry {
     do {
+        let clip: Clip
         do {
-            return ClipEntry(url: url, content: .clip(try await open(url)))
+            clip = try await open(url)
         } catch {
             try Task.checkCancellation()
-            return ClipEntry(url: url, content: .clip(try await open(url)))
+            clip = try await open(url)
         }
+        return ClipEntry(url: url, content: .clip(clip), gamma: await readGamma(url))
     } catch {
         let problem = clipProblem(error)
         return ClipEntry(url: url, content: .unreadable(problem.reason), detail: problem.detail)
