@@ -1,0 +1,803 @@
+{
+ "ticket": "0026-app-sound-levels",
+ "title": "Sound levels and fades",
+ "spec": "context/swift-app.md",
+ "branch": "feat/0026-app-sound-levels",
+ "started": "2027-01-01T23:06:55+07:00",
+ "ended": "2027-01-02T06:58:02+07:00",
+ "ended_by": "window runs wait for an unlocked screen",
+ "verdict": {
+  "builder": "not_ready",
+  "reasons": [
+   "smoke.sh levels has never passed; the screen is locked",
+   "smoke.sh edit and mixed not run on this commit",
+   "Nobody has listened to any film"
+  ],
+  "judge": null
+ },
+ "summary": "Cuts crossfade, the film fades and its loudness is evened, in viewer and export from one plan. Every check that needs no window passes. The window runs are still open.",
+ "steps": [
+  {
+   "n": 1,
+   "summary": "Baseline: 177 tests passed"
+  },
+  {
+   "n": 2,
+   "summary": "Equal power crossfades and film fades; the film keeps its length"
+  },
+  {
+   "n": 3,
+   "summary": "Loudness and true peak after BS.1770, checked against ffmpeg"
+  },
+  {
+   "n": 4,
+   "summary": "One sound plan gives viewer tap and export the same gains"
+  },
+  {
+   "n": 5,
+   "summary": "Built, not verified: the values in the window"
+  },
+  {
+   "n": 6,
+   "summary": "README, DESIGN.md and check-real.sh loudness; window runs open"
+  }
+ ],
+ "tests": [
+  {
+   "kind": "unit",
+   "name": "theStartingValuesAreThoseOfThePythonTool",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null,
+   "bug_fix": false,
+   "proved_failing": false
+  },
+  {
+   "kind": "unit",
+   "name": "aCrossfadeRunsOverTheCutWhereBothSidesHaveSound",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null,
+   "bug_fix": false,
+   "proved_failing": false
+  },
+  {
+   "kind": "unit",
+   "name": "wholeClipsFadeOutAndInWithoutOverlapAndWithoutAClick",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null,
+   "bug_fix": false,
+   "proved_failing": false
+  },
+  {
+   "kind": "unit",
+   "name": "aCrossfadeIsShortenedToWhatEachSideHas",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null,
+   "bug_fix": false,
+   "proved_failing": false
+  },
+  {
+   "kind": "unit",
+   "name": "aClipShorterThanTheCrossfadeGivesHalfOfItselfToEachCut",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null,
+   "bug_fix": false,
+   "proved_failing": false
+  },
+  {
+   "kind": "unit",
+   "name": "noCrossfadeIsAHardCutWithoutAClick",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null,
+   "bug_fix": false,
+   "proved_failing": false
+  },
+  {
+   "kind": "unit",
+   "name": "aSplitTakeSoundsAsBeforeTheSplit",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null,
+   "bug_fix": false,
+   "proved_failing": false
+  },
+  {
+   "kind": "unit",
+   "name": "theFilmFadesInAndOutAndEndsInSilence",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null,
+   "bug_fix": false,
+   "proved_failing": false
+  },
+  {
+   "kind": "unit",
+   "name": "aRecordingThatDoesNotCoverTheClipStartsAndStopsWithoutAClick",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null,
+   "bug_fix": false,
+   "proved_failing": false
+  },
+  {
+   "kind": "unit",
+   "name": "aClipWithoutSoundIsSilenceThatTheNeighboursFadeInto",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null,
+   "bug_fix": false,
+   "proved_failing": false
+  },
+  {
+   "kind": "unit",
+   "name": "manyCutsAtAnOddRateDoNotDrift",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null,
+   "bug_fix": false,
+   "proved_failing": false
+  },
+  {
+   "kind": "unit",
+   "name": "theValuesAreEditsThatCanBeUndoneAndAreSaved",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null,
+   "bug_fix": false,
+   "proved_failing": false
+  },
+  {
+   "kind": "unit",
+   "name": "valuesOutsideTheirRangeAreRefusedAndChangeNothing",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null,
+   "bug_fix": false,
+   "proved_failing": false
+  },
+  {
+   "kind": "unit",
+   "name": "aFilmSavedBeforeGetsTheStartingValues",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null,
+   "bug_fix": false,
+   "proved_failing": false
+  },
+  {
+   "kind": "unit",
+   "name": "aChangeOfTheLevelsIsOneNamedStepOfTheDocument",
+   "proves": "step 2",
+   "result": "pass",
+   "evidence": null,
+   "bug_fix": false,
+   "proved_failing": false
+  },
+  {
+   "kind": "unit",
+   "name": "theMeasurementAgreesWithFfmpeg",
+   "proves": "step 3",
+   "result": "pass",
+   "evidence": null,
+   "bug_fix": false,
+   "proved_failing": false
+  },
+  {
+   "kind": "unit",
+   "name": "withHardEndsTheTruePeakIsNearFfmpegs",
+   "proves": "step 3",
+   "result": "pass",
+   "evidence": null,
+   "bug_fix": false,
+   "proved_failing": false
+  },
+  {
+   "kind": "unit",
+   "name": "silenceAndLessThanABlockHaveNoLoudness",
+   "proves": "step 3",
+   "result": "pass",
+   "evidence": null,
+   "bug_fix": false,
+   "proved_failing": false
+  },
+  {
+   "kind": "unit",
+   "name": "aLoudAndAQuietSceneComeToTheTargetInTheExportedFile",
+   "proves": "step 4",
+   "result": "pass",
+   "evidence": null,
+   "bug_fix": false,
+   "proved_failing": false
+  },
+  {
+   "kind": "unit",
+   "name": "aQuietSceneIsNotTurnedUpMoreThanTheLimit",
+   "proves": "step 4",
+   "result": "pass",
+   "evidence": null,
+   "bug_fix": false,
+   "proved_failing": false
+  },
+  {
+   "kind": "unit",
+   "name": "thePeakLimitHoldsAScenWithSharpSoundsBelowTheTarget",
+   "proves": "step 4",
+   "result": "pass",
+   "evidence": null,
+   "bug_fix": false,
+   "proved_failing": false
+  },
+  {
+   "kind": "unit",
+   "name": "aCrossfadeOfTwoScenesAtTheLimitStaysUnderIt",
+   "proves": "step 4",
+   "result": "pass",
+   "evidence": null,
+   "bug_fix": false,
+   "proved_failing": false
+  },
+  {
+   "kind": "unit",
+   "name": "theFilmIsBroughtToTheTargetWhereSceneLimitsAllow",
+   "proves": "step 4",
+   "result": "pass",
+   "evidence": null,
+   "bug_fix": false,
+   "proved_failing": false
+  },
+  {
+   "kind": "unit",
+   "name": "theFilmsLoudnessCountsTheRampsOfItsCuts",
+   "proves": "step 4",
+   "result": "pass",
+   "evidence": null,
+   "bug_fix": true,
+   "proved_failing": true
+  },
+  {
+   "kind": "unit",
+   "name": "aSplitTakeHasOneGain",
+   "proves": "step 4",
+   "result": "pass",
+   "evidence": null,
+   "bug_fix": false,
+   "proved_failing": false
+  },
+  {
+   "kind": "unit",
+   "name": "aFilmThatIsNotLevelledKeepsItsLevels",
+   "proves": "step 4",
+   "result": "pass",
+   "evidence": null,
+   "bug_fix": false,
+   "proved_failing": false
+  },
+  {
+   "kind": "unit",
+   "name": "whatWasMeasuredIsNotReadAgainAfterEdits",
+   "proves": "step 4",
+   "result": "pass",
+   "evidence": null,
+   "bug_fix": false,
+   "proved_failing": false
+  },
+  {
+   "kind": "unit",
+   "name": "aReaderWithTheViewersAudioMixGivesTheExportsSamples",
+   "proves": "I2",
+   "result": "pass",
+   "evidence": null,
+   "bug_fix": false,
+   "proved_failing": false
+  },
+  {
+   "kind": "unit",
+   "name": "thePlayerHearsWhatTheExportWrites",
+   "proves": "I2",
+   "result": "pass",
+   "evidence": null,
+   "bug_fix": false,
+   "proved_failing": false
+  },
+  {
+   "kind": "unit",
+   "name": "theExportMeasuresBeforeItWrites",
+   "proves": "step 4",
+   "result": "pass",
+   "evidence": null,
+   "bug_fix": false,
+   "proved_failing": false
+  },
+  {
+   "kind": "unit",
+   "name": "anExportCancelledWhileMeasuringLeavesNothing",
+   "proves": "step 4",
+   "result": "pass",
+   "evidence": null,
+   "bug_fix": false,
+   "proved_failing": false
+  },
+  {
+   "kind": "unit",
+   "name": "aLongStretchIsReadAgainAFewFramesAtATime",
+   "proves": "bug fix: bounded memory in the export",
+   "result": "pass",
+   "evidence": null,
+   "bug_fix": true,
+   "proved_failing": true
+  },
+  {
+   "kind": "unit",
+   "name": "aCrossfadeBetweenOtherChannelCountsHoldsBothSounds",
+   "proves": "merge of 0027: channel counts, sample placement, I2",
+   "result": "pass",
+   "evidence": null,
+   "bug_fix": false,
+   "proved_failing": false
+  }
+ ],
+ "not_tested": [
+  {
+   "what": "smoke.sh levels: values, cut crossfade, undo, save, reopen, export in the window",
+   "reason": "Screen locked since about 02:30; clicks and menu keys do not arrive"
+  },
+  {
+   "what": "smoke.sh edit and smoke.sh mixed",
+   "reason": "Both need the window in front"
+  },
+  {
+   "what": "Screenshots of the sound levels rows",
+   "reason": "Only from failed runs on older code, so not given as evidence"
+  },
+  {
+   "what": "How any film sounds",
+   "reason": "Nobody can listen during the build; only samples were measured"
+  },
+  {
+   "what": "check-real.sh mixed",
+   "reason": "No MIXED_CLIPS folder given; its film now has levels off"
+  },
+  {
+   "what": "Measuring a recording an hour long, for time and memory",
+   "reason": "Longest real file measured in part; no measurement of a whole hour"
+  },
+  {
+   "what": "Measured levels kept across app launches",
+   "reason": "Not built: kept in memory only"
+  }
+ ],
+ "commands": [
+  {
+   "command": "app/scripts/smoke.sh levels",
+   "exit_code": 1,
+   "commit": "a6bb4f2",
+   "whole_suite": false
+  },
+  {
+   "command": "swift test --package-path app",
+   "exit_code": 0,
+   "commit": "1b9ca98",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/check-real.sh loudness",
+   "exit_code": 0,
+   "commit": "1b9ca98",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/check-real.sh export",
+   "exit_code": 0,
+   "commit": "1b9ca98",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/smoke.sh",
+   "exit_code": 0,
+   "commit": "1b9ca98",
+   "whole_suite": false
+  },
+  {
+   "command": "app/scripts/smoke.sh relink",
+   "exit_code": 0,
+   "commit": "1b9ca98",
+   "whole_suite": false
+  },
+  {
+   "command": "swift test --package-path app --filter FadeTests",
+   "exit_code": 0,
+   "commit": "1b9ca98",
+   "whole_suite": false
+  },
+  {
+   "command": "swift test --package-path app --filter LevelTests",
+   "exit_code": 0,
+   "commit": "1b9ca98",
+   "whole_suite": false
+  },
+  {
+   "command": ".venv/bin/python -m unittest discover -s tests",
+   "exit_code": 0,
+   "commit": "1b9ca98",
+   "whole_suite": false
+  }
+ ],
+ "screenshots": [],
+ "journeys": [],
+ "changes": [
+  {
+   "file": "app/DESIGN.md",
+   "module": "docs",
+   "added": 20,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "text"
+  },
+  {
+   "file": "app/README.md",
+   "module": "docs",
+   "added": 50,
+   "removed": 4,
+   "risk": "low",
+   "risk_reason": "text"
+  },
+  {
+   "file": "app/Sources/EditorApp/AppModel+Edit.swift",
+   "module": "app",
+   "added": 30,
+   "removed": 0,
+   "risk": "medium",
+   "risk_reason": "app and engine behaviour"
+  },
+  {
+   "file": "app/Sources/EditorApp/AppModel.swift",
+   "module": "app",
+   "added": 4,
+   "removed": 0,
+   "risk": "medium",
+   "risk_reason": "app and engine behaviour"
+  },
+  {
+   "file": "app/Sources/EditorApp/ExportModel.swift",
+   "module": "app",
+   "added": 21,
+   "removed": 7,
+   "risk": "medium",
+   "risk_reason": "app and engine behaviour"
+  },
+  {
+   "file": "app/Sources/EditorApp/ExportSheet.swift",
+   "module": "app",
+   "added": 6,
+   "removed": 0,
+   "risk": "medium",
+   "risk_reason": "app and engine behaviour"
+  },
+  {
+   "file": "app/Sources/EditorApp/LevelsViews.swift",
+   "module": "app",
+   "added": 136,
+   "removed": 0,
+   "risk": "medium",
+   "risk_reason": "app and engine behaviour"
+  },
+  {
+   "file": "app/Sources/EditorApp/Smoke.swift",
+   "module": "app",
+   "added": 9,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "checks only"
+  },
+  {
+   "file": "app/Sources/EditorApp/SmokeEdit.swift",
+   "module": "app",
+   "added": 4,
+   "removed": 2,
+   "risk": "low",
+   "risk_reason": "checks only"
+  },
+  {
+   "file": "app/Sources/EditorApp/SmokeLevels.swift",
+   "module": "app",
+   "added": 176,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "checks only"
+  },
+  {
+   "file": "app/Sources/EditorApp/SmokeLoudness.swift",
+   "module": "app",
+   "added": 69,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "checks only"
+  },
+  {
+   "file": "app/Sources/EditorApp/SmokeMixed.swift",
+   "module": "app",
+   "added": 2,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "checks only"
+  },
+  {
+   "file": "app/Sources/EditorApp/SmokeMixedReal.swift",
+   "module": "app",
+   "added": 2,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "checks only"
+  },
+  {
+   "file": "app/Sources/EditorApp/Viewer.swift",
+   "module": "app",
+   "added": 47,
+   "removed": 1,
+   "risk": "medium",
+   "risk_reason": "app and engine behaviour"
+  },
+  {
+   "file": "app/Sources/EditorApp/ViewerPane.swift",
+   "module": "app",
+   "added": 1,
+   "removed": 0,
+   "risk": "medium",
+   "risk_reason": "app and engine behaviour"
+  },
+  {
+   "file": "app/Sources/Engine/Composition.swift",
+   "module": "engine",
+   "added": 113,
+   "removed": 32,
+   "risk": "high",
+   "risk_reason": "decides what is heard, written or saved"
+  },
+  {
+   "file": "app/Sources/Engine/Export.swift",
+   "module": "engine",
+   "added": 81,
+   "removed": 165,
+   "risk": "high",
+   "risk_reason": "decides what is heard, written or saved"
+  },
+  {
+   "file": "app/Sources/Engine/Film.swift",
+   "module": "engine",
+   "added": 33,
+   "removed": 1,
+   "risk": "medium",
+   "risk_reason": "app and engine behaviour"
+  },
+  {
+   "file": "app/Sources/Engine/FilmFile.swift",
+   "module": "engine",
+   "added": 34,
+   "removed": 2,
+   "risk": "high",
+   "risk_reason": "decides what is heard, written or saved"
+  },
+  {
+   "file": "app/Sources/Engine/FilmSound.swift",
+   "module": "engine",
+   "added": 220,
+   "removed": 0,
+   "risk": "high",
+   "risk_reason": "decides what is heard, written or saved"
+  },
+  {
+   "file": "app/Sources/Engine/Levels.swift",
+   "module": "engine",
+   "added": 46,
+   "removed": 0,
+   "risk": "medium",
+   "risk_reason": "app and engine behaviour"
+  },
+  {
+   "file": "app/Sources/Engine/Loudness.swift",
+   "module": "engine",
+   "added": 157,
+   "removed": 0,
+   "risk": "medium",
+   "risk_reason": "app and engine behaviour"
+  },
+  {
+   "file": "app/Sources/Engine/Meter.swift",
+   "module": "engine",
+   "added": 257,
+   "removed": 0,
+   "risk": "high",
+   "risk_reason": "decides what is heard, written or saved"
+  },
+  {
+   "file": "app/Sources/Engine/Overlap.swift",
+   "module": "engine",
+   "added": 1,
+   "removed": 1,
+   "risk": "medium",
+   "risk_reason": "app and engine behaviour"
+  },
+  {
+   "file": "app/Sources/Engine/Sound.swift",
+   "module": "engine",
+   "added": 6,
+   "removed": 22,
+   "risk": "medium",
+   "risk_reason": "app and engine behaviour"
+  },
+  {
+   "file": "app/Sources/Engine/SoundPlan.swift",
+   "module": "engine",
+   "added": 275,
+   "removed": 0,
+   "risk": "high",
+   "risk_reason": "decides what is heard, written or saved"
+  },
+  {
+   "file": "app/Sources/make-clips/LevelClips.swift",
+   "module": "scripts",
+   "added": 17,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "checks only"
+  },
+  {
+   "file": "app/Sources/make-clips/main.swift",
+   "module": "scripts",
+   "added": 7,
+   "removed": 1,
+   "risk": "low",
+   "risk_reason": "checks only"
+  },
+  {
+   "file": "app/Tests/EngineTests/ChannelCrossfadeTests.swift",
+   "module": "tests",
+   "added": 109,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "checks only"
+  },
+  {
+   "file": "app/Tests/EngineTests/DocumentTests.swift",
+   "module": "tests",
+   "added": 2,
+   "removed": 2,
+   "risk": "low",
+   "risk_reason": "checks only"
+  },
+  {
+   "file": "app/Tests/EngineTests/ExportRereadTests.swift",
+   "module": "tests",
+   "added": 24,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "checks only"
+  },
+  {
+   "file": "app/Tests/EngineTests/ExportTests.swift",
+   "module": "tests",
+   "added": 6,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "checks only"
+  },
+  {
+   "file": "app/Tests/EngineTests/FadeTests.swift",
+   "module": "tests",
+   "added": 290,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "checks only"
+  },
+  {
+   "file": "app/Tests/EngineTests/LevelTests.swift",
+   "module": "tests",
+   "added": 536,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "checks only"
+  },
+  {
+   "file": "app/Tests/EngineTests/MatchTests.swift",
+   "module": "tests",
+   "added": 2,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "checks only"
+  },
+  {
+   "file": "app/Tests/EngineTests/MixedClipTests.swift",
+   "module": "tests",
+   "added": 8,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "checks only"
+  },
+  {
+   "file": "app/Tests/EngineTests/SoundPlaceTests.swift",
+   "module": "tests",
+   "added": 2,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "checks only"
+  },
+  {
+   "file": "app/Tests/EngineTests/SoundSupport.swift",
+   "module": "tests",
+   "added": 47,
+   "removed": 0,
+   "risk": "low",
+   "risk_reason": "checks only"
+  },
+  {
+   "file": "app/scripts/check-real.sh",
+   "module": "scripts",
+   "added": 35,
+   "removed": 1,
+   "risk": "low",
+   "risk_reason": "checks only"
+  },
+  {
+   "file": "app/scripts/smoke.sh",
+   "module": "scripts",
+   "added": 33,
+   "removed": 1,
+   "risk": "low",
+   "risk_reason": "checks only"
+  }
+ ],
+ "problems": [
+  {
+   "problem": "Levels run crashed with a segmentation fault",
+   "cause": "In the check, not the app: its shortcut helper read characters of modifier key events",
+   "fix": "Only key-down events are asked",
+   "commit": "c4e2136"
+  },
+  {
+   "problem": "Film came out 0.3 LU under its target before the encoder",
+   "cause": "The loudness estimate ignored the ramps at cuts",
+   "fix": "Estimate from slices weighted by the mixer's envelope",
+   "commit": "ff93cf1"
+  },
+  {
+   "problem": "Written file 0.55 LU under the mix with noise test clips",
+   "cause": "AAC drops high frequencies of full-band noise",
+   "fix": "Clips low-passed; limits unchanged; 0.4 LU remains",
+   "commit": "75ae215"
+  },
+  {
+   "problem": "Viewer and second meter gains not exactly equal",
+   "cause": "Float rounding: at most 0.000005 dB measured",
+   "fix": "Compared within 0.01 dB",
+   "commit": "f375b4a"
+  },
+  {
+   "problem": "A long gap in the export held all re-read frames",
+   "cause": "No limit on one stretch",
+   "fix": "At most 30 frames a stretch",
+   "commit": "a6bb4f2"
+  },
+  {
+   "problem": "After the 0027 merge, 29.97 sound sat one sample off",
+   "cause": "Scene start passed through a Double and time scale 96000",
+   "fix": "Exact file times to the insertion",
+   "commit": "1b9ca98"
+  }
+ ],
+ "videos": [],
+ "traces": [],
+ "coverage": null,
+ "pdf": null,
+ "rounds": [],
+ "diagrams": [
+  {
+   "title": "Modules and dependencies",
+   "text": "flowchart LR\n  Win[EditorApp: window and export sheet] --> Comp[Engine: composition]\n  Comp --> Plan[Engine: sound plan]\n  Meter[Engine: sound meter] --> Plan\n  Plan --> Tap[Viewer tap]\n  Plan --> Mix[Export mixer]\n  Win --> Film[Engine: film edits and file]\n  classDef changed fill:#fff3bf,stroke:#b38600;\n  class Win,Comp,Plan,Meter,Tap,Mix,Film changed;\n  subgraph legend\n    L[changed]:::changed\n  end"
+  }
+ ]
+}
